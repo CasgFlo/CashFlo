@@ -17,6 +17,9 @@ def month_start(back):
     while m < 1:
         m += 12
         y -= 1
+    while m > 12:
+        m -= 12
+        y += 1
     return date(y, m, 1)
 
 

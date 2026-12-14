@@ -1,0 +1,85 @@
+# Wydanie Cashflo dla wszystkich (Polska + świat)
+
+Co jest gotowe w kodzie, a co trzeba kliknąć w panelach. Kolejność ma znaczenie.
+
+## Gotowe w kodzie (grudzień 2026)
+
+- Aplikacja po polsku i angielsku. Język wybiera się sam z ustawień telefonu, można go zmienić w Więcej → Język.
+- Waluta konta (PLN, EUR, USD, GBP, CHF, CZK, SEK, NOK, DKK, CAD, AUD, UAH) w Więcej → Waluta. Zmienia tylko wyświetlanie, kwot nie przelicza.
+- Nowe konta po angielsku dostają angielskie kategorie, podsumowania, pytania, eksport do Excela i e-mail z kodem.
+- Pytania o wydatki i licznik „Zaoszczędzone dzięki Cashflo”.
+- Zakup Pro przez Google Play (RevenueCat): plany i ceny ze sklepu, okres próbny, „Przywróć zakupy”, „Zarządzaj subskrypcją”.
+- Serwer sprawdza każdy zakup w RevenueCat (`POST /api/payments/store/sync`) i dostaje webhooki (`POST /api/webhook/revenuecat`).
+- Regulamin i polityka prywatności w aplikacji i na stronie, po polsku i angielsku. `cashflo.cash/privacy` i `cashflo.cash/delete-account` są teraz po angielsku.
+- Bez klucza RevenueCat ekran Pro pokazuje „Zakup Pro pojawi się wkrótce”, więc aplikacja działa także przed konfiguracją sklepu.
+
+## Do zrobienia przez Dawida
+
+### 1. RevenueCat (ok. 20 minut)
+
+1. Załóż darmowe konto na revenuecat.com i projekt „Cashflo”.
+2. Dodaj aplikację **Google Play**, nazwa pakietu `cash.cashflo.mobile`.
+3. Połącz RevenueCat z Google Play (konto usługi Google Cloud z dostępem do Play Console). RevenueCat prowadzi przez to krok po kroku w ustawieniach aplikacji („Service Account credentials”).
+4. **Entitlements** → dodaj `pro`.
+5. **Integrations → Webhooks** → dodaj:
+   - URL: `https://api-production-affb.up.railway.app/api/webhook/revenuecat`
+   - Authorization header value: wartość podana w czacie (jest już ustawiona na Railway jako `REVENUECAT_WEBHOOK_AUTH`).
+6. Skopiuj dwa klucze z **Project settings → API keys**:
+   - publiczny klucz Google Play (`goog_…`): wklej w czacie, Claude wpisze go do `eas.json`,
+   - klucz tajny (`sk_…`): wpisz sam na Railway w serwisie **api** jako `REVENUECAT_SECRET_KEY` (albo daj Claude'owi do ustawienia, tylko tam).
+
+### 2. Produkty w Play Console
+
+Najpierw musi być wgrana wersja aplikacji z RevenueCat (versionCode 5 albo nowsza), bo Play wymaga uprawnienia do płatności.
+
+1. **Zarabianie → Produkty → Subskrypcje → Utwórz**: identyfikator `cashflo_pro`, nazwa „Cashflo Pro”.
+2. Dwa abonamenty podstawowe (automatyczne odnawianie):
+   - `monthly`, okres 1 miesiąc,
+   - `yearly`, okres 1 rok, z ofertą: bezpłatny okres próbny 7 dni dla nowych klientów.
+3. Ceny (Play przeliczy resztę krajów, potem można poprawić):
+   - Polska: 19,99 zł miesięcznie, 129 zł rocznie,
+   - strefa euro: 7,99 € / 59,99 €,
+   - USA: 7,99 $ / 59,99 $, Wielka Brytania: 6,99 £ / 49,99 £,
+   - kraje o niższych zarobkach: ok. 50–60% tych kwot.
+4. Aktywuj oba abonamenty.
+5. W RevenueCat: **Products** → zaimportuj oba plany, podepnij je pod `pro`, a w **Offerings** ustaw domyślną ofertę (`default`) z pakietami „Monthly” i „Annual”.
+
+### 3. Play Console: treść aplikacji
+
+- **Bezpieczeństwo danych**: dodaj „Informacje finansowe → Historia zakupów” (zbierane, nieudostępniane, do działania aplikacji). Reszta bez zmian.
+- **Strona sklepu → Dodaj tłumaczenie → English (United States/UK)**: tekst niżej.
+- **Kraje i regiony**: włącz kraje, w których chcesz sprzedawać.
+
+### 4. Okres testów
+
+`BETA_PRO_UNTIL=2026-12-31` na Railway daje wszystkim Pro za darmo do końca roku. Jeśli wydanie będzie w styczniu, przedłuż tę datę do dnia wydania, inaczej testerzy stracą Pro 1 stycznia.
+
+### 5. Nowa wersja do Play
+
+Po kroku 1 Claude zbuduje AAB (versionCode 5) z kluczem RevenueCat. Wgrywasz go do testu zamkniętego, a po teście do produkcji.
+
+### 6. Test zakupu
+
+W Play Console → **Ustawienia → Testowanie licencji** dodaj swój adres Gmail. Zakupy z tego konta są testowe i nic nie kosztują. Kup plan w aplikacji, sprawdź, że Pro się włączyło, potem anuluj w Sklepie Play.
+
+## Opis sklepu po angielsku
+
+**Nazwa (30 znaków):** Cashflo: Budget & Subscriptions
+
+**Krótki opis (80 znaków):** See where your money goes and what your subscriptions really cost you a year.
+
+**Pełny opis:**
+
+Cashflo shows you where your money goes, without bank logins or spreadsheets.
+
+• Import your bank history in a minute. Upload a CSV or Excel file from your bank and Cashflo sorts it into categories for you.
+• See what subscriptions really cost. Netflix, Spotify, the gym, your phone plan: Cashflo adds them up for the whole year and spots payments that repeat.
+• Answer a few smart questions. When a category suddenly costs more, or you pay for four streaming services, Cashflo asks about it. Cancel what you don't use and watch the "Saved with Cashflo" counter grow.
+• A monthly summary in plain words: what went up, what went down and where you could save.
+• Budgets, category limits and savings goals.
+• Your currency and your language: English or Polish, pounds, euros, dollars, złoty and more.
+• Private by design. Cashflo never connects to your bank account, shows no ads and doesn't sell your data.
+
+Cashflo is free to use. Cashflo Pro unlocks unlimited imports, the full monthly summary, category limits, Excel export, unlimited goals and more questions about your spending. Pro is a monthly or yearly subscription with a free trial on the yearly plan; cancel anytime in Google Play.
+
+Questions? cashflo2026@gmail.com

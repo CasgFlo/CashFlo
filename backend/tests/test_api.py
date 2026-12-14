@@ -333,3 +333,45 @@ def test_tally_waitlist_webhook_sends_one_thank_you(client, monkeypatch):
     # Tally retried the same delivery: no second e-mail
     r = client.post("/api/webhook/tally", content=body, headers=headers)
     assert r.json()["status"] == "already_sent" and len(sent) == 1
+
+
+def test_coach_asks_about_subscriptions_and_counts_only_cancelled_ones(client):
+    h = make_user(client, pro=True)
+    r = client.post("/api/recurring", headers=h, json={
+        "name": "Netflix", "amount": 43, "category": "Rozrywka", "frequency": "monthly",
+        "next_date": noon(-10), "is_subscription": True,
+    })
+    assert r.status_code == 200, r.text
+
+    overview = client.get("/api/coach", headers=h).json()
+    assert [q["kind"] for q in overview["questions"]] == ["sub"]
+    q = overview["questions"][0]
+    assert q["yearly_amount"] == 516
+    assert overview["savings"]["saved_yearly"] == 0
+
+    # Nothing is counted until the user says it was cancelled
+    r = client.post("/api/coach/answer", headers=h, json={"key": q["key"], "answer": "unused"})
+    assert r.status_code == 200, r.text
+    assert r.json()["savings"]["saved_yearly"] == 0 and r.json()["savings"]["potential_yearly"] == 516
+    assert client.get("/api/coach", headers=h).json()["questions"] == []
+
+    r = client.post("/api/coach/answer", headers=h, json={"key": q["key"], "answer": "cancelled"})
+    assert r.json()["savings"]["saved_yearly"] == 516
+    assert r.json()["savings"]["potential_yearly"] == 0
+
+    # Made-up keys and answers are refused
+    assert client.post("/api/coach/answer", headers=h, json={"key": "sub:nope", "answer": "uses"}).status_code == 404
+    assert client.post("/api/coach/answer", headers=h, json={"key": q["key"], "answer": "banana"}).status_code == 400
+
+
+def test_free_plan_sees_one_coach_question(client, monkeypatch):
+    monkeypatch.setattr(server, "BETA_PRO_UNTIL", None)
+    h = make_user(client)
+    for name in ("Netflix", "Spotify"):
+        client.post("/api/recurring", headers=h, json={
+            "name": name, "amount": 30, "category": "Rozrywka", "frequency": "monthly",
+            "next_date": noon(-10), "is_subscription": True,
+        })
+    overview = client.get("/api/coach", headers=h).json()
+    assert len(overview["questions"]) == 1
+    assert overview["locked_count"] == 1

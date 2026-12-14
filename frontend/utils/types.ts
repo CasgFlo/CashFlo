@@ -224,3 +224,36 @@ export const FREE_GOAL_LIMIT = 1;
 export const FREE_CUSTOM_CATEGORY_LIMIT = 3;
 export const FREE_IMPORT_LIMIT = 1;
 export const FREE_RECURRING_LIMIT = 3;
+
+export interface CoachAnswerOption {
+  value: string;
+  label: string;
+}
+
+export interface CoachQuestion {
+  key: string;
+  kind: 'spike' | 'sub' | 'streaming';
+  title: string;
+  text: string;
+  answers: CoachAnswerOption[];
+}
+
+export interface CoachSavingsItem {
+  key: string;
+  name: string;
+  yearly_amount: number;
+}
+
+export interface CoachSavings {
+  saved_yearly: number;
+  potential_yearly: number;
+  saved_items: CoachSavingsItem[];
+  potential_items: CoachSavingsItem[];
+  answered_count: number;
+}
+
+export interface CoachOverview {
+  questions: CoachQuestion[];
+  locked_count: number;
+  savings: CoachSavings;
+}

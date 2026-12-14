@@ -8,7 +8,8 @@ import { pl } from 'date-fns/locale';
 import { useTheme, ThemeColors } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
 import api from '../../utils/api';
-import { Transaction, MonthlyStats, Budget, Category, MonthlyReport, RecurringPayment } from '../../utils/types';
+import { Transaction, MonthlyStats, Budget, Category, MonthlyReport, RecurringPayment, CoachOverview } from '../../utils/types';
+import { CoachSection } from '../../components/CoachSection';
 import { formatCurrency, formatDayLabel, formatDueDate, parseServerDate } from '../../utils/format';
 import { makeCategoryLookup, categoryColor } from '../../utils/categories';
 import { Card, SectionHeader, ProgressBar, TransactionRow, Fab, EmptyState, Button, IconBubble, tabular, space, radius } from '../../components/ui';
@@ -32,6 +33,7 @@ export default function DashboardScreen() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [lastMonth, setLastMonth] = useState<MonthlyReport | null>(null);
   const [upcoming, setUpcoming] = useState<RecurringPayment[]>([]);
+  const [coach, setCoach] = useState<CoachOverview | null>(null);
 
   const styles = createStyles(colors);
   const lookup = useMemo(() => makeCategoryLookup(categories), [categories]);
@@ -65,12 +67,14 @@ export default function DashboardScreen() {
       // Extras: never block the home screen
       const today = new Date();
       const prev = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-      const [recurringRes, reportRes] = await Promise.allSettled([
+      const [recurringRes, reportRes, coachRes] = await Promise.allSettled([
         api.get('/recurring'),
         today.getDate() <= SUMMARY_DAYS
           ? api.get(`/reports/monthly?year=${prev.getFullYear()}&month=${prev.getMonth() + 1}`)
           : Promise.resolve(null),
+        api.get('/coach'),
       ]);
+      setCoach(coachRes.status === 'fulfilled' ? coachRes.value.data : null);
       if (recurringRes.status === 'fulfilled') {
         const weekAhead = Date.now() + 7 * 86400000;
         setUpcoming(
@@ -278,6 +282,9 @@ export default function DashboardScreen() {
             </Card>
           </TouchableOpacity>
         )}
+
+        {/* Questions about spending and the savings counter */}
+        <CoachSection coach={coach} onChange={setCoach} />
 
         {/* Recurring payments due soon */}
         {upcoming.length > 0 ? (

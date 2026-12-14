@@ -31,6 +31,7 @@ import stripe
 
 import importer
 import insights
+import coach
 import exporter
 
 ROOT_DIR = Path(__file__).parent
@@ -653,7 +654,7 @@ class DeleteAccountRequest(BaseModel):
 
 USER_DATA_COLLECTIONS = (
     "transactions", "goals", "budgets", "categories",
-    "recurring_payments", "recurring_dismissed", "imports", "import_sessions",
+    "recurring_payments", "recurring_dismissed", "imports", "import_sessions", "coach_answers",
 )
 
 
@@ -1543,6 +1544,84 @@ async def dismiss_suggestion(body: DismissSuggestionRequest, current_user: dict 
         upsert=True,
     )
     return {"status": "ok"}
+
+
+# ============= COACH (questions about spending, savings counter) =============
+
+class CoachAnswerRequest(BaseModel):
+    key: str = Field(min_length=1, max_length=160)
+    answer: str = Field(min_length=1, max_length=20)
+
+
+FREE_COACH_QUESTIONS = 1
+COACH_MAX_QUESTIONS = 3
+
+
+async def coach_state(current_user: dict, limit: int):
+    user_id = str(current_user["_id"])
+    today = datetime.utcnow().date()
+    first = today.replace(day=1)
+    since = datetime(first.year - 1, 12 + first.month - 3, 1) if first.month <= 3 else datetime(first.year, first.month - 3, 1)
+    transactions = await db.transactions.find(
+        {"user_id": user_id, "type": "expense", "date": {"$gte": since}},
+        {"date": 1, "amount": 1, "category": 1, "type": 1},
+    ).to_list(None)
+    recurring = await db.recurring_payments.find({"user_id": user_id, "active": True}).to_list(500)
+    for r in recurring:
+        r["id"] = str(r["_id"])
+    answers = await db.coach_answers.find({"user_id": user_id}).to_list(1000)
+    questions = coach.build_questions(transactions, recurring, {a["key"] for a in answers}, today, limit=limit)
+    return questions, answers
+
+
+@api_router.get("/coach")
+async def coach_overview(current_user: dict = Depends(get_current_user)):
+    """Open questions about the user's spending and the savings counter."""
+    pro = is_pro_user(current_user)
+    questions, answers = await coach_state(current_user, 50)
+    shown = questions[:COACH_MAX_QUESTIONS if pro else FREE_COACH_QUESTIONS]
+    for q in shown:
+        q.pop("weight", None)
+    return {
+        "questions": shown,
+        "locked_count": 0 if pro else max(len(questions[:COACH_MAX_QUESTIONS]) - len(shown), 0),
+        "savings": coach.build_savings(answers),
+    }
+
+
+@api_router.post("/coach/answer")
+async def coach_answer(body: CoachAnswerRequest, current_user: dict = Depends(get_current_user)):
+    user_id = str(current_user["_id"])
+    kind = coach.kind_of(body.key)
+    existing = await db.coach_answers.find_one({"user_id": user_id, "key": body.key})
+    now = datetime.utcnow()
+
+    if existing:
+        if not coach.valid_answer(kind, body.answer, existing.get("answer")):
+            raise HTTPException(status_code=400, detail="Invalid answer")
+        await db.coach_answers.update_one(
+            {"_id": existing["_id"]}, {"$set": {"answer": body.answer, "updated_at": now}}
+        )
+    else:
+        questions, _ = await coach_state(current_user, 50)
+        question = next((q for q in questions if q["key"] == body.key), None)
+        if question is None:
+            raise HTTPException(status_code=404, detail="Question not found")
+        if not coach.valid_answer(kind, body.answer):
+            raise HTTPException(status_code=400, detail="Invalid answer")
+        await db.coach_answers.insert_one({
+            "user_id": user_id,
+            "key": body.key,
+            "answer": body.answer,
+            "name": question.get("name"),
+            "category": question.get("category"),
+            "yearly_amount": question.get("yearly_amount", 0),
+            "created_at": now,
+            "updated_at": now,
+        })
+
+    answers = await db.coach_answers.find({"user_id": user_id}).to_list(1000)
+    return {"status": "ok", "savings": coach.build_savings(answers)}
 
 
 # ============= IMPORT (bank statements and spreadsheets) =============
@@ -2608,6 +2687,7 @@ async def create_indexes():
         await db.imports.create_index([("user_id", 1), ("created_at", -1)])
         await db.import_sessions.create_index("created_at", expireAfterSeconds=2 * 3600)
         await db.recurring_dismissed.create_index([("user_id", 1), ("key", 1)])
+        await db.coach_answers.create_index([("user_id", 1), ("key", 1)], unique=True)
         await db.categories.create_index("user_id")
         await db.goals.create_index("user_id")
     except Exception as e:

@@ -110,7 +110,7 @@ export default function BudgetSettingsScreen() {
             <Text style={styles.cardLabel}>{t('Ten miesiąc')}</Text>
             <Text style={[styles.spent, tabular]}>
               {formatCurrency(budget.current_month_spending)}
-              <Text style={styles.of}> z {formatCurrency(budget.monthly_limit)}</Text>
+              <Text style={styles.of}> {t('z {amount}', { amount: formatCurrency(budget.monthly_limit) })}</Text>
             </Text>
             <ProgressBar value={used} color={used > 0.9 ? colors.error : used > 0.7 ? colors.warning : colors.primary} />
           </Card>
@@ -158,7 +158,7 @@ export default function BudgetSettingsScreen() {
                           style={[styles.limitInput, tabular]}
                           value={limits[c.name] || ''}
                           onChangeText={(value) => setLimits((current) => ({ ...current, [c.name]: sanitizeAmountInput(value) }))}
-                          placeholder="bez limitu"
+                          placeholder={t('bez limitu')}
                           placeholderTextColor={colors.textLight}
                           keyboardType="decimal-pad"
                         />

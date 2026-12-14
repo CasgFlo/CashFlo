@@ -212,7 +212,7 @@ export default function MonthlyReportScreen() {
 
             {/* Numbers */}
             <Card>
-              <Text style={styles.cardTitleAlone}>W liczbach</Text>
+              <Text style={styles.cardTitleAlone}>{t('W liczbach')}</Text>
               <View style={styles.statRow}>
                 <Text style={styles.statLabel}>{t('Średnio dziennie')}</Text>
                 <Text style={[styles.statValue, tabular]}>{formatCurrency(r.daily_average)}</Text>
@@ -237,7 +237,7 @@ export default function MonthlyReportScreen() {
                   <View style={{ flex: 1 }}>
                     <Text style={styles.statLabel}>{t('Stałe płatności')}</Text>
                     {r.subscriptions_count > 0 ? (
-                      <Text style={styles.statHint}>w tym subskrypcje: {formatCurrency(r.subscriptions_monthly)}</Text>
+                      <Text style={styles.statHint}>{t('w tym subskrypcje: {amount}', { amount: formatCurrency(r.subscriptions_monthly) })}</Text>
                     ) : null}
                   </View>
                   <Text style={[styles.statValue, tabular]}>{formatCurrency(r.fixed_costs_monthly)}</Text>

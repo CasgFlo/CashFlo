@@ -62,21 +62,21 @@ export function CoachSection({
             <Ionicons name="leaf" size={18} color={colors.primary} />
             <Text style={styles.label}>{t('Zaoszczędzone dzięki Cashflo')}</Text>
           </View>
-          <Text style={[styles.amount, tabular]}>{formatCurrency(savings.saved_yearly, { hideZeroDecimals: true })} rocznie</Text>
+          <Text style={[styles.amount, tabular]}>{t('{amount} rocznie', { amount: formatCurrency(savings.saved_yearly, { hideZeroDecimals: true }) })}</Text>
           <Text style={styles.muted}>
             {savings.saved_items.length > 0
-              ? `Anulowane: ${savings.saved_items.map((i) => i.name).join(', ')}.`
+              ? t('Anulowane: {names}.', { names: savings.saved_items.map((i) => i.name).join(', ') })
               : t('Liczą się tylko subskrypcje, które potwierdzisz jako anulowane.')}
           </Text>
           {savings.potential_items.length > 0 ? (
             <View style={styles.potential}>
               <Text style={styles.potentialTitle}>
-                Do odzyskania: {formatCurrency(savings.potential_yearly, { hideZeroDecimals: true })} rocznie
+                {t('Do odzyskania: {amount} rocznie', { amount: formatCurrency(savings.potential_yearly, { hideZeroDecimals: true }) })}
               </Text>
               {savings.potential_items.map((item) => (
                 <View key={item.key} style={styles.potentialRow}>
                   <Text style={styles.potentialName} numberOfLines={1}>
-                    {item.name} · {formatCurrency(item.yearly_amount, { hideZeroDecimals: true })}/rok
+                    {item.name} · {t('{amount}/rok', { amount: formatCurrency(item.yearly_amount, { hideZeroDecimals: true }) })}
                   </Text>
                   <TouchableOpacity
                     disabled={busyKey === item.key}

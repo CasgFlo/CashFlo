@@ -204,7 +204,7 @@ export default function RecurringEditScreen() {
           style={styles.input}
           value={name}
           onChangeText={setName}
-          placeholder={type === 'income' ? 'np. pensja' : 'np. Netflix, czynsz, telefon'}
+          placeholder={type === 'income' ? t('np. pensja') : t('np. Netflix, czynsz, telefon')}
           placeholderTextColor={colors.textLight}
           maxLength={60}
         />
@@ -215,7 +215,7 @@ export default function RecurringEditScreen() {
             style={[styles.amountInput, tabular]}
             value={amount}
             onChangeText={(value) => setAmount(sanitizeAmountInput(value))}
-            placeholder="0,00"
+            placeholder={amountToInput(0)}
             placeholderTextColor={colors.textLight}
             keyboardType="decimal-pad"
           />

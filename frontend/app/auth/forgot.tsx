@@ -90,7 +90,7 @@ export default function ForgotPasswordScreen() {
               <Ionicons name="mail-outline" size={20} color={colors.textSecondary} />
               <TextInput
                 style={styles.input}
-                placeholder="ty@przyklad.pl"
+                placeholder={t('ty@przyklad.pl')}
                 value={email}
                 onChangeText={(value) => {
                   setEmail(value);

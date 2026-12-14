@@ -281,7 +281,7 @@ export default function AddTransactionScreen() {
           <Text style={[styles.amountSign, { color: typeColor }]}>{type === 'income' ? '+' : '−'}</Text>
           <TextInput
             style={[styles.amountInput, tabular, { color: colors.text }]}
-            placeholder="0,00"
+            placeholder={amountToInput(0)}
             value={amount}
             onChangeText={(value) => {
               setAmount(sanitizeAmountInput(value));
@@ -338,7 +338,7 @@ export default function AddTransactionScreen() {
         <Text style={styles.label}>{t('Opis (opcjonalnie)')}</Text>
         <TextInput
           style={styles.textInput}
-          placeholder={type === 'income' ? t('np. pensja za październik') : 'np. zakupy w Lidlu'}
+          placeholder={type === 'income' ? t('np. pensja za październik') : t('np. zakupy w Lidlu')}
           value={description}
           onChangeText={setDescription}
           maxLength={500}

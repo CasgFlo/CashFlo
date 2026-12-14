@@ -256,7 +256,7 @@ export default function DashboardScreen() {
               </Text>
               <ProgressBar value={budgetUsed} color={budgetColor} />
               <Text style={[styles.muted, tabular, { marginTop: space.sm }]}>
-                Wydano {formatCurrency(budget.current_month_spending)} z {formatCurrency(budget.monthly_limit)}
+                {t('Wydano {spent} z {limit}', { spent: formatCurrency(budget.current_month_spending), limit: formatCurrency(budget.monthly_limit) })}
               </Text>
               {categoryWarnings.map((c) => (
                 <View key={c.name} style={styles.warningRow}>

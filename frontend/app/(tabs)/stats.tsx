@@ -182,7 +182,7 @@ export default function StatsScreen() {
                   centerLabelComponent={() => (
                     <View style={{ alignItems: 'center' }}>
                       <Text style={[styles.centerAmount, tabular]}>{formatCurrency(expenses, { hideZeroDecimals: true })}</Text>
-                      <Text style={styles.centerLabel}>wydatki</Text>
+                      <Text style={styles.centerLabel}>{t('wydatki')}</Text>
                     </View>
                   )}
                 />

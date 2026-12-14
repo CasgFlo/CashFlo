@@ -185,7 +185,7 @@ export default function GoalsScreen() {
 
                 <View style={styles.amountRow}>
                   <Text style={[styles.currentAmount, tabular]}>{formatCurrency(goal.current_amount)}</Text>
-                  <Text style={[styles.targetAmount, tabular]}> z {formatCurrency(goal.target_amount)}</Text>
+                  <Text style={[styles.targetAmount, tabular]}> {t('z {amount}', { amount: formatCurrency(goal.target_amount) })}</Text>
                 </View>
                 <ProgressBar value={goal.progress / 100} color={done ? colors.success : colors.primary} />
                 <View style={styles.goalFooter}>

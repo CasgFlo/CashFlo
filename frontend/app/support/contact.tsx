@@ -155,7 +155,7 @@ ${message}
               <Text style={styles.label}>{t('Email')}</Text>
               <TextInput
                 style={styles.input}
-                placeholder="twoj@email.com"
+                placeholder={t('ty@przyklad.pl')}
                 value={email}
                 onChangeText={setEmail}
                 keyboardType="email-address"

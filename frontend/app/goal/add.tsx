@@ -74,7 +74,7 @@ export default function AddGoalScreen() {
         <Text style={styles.label}>{t('Na co odkładasz?')}</Text>
         <TextInput
           style={styles.textInput}
-          placeholder="np. Wakacje, poduszka finansowa, laptop"
+          placeholder={t('np. Wakacje, poduszka finansowa, laptop')}
           value={name}
           onChangeText={(value) => {
             setName(value);

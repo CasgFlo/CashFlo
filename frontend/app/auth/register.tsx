@@ -65,7 +65,7 @@ export default function RegisterScreen() {
           <Ionicons name="person-outline" size={20} color={colors.textSecondary} />
           <TextInput
             style={styles.input}
-            placeholder="np. Anna"
+            placeholder={t('np. Anna')}
             value={name}
             onChangeText={(value) => {
               setName(value);
@@ -84,7 +84,7 @@ export default function RegisterScreen() {
           <Ionicons name="mail-outline" size={20} color={colors.textSecondary} />
           <TextInput
             style={styles.input}
-            placeholder="ty@przyklad.pl"
+            placeholder={t('ty@przyklad.pl')}
             value={email}
             onChangeText={(value) => {
               setEmail(value);

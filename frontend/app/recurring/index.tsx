@@ -164,8 +164,10 @@ export default function RecurringScreen() {
               <View style={styles.heroPill}>
                 <Ionicons name="play-circle-outline" size={16} color={colors.onPrimary} />
                 <Text style={[styles.heroPillText, tabular]}>
-                  w tym subskrypcje: {formatCurrency(summary.subscriptions_monthly)} / mies. ·{' '}
-                  {formatCurrency(summary.subscriptions_monthly * 12, { hideZeroDecimals: true })} rocznie
+                  {t('w tym subskrypcje: {monthly} / mies. · {yearly} rocznie', {
+                    monthly: formatCurrency(summary.subscriptions_monthly),
+                    yearly: formatCurrency(summary.subscriptions_monthly * 12, { hideZeroDecimals: true }),
+                  })}
                 </Text>
               </View>
             ) : null}

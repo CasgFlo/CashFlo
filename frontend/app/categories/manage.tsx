@@ -207,7 +207,7 @@ export default function ManageCategoriesScreen() {
               <IconBubble name={icon as any} color={color} size={48} />
               <TextInput
                 style={styles.nameInput}
-                placeholder="Nazwa, np. Paliwo"
+                placeholder={t('Nazwa, np. Paliwo')}
                 value={name}
                 onChangeText={(value) => {
                   setName(value);

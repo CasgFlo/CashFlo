@@ -10,16 +10,20 @@ fs.mkdirSync('shots', { recursive: true });
 const browser = await chromium.launch();
 const problems = [];
 
-async function shoot(token, name, path, { height = 1500, action, dark = false } = {}) {
+async function shoot(token, name, path, { height = 1500, action, dark = false, en = false } = {}) {
   const ctx = await browser.newContext({
     viewport: { width: 390, height },
     deviceScaleFactor: 1,
-    locale: 'pl-PL',
+    locale: en ? 'en-GB' : 'pl-PL',
     colorScheme: dark ? 'dark' : 'light',
   });
-  await ctx.addInitScript((tok) => {
-    window.localStorage.setItem('authToken', tok);
-  }, token);
+  await ctx.addInitScript(
+    ([tok, english]) => {
+      window.localStorage.setItem('authToken', tok);
+      if (english) window.localStorage.setItem('preferences', JSON.stringify({ language: 'en', currency: 'GBP' }));
+    },
+    [token, en]
+  );
   const page = await ctx.newPage();
   page.on('pageerror', (e) => problems.push(`${name}: ${e.message}`));
   page.on('console', (m) => {
@@ -81,6 +85,24 @@ await shoot(t.free, '20-report-free', report, { height: 1700 });
 await shoot(t.free, '21-pro-upgrade', '/pro/upgrade', { height: 1900 });
 await shoot(t.free, '22-budget-free', '/budget/settings', { height: 1100 });
 await shoot(t.free, '23-recurring-free', '/recurring', { height: 1200 });
+await shoot(t.pro, '24-goals', '/goals', { height: 900 });
+await shoot(t.pro, '25-categories', '/categories/manage', { height: 1300 });
+await shoot(t.pro, '26-privacy', '/privacy', { height: 1600 });
+
+// English version (account in pounds)
+const en = { en: true };
+await shoot(t.en, '30-en-home', '/', en);
+await shoot(t.en, '31-en-transactions', '/transactions', { ...en, height: 900 });
+await shoot(t.en, '32-en-stats', '/stats', en);
+await shoot(t.en, '33-en-report', report, { ...en, height: 2000 });
+await shoot(t.en, '34-en-recurring', '/recurring', { ...en, height: 1400 });
+await shoot(t.en, '35-en-budget', '/budget/settings', { ...en, height: 1400 });
+await shoot(t.en, '36-en-more', '/more', { ...en, height: 1500 });
+await shoot(t.en, '37-en-add-transaction', '/transaction/add', { ...en, height: 1100 });
+await shoot(t.en, '38-en-goals', '/goals', { ...en, height: 900 });
+await shoot(t.en_free, '39-en-pro-upgrade', '/pro/upgrade', { ...en, height: 2000 });
+await shoot(t.en, '40-en-privacy', '/privacy', { ...en, height: 1600 });
+await shoot(t.en, '41-en-home-dark', '/', { ...en, dark: true });
 
 await browser.close();
 fs.writeFileSync('shots/problems.txt', problems.join('\n') || 'none');

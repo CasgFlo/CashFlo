@@ -24,8 +24,10 @@ def at(day):
     return datetime(day.year, day.month, day.day, 12).isoformat() + "Z"
 
 
-def register(name, email):
-    r = httpx.post(f"{API}/auth/register", json={"email": email, "password": "haslo123", "name": name})
+def register(name, email, language=None, currency=None):
+    r = httpx.post(f"{API}/auth/register", json={
+        "email": email, "password": "haslo123", "name": name, "language": language, "currency": currency,
+    })
     r.raise_for_status()
     return {"Authorization": f"Bearer {r.json()['access_token']}"}
 
@@ -61,6 +63,25 @@ def fill(h, months=3, rich=True):
             add(h, 120 if back == 0 else 60, "Rozrywka", "Kino Helios", d(10))
 
 
+def fill_en(h, months=3):
+    for back in range(months - 1, -1, -1):
+        start = month_start(back)
+        d = lambda n: start + timedelta(days=n - 1)  # noqa: E731
+        add(h, 2650, "Salary", "ACME Ltd salary", d(1), "income")
+        add(h, 950, "Home & Bills", "Rent", d(3))
+        add(h, 10.99, "Entertainment", "Netflix", d(5))
+        add(h, 11.99, "Entertainment", "Spotify", d(12))
+        add(h, 8.99, "Entertainment", "Disney+", d(9))
+        add(h, 4.99, "Entertainment", "Apple TV", d(15))
+        add(h, random.uniform(70, 95), "Home & Bills", "Octopus Energy", d(20))
+        for n in range(9 if back else 5):
+            add(h, random.uniform(18, 85) * (1.3 if back == 0 else 1), "Food & Drinks", random.choice(["Tesco", "Sainsbury's", "Aldi", "Pret"]), d(2 + n * 3))
+        for n in range(2):
+            add(h, random.uniform(45, 70), "Transport", "Shell", d(6 + n * 12))
+        add(h, random.uniform(30, 120), "Shopping", "Amazon", d(14))
+        add(h, random.uniform(8, 25), "Health", "Boots", d(17))
+
+
 pro = register("Dawid", "dawid@example.com")
 free = register("Ania", "ania@example.com")
 MongoClient("mongodb://localhost:27017")["cashflo_shots"].users.update_one({"email": "dawid@example.com"}, {"$set": {"is_pro": True}})
@@ -84,10 +105,26 @@ httpx.post(f"{API}/recurring", headers=pro, json={
 httpx.post(f"{API}/budget", headers=pro, json={"monthly_limit": 4500, "category_limits": {"Jedzenie i Picie": 900, "Rozrywka": 150}}).raise_for_status()
 httpx.post(f"{API}/budget", headers=free, json={"monthly_limit": 4000}).raise_for_status()
 
+# English account in pounds, with four streaming services (the app asks about them)
+emma = register("Emma", "emma@example.com", "en", "GBP")
+emma_free = register("Oliver", "oliver@example.com", "en", "USD")
+MongoClient("mongodb://localhost:27017")["cashflo_shots"].users.update_one({"email": "emma@example.com"}, {"$set": {"is_pro": True}})
+fill_en(emma)
+for name, amount in (("Netflix", 10.99), ("Disney+", 8.99), ("Apple TV", 4.99), ("Spotify", 11.99)):
+    httpx.post(f"{API}/recurring", headers=emma, json={
+        "name": name, "amount": amount, "category": "Entertainment", "next_date": at(today + timedelta(days=4)), "is_subscription": True,
+    }).raise_for_status()
+httpx.post(f"{API}/recurring", headers=emma, json={
+    "name": "Rent", "amount": 950, "category": "Home & Bills", "next_date": at(next_rent),
+}).raise_for_status()
+httpx.post(f"{API}/budget", headers=emma, json={"monthly_limit": 2200, "category_limits": {"Food & Drinks": 400}}).raise_for_status()
+
 prev = month_start(1)
 json.dump({
     "pro": pro["Authorization"][7:],
     "free": free["Authorization"][7:],
+    "en": emma["Authorization"][7:],
+    "en_free": emma_free["Authorization"][7:],
     "report_year": prev.year,
     "report_month": prev.month,
 }, open("tokens.json", "w"))

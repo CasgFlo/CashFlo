@@ -2065,6 +2065,11 @@
   dependencies:
     nanoid "^3.3.11"
 
+"@revenuecat/purchases-typescript-internal@14.3.0":
+  version "14.3.0"
+  resolved "https://registry.yarnpkg.com/@revenuecat/purchases-typescript-internal/-/purchases-typescript-internal-14.3.0.tgz#a4952389beb9ea95970dcdd2909bf91f3c8cfd64"
+  integrity sha512-P3IhlWvH4wJAM9ypv8HamdIBMQfnLdU9PbjURw+s7NxHOL8LmPGhKuyv+gBINpka27mt1CAsDoOhNHjkexJhkg==
+
 "@rtsao/scc@^1.1.0":
   version "1.1.0"
   resolved "https://registry.npmjs.org/@rtsao/scc/-/scc-1.1.0.tgz"
@@ -6264,6 +6269,13 @@ react-native-is-edge-to-edge@^1.1.6, react-native-is-edge-to-edge@^1.2.1:
   version "1.2.1"
   resolved "https://registry.npmjs.org/react-native-is-edge-to-edge/-/react-native-is-edge-to-edge-1.2.1.tgz"
   integrity sha512-FLbPWl/MyYQWz+KwqOZsSyj2JmLKglHatd3xLZWskXOpRaio4LfEDEz8E/A6uD8QoTHW6Aobw1jbEwK7KMgR7Q==
+
+react-native-purchases@^8.0.0:
+  version "8.12.0"
+  resolved "https://registry.yarnpkg.com/react-native-purchases/-/react-native-purchases-8.12.0.tgz#e0b9ee8c97b1591cdfafe0b24afb5a5daa814d63"
+  integrity sha512-0T6WtSDN96swsS6iLeTh7GEGLSedBr4FWP5JsGLnP6Ri7Rp754pf3UJ+S0+ZnT1cqUZ4W2z2oB6zTLyyfNfuKw==
+  dependencies:
+    "@revenuecat/purchases-typescript-internal" "14.3.0"
 
 react-native-reanimated@~4.1.1:
   version "4.1.6"

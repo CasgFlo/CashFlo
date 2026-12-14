@@ -6,6 +6,7 @@ import { useTheme, ThemeColors } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
 import api from '../../utils/api';
 import { Button, space } from '../../components/ui';
+import { t } from '../../utils/i18n';
 
 type Status = 'checking' | 'success' | 'unfinished' | 'error';
 
@@ -64,8 +65,8 @@ export default function PaymentSuccessScreen() {
       {status === 'checking' ? (
         <View style={styles.content}>
           <ActivityIndicator size="large" color={colors.primary} />
-          <Text style={styles.title}>Sprawdzamy płatność</Text>
-          <Text style={styles.text}>To potrwa tylko chwilę.</Text>
+          <Text style={styles.title}>{t('Sprawdzamy płatność')}</Text>
+          <Text style={styles.text}>{t('To potrwa tylko chwilę.')}</Text>
         </View>
       ) : null}
 
@@ -74,9 +75,9 @@ export default function PaymentSuccessScreen() {
           <View style={[styles.icon, { backgroundColor: colors.accent }]}>
             <Ionicons name="star" size={36} color={colors.onAccent} />
           </View>
-          <Text style={styles.title}>Masz CashFlo Pro!</Text>
-          <Text style={styles.text}>Dziękujemy. Import bez limitu, pełne podsumowania, eksport do Excela i reszta funkcji Pro są już odblokowane.</Text>
-          <Button title="Przejdź do aplikacji" onPress={() => router.replace('/(tabs)')} style={styles.button} />
+          <Text style={styles.title}>{t('Masz CashFlo Pro!')}</Text>
+          <Text style={styles.text}>{t('Dziękujemy. Import bez limitu, pełne podsumowania, eksport do Excela i reszta funkcji Pro są już odblokowane.')}</Text>
+          <Button title={t('Przejdź do aplikacji')} onPress={() => router.replace('/(tabs)')} style={styles.button} />
         </View>
       ) : null}
 
@@ -85,10 +86,10 @@ export default function PaymentSuccessScreen() {
           <View style={[styles.icon, { backgroundColor: colors.surfaceAlt }]}>
             <Ionicons name="card-outline" size={34} color={colors.textSecondary} />
           </View>
-          <Text style={styles.title}>Płatność nie została dokończona</Text>
-          <Text style={styles.text}>Nic nie zostało pobrane. Możesz spróbować jeszcze raz.</Text>
-          <Button title="Wróć do planów" onPress={() => router.replace('/pro/upgrade')} style={styles.button} />
-          <Button title="Nie teraz" variant="ghost" onPress={() => router.replace('/(tabs)')} style={styles.button} />
+          <Text style={styles.title}>{t('Płatność nie została dokończona')}</Text>
+          <Text style={styles.text}>{t('Nic nie zostało pobrane. Możesz spróbować jeszcze raz.')}</Text>
+          <Button title={t('Wróć do planów')} onPress={() => router.replace('/pro/upgrade')} style={styles.button} />
+          <Button title={t('Nie teraz')} variant="ghost" onPress={() => router.replace('/(tabs)')} style={styles.button} />
         </View>
       ) : null}
 
@@ -97,11 +98,11 @@ export default function PaymentSuccessScreen() {
           <View style={[styles.icon, { backgroundColor: colors.expenseSoft }]}>
             <Ionicons name="alert" size={34} color={colors.error} />
           </View>
-          <Text style={styles.title}>Nie udało się potwierdzić płatności</Text>
+          <Text style={styles.title}>{t('Nie udało się potwierdzić płatności')}</Text>
           <Text style={styles.text}>
-            Jeśli pieniądze zostały pobrane, Pro włączy się automatycznie w ciągu kilku minut. Gdyby tak się nie stało, napisz do nas: cashflo2026@gmail.com.
+            {t('Jeśli pieniądze zostały pobrane, Pro włączy się automatycznie w ciągu kilku minut. Gdyby tak się nie stało, napisz do nas: cashflo2026@gmail.com.')}
           </Text>
-          <Button title="Przejdź do aplikacji" onPress={() => router.replace('/(tabs)')} style={styles.button} />
+          <Button title={t('Przejdź do aplikacji')} onPress={() => router.replace('/(tabs)')} style={styles.button} />
         </View>
       ) : null}
     </View>

@@ -16,13 +16,13 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { format, differenceInCalendarDays } from 'date-fns';
-import { pl } from 'date-fns/locale';
 import { useTheme, ThemeColors } from '../../contexts/ThemeContext';
 import api from '../../utils/api';
 import { Goal } from '../../utils/types';
 import { formatCurrency, parseAmount, sanitizeAmountInput, apiErrorMessage, parseServerDate } from '../../utils/format';
 import { confirmAction, showMessage } from '../../utils/confirm';
 import { LargeTitle, Card, ProgressBar, Fab, EmptyState, Button, IconBubble, tabular, space, radius } from '../../components/ui';
+import { t, dateLocale, currencySymbol, plural } from '../../utils/i18n';
 
 export default function GoalsScreen() {
   const router = useRouter();
@@ -69,7 +69,7 @@ export default function GoalsScreen() {
     if (!selectedGoal) return;
     const amount = parseAmount(amountToAdd);
     if (!Number.isFinite(amount) || amount <= 0) {
-      setAmountError('Wpisz kwotę, np. 150 albo 49,99.');
+      setAmountError(t('Wpisz kwotę, np. 150 albo 49,99.'));
       return;
     }
 
@@ -84,19 +84,19 @@ export default function GoalsScreen() {
       );
       closeAddAmount();
     } catch (error) {
-      setAmountError(apiErrorMessage(error, 'Nie udało się zapisać kwoty. Spróbuj ponownie.'));
+      setAmountError(apiErrorMessage(error, t('Nie udało się zapisać kwoty. Spróbuj ponownie.')));
     } finally {
       setSaving(false);
     }
   };
 
   const handleDeleteGoal = (goal: Goal) => {
-    confirmAction('Usuń cel', `Usunąć cel „${goal.name}”? Tego nie da się cofnąć.`, 'Usuń', async () => {
+    confirmAction(t('Usuń cel'), t('Usunąć cel „{name}”? Tego nie da się cofnąć.', { name: goal.name }), t('Usuń'), async () => {
       try {
         await api.delete(`/goals/${goal.id}`);
         loadGoals();
       } catch (error) {
-        showMessage('Błąd', 'Nie udało się usunąć celu.');
+        showMessage(t('Błąd'), t('Nie udało się usunąć celu.'));
       }
     });
   };
@@ -133,15 +133,15 @@ export default function GoalsScreen() {
         }
       >
         <LargeTitle
-          title="Cele"
-          subtitle={goals.length > 0 ? `Odłożone łącznie: ${formatCurrency(totalSaved)}` : 'Na co odkładasz?'}
+          title={t('Cele')}
+          subtitle={goals.length > 0 ? t('Odłożone łącznie: {amount}', { amount: formatCurrency(totalSaved) }) : t('Na co odkładasz?')}
         />
 
         {!canAddMore ? (
           <TouchableOpacity activeOpacity={0.85} onPress={() => router.push('/pro/upgrade')}>
             <Card style={styles.upgradeBanner}>
               <Ionicons name="star" size={20} color={colors.warning} />
-              <Text style={styles.upgradeText}>Więcej celów odblokujesz w CashFlo Pro.</Text>
+              <Text style={styles.upgradeText}>{t('Więcej celów odblokujesz w CashFlo Pro.')}</Text>
               <Ionicons name="chevron-forward" size={18} color={colors.textLight} />
             </Card>
           </TouchableOpacity>
@@ -150,9 +150,9 @@ export default function GoalsScreen() {
         {goals.length === 0 ? (
           <EmptyState
             icon="flag-outline"
-            title="Nie masz jeszcze celu"
-            text="Poduszka finansowa, wakacje, nowy telefon. Ustaw kwotę i obserwuj, jak rośnie."
-            actionLabel="Utwórz cel"
+            title={t('Nie masz jeszcze celu')}
+            text={t('Poduszka finansowa, wakacje, nowy telefon. Ustaw kwotę i obserwuj, jak rośnie.')}
+            actionLabel={t('Utwórz cel')}
             onAction={onAddGoal}
           />
         ) : (
@@ -169,15 +169,15 @@ export default function GoalsScreen() {
                     <Text style={styles.goalName} numberOfLines={2}>{goal.name}</Text>
                     {deadline ? (
                       <Text style={styles.goalMeta}>
-                        do {format(deadline, 'd MMM yyyy', { locale: pl })}
-                        {daysLeft !== null && daysLeft >= 0 && !done ? ` · zostało ${daysLeft} dni` : ''}
+                        {t('do {date}', { date: format(deadline, 'd MMM yyyy', { locale: dateLocale() }) })}
+                        {daysLeft !== null && daysLeft >= 0 && !done ? ` · ${plural(daysLeft, ['zostało {n} dzień', 'zostały {n} dni', 'zostało {n} dni'], ['{n} day left', '{n} days left'])}` : ''}
                       </Text>
                     ) : null}
                   </View>
                   <TouchableOpacity
                     onPress={() => handleDeleteGoal(goal)}
                     hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-                    accessibilityLabel={`Usuń cel ${goal.name}`}
+                    accessibilityLabel={t('Usuń cel {name}', { name: goal.name })}
                   >
                     <Ionicons name="trash-outline" size={20} color={colors.textLight} />
                   </TouchableOpacity>
@@ -190,12 +190,12 @@ export default function GoalsScreen() {
                 <ProgressBar value={goal.progress / 100} color={done ? colors.success : colors.primary} />
                 <View style={styles.goalFooter}>
                   <Text style={[styles.goalMeta, tabular]}>{Math.min(goal.progress, 100).toFixed(0)}%</Text>
-                  <Text style={[styles.goalMeta, tabular]}>{done ? 'Cel osiągnięty' : `Brakuje ${formatCurrency(left)}`}</Text>
+                  <Text style={[styles.goalMeta, tabular]}>{done ? t('Cel osiągnięty') : t('Brakuje {amount}', { amount: formatCurrency(left) })}</Text>
                 </View>
 
                 {!done ? (
                   <Button
-                    title="Odłóż kwotę"
+                    title={t('Odłóż kwotę')}
                     icon="add"
                     variant="secondary"
                     onPress={() => setSelectedGoal(goal)}
@@ -208,33 +208,33 @@ export default function GoalsScreen() {
         )}
       </ScrollView>
 
-      {goals.length > 0 ? <Fab onPress={onAddGoal} label="Nowy cel" /> : null}
+      {goals.length > 0 ? <Fab onPress={onAddGoal} label={t('Nowy cel')} /> : null}
 
       {/* Add amount sheet */}
       <Modal visible={!!selectedGoal} transparent animationType="slide" onRequestClose={closeAddAmount}>
         <KeyboardAvoidingView style={styles.overlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <View style={[styles.sheet, { paddingBottom: insets.bottom + space.lg }]}>
-            <Text style={styles.sheetTitle}>Odłóż na cel</Text>
+            <Text style={styles.sheetTitle}>{t('Odłóż na cel')}</Text>
             <Text style={styles.sheetSubtitle}>{selectedGoal?.name}</Text>
             <View style={styles.sheetInputBox}>
               <TextInput
                 style={[styles.sheetInput, tabular]}
                 placeholder="0"
                 value={amountToAdd}
-                onChangeText={(t) => {
-                  setAmountToAdd(sanitizeAmountInput(t));
+                onChangeText={(value) => {
+                  setAmountToAdd(sanitizeAmountInput(value));
                   setAmountError(null);
                 }}
                 keyboardType="decimal-pad"
                 autoFocus
                 placeholderTextColor={colors.textLight}
               />
-              <Text style={styles.sheetCurrency}>zł</Text>
+              <Text style={styles.sheetCurrency}>{currencySymbol()}</Text>
             </View>
             {amountError ? <Text style={styles.errorText}>{amountError}</Text> : null}
             <View style={styles.sheetButtons}>
-              <Button title="Anuluj" variant="secondary" onPress={closeAddAmount} style={{ flex: 1 }} />
-              <Button title="Zapisz" onPress={handleAddAmount} loading={saving} style={{ flex: 1 }} />
+              <Button title={t('Anuluj')} variant="secondary" onPress={closeAddAmount} style={{ flex: 1 }} />
+              <Button title={t('Zapisz')} onPress={handleAddAmount} loading={saving} style={{ flex: 1 }} />
             </View>
           </View>
         </KeyboardAvoidingView>
@@ -247,19 +247,19 @@ export default function GoalsScreen() {
             <View style={styles.dialogIcon}>
               <Ionicons name="star" size={28} color={colors.onAccent} />
             </View>
-            <Text style={styles.dialogTitle}>Więcej celów w Pro</Text>
+            <Text style={styles.dialogTitle}>{t('Więcej celów w Pro')}</Text>
             <Text style={styles.dialogText}>
-              W wersji darmowej możesz mieć 1 cel oszczędnościowy. Z CashFlo Pro dodasz ich tyle, ile chcesz.
+              {t('W wersji darmowej możesz mieć 1 cel oszczędnościowy. Z CashFlo Pro dodasz ich tyle, ile chcesz.')}
             </Text>
             <Button
-              title="Zobacz CashFlo Pro"
+              title={t('Zobacz CashFlo Pro')}
               onPress={() => {
                 setUpgradeModalVisible(false);
                 router.push('/pro/upgrade');
               }}
               style={{ alignSelf: 'stretch' }}
             />
-            <Button title="Nie teraz" variant="ghost" onPress={() => setUpgradeModalVisible(false)} style={{ alignSelf: 'stretch', marginTop: space.xs }} />
+            <Button title={t('Nie teraz')} variant="ghost" onPress={() => setUpgradeModalVisible(false)} style={{ alignSelf: 'stretch', marginTop: space.xs }} />
           </View>
         </View>
       </Modal>

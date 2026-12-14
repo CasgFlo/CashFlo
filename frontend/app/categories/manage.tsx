@@ -23,6 +23,7 @@ import { apiErrorMessage } from '../../utils/format';
 import { confirmAction, showMessage } from '../../utils/confirm';
 import { CATEGORY_ICON_CHOICES, CATEGORY_COLOR_CHOICES } from '../../utils/categories';
 import { ScreenHeader, SegmentedControl, Card, Button, IconBubble, space, radius } from '../../components/ui';
+import { t } from '../../utils/i18n';
 
 type CatType = 'expense' | 'income';
 
@@ -55,7 +56,7 @@ export default function ManageCategoriesScreen() {
       const response = await api.get('/categories');
       setCategories(response.data);
     } catch (error) {
-      showMessage('Błąd', 'Nie udało się wczytać kategorii.');
+      showMessage(t('Błąd'), t('Nie udało się wczytać kategorii.'));
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -81,7 +82,7 @@ export default function ManageCategoriesScreen() {
   const saveCategory = async () => {
     const trimmed = name.trim();
     if (!trimmed) {
-      setFormError('Wpisz nazwę kategorii.');
+      setFormError(t('Wpisz nazwę kategorii.'));
       return;
     }
     setSaving(true);
@@ -90,7 +91,7 @@ export default function ManageCategoriesScreen() {
       setCategories((current) => [...current, response.data]);
       setFormOpen(false);
     } catch (error) {
-      setFormError(apiErrorMessage(error, 'Nie udało się dodać kategorii.'));
+      setFormError(apiErrorMessage(error, t('Nie udało się dodać kategorii.')));
     } finally {
       setSaving(false);
     }
@@ -98,15 +99,15 @@ export default function ManageCategoriesScreen() {
 
   const deleteCategory = (category: Category) => {
     confirmAction(
-      'Usuń kategorię',
-      `Usunąć „${category.name}”? Wcześniejsze transakcje zachowają tę nazwę.`,
-      'Usuń',
+      t('Usuń kategorię'),
+      t('Usunąć „{name}”? Wcześniejsze transakcje zachowają tę nazwę.', { name: category.name }),
+      t('Usuń'),
       async () => {
         try {
           await api.delete(`/categories/${category.id}`);
           setCategories((current) => current.filter((c) => c.id !== category.id));
         } catch (error) {
-          showMessage('Błąd', apiErrorMessage(error, 'Nie udało się usunąć kategorii.'));
+          showMessage(t('Błąd'), apiErrorMessage(error, t('Nie udało się usunąć kategorii.')));
         }
       }
     );
@@ -129,10 +130,10 @@ export default function ManageCategoriesScreen() {
         }
       >
         <ScreenHeader
-          title="Kategorie"
+          title={t('Kategorie')}
           onBack={() => router.back()}
           right={
-            <TouchableOpacity onPress={openForm} style={styles.addButton} accessibilityLabel="Dodaj kategorię">
+            <TouchableOpacity onPress={openForm} style={styles.addButton} accessibilityLabel={t('Dodaj kategorię')}>
               <Ionicons name="add" size={22} color={colors.onPrimary} />
             </TouchableOpacity>
           }
@@ -142,8 +143,8 @@ export default function ManageCategoriesScreen() {
           value={tab}
           onChange={setTab}
           options={[
-            { value: 'expense', label: 'Wydatki' },
-            { value: 'income', label: 'Przychody' },
+            { value: 'expense', label: t('Wydatki') },
+            { value: 'income', label: t('Przychody') },
           ]}
         />
 
@@ -151,9 +152,9 @@ export default function ManageCategoriesScreen() {
           <TouchableOpacity activeOpacity={0.85} onPress={() => router.push('/pro/upgrade')}>
             <View style={styles.limitRow}>
               <Text style={styles.limitText}>
-                Własne kategorie: {Math.min(customCount, FREE_CUSTOM_CATEGORY_LIMIT)} z {FREE_CUSTOM_CATEGORY_LIMIT} w wersji darmowej
+                {t('Własne kategorie: {used} z {limit} w wersji darmowej', { used: Math.min(customCount, FREE_CUSTOM_CATEGORY_LIMIT), limit: FREE_CUSTOM_CATEGORY_LIMIT })}
               </Text>
-              <Text style={styles.limitLink}>Pro: bez limitu</Text>
+              <Text style={styles.limitLink}>{t('Pro: bez limitu')}</Text>
             </View>
           </TouchableOpacity>
         ) : null}
@@ -167,12 +168,12 @@ export default function ManageCategoriesScreen() {
                 <IconBubble name={category.icon as any} color={category.color} size={38} />
                 <Text style={styles.rowName} numberOfLines={1}>{category.name}</Text>
                 {category.is_default ? (
-                  <Text style={styles.defaultTag}>domyślna</Text>
+                  <Text style={styles.defaultTag}>{t('domyślna')}</Text>
                 ) : (
                   <TouchableOpacity
                     onPress={() => deleteCategory(category)}
                     hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-                    accessibilityLabel={`Usuń kategorię ${category.name}`}
+                    accessibilityLabel={t('Usuń kategorię {name}', { name: category.name })}
                   >
                     <Ionicons name="trash-outline" size={20} color={colors.textLight} />
                   </TouchableOpacity>
@@ -184,7 +185,7 @@ export default function ManageCategoriesScreen() {
                 <Ionicons name={atLimit ? 'star' : 'add'} size={18} color={atLimit ? colors.warning : colors.primary} />
               </View>
               <Text style={[styles.rowName, { color: colors.primary }]}>
-                {atLimit ? 'Więcej kategorii w Pro' : 'Dodaj własną kategorię'}
+                {atLimit ? t('Więcej kategorii w Pro') : t('Dodaj własną kategorię')}
               </Text>
             </TouchableOpacity>
           </Card>
@@ -196,8 +197,8 @@ export default function ManageCategoriesScreen() {
         <KeyboardAvoidingView style={styles.overlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <View style={[styles.sheet, { paddingBottom: insets.bottom + space.lg }]}>
             <View style={styles.sheetHeader}>
-              <Text style={styles.sheetTitle}>{tab === 'income' ? 'Nowa kategoria przychodu' : 'Nowa kategoria wydatku'}</Text>
-              <TouchableOpacity onPress={() => setFormOpen(false)} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} accessibilityLabel="Zamknij">
+              <Text style={styles.sheetTitle}>{tab === 'income' ? t('Nowa kategoria przychodu') : t('Nowa kategoria wydatku')}</Text>
+              <TouchableOpacity onPress={() => setFormOpen(false)} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} accessibilityLabel={t('Zamknij')}>
                 <Ionicons name="close" size={24} color={colors.text} />
               </TouchableOpacity>
             </View>
@@ -208,8 +209,8 @@ export default function ManageCategoriesScreen() {
                 style={styles.nameInput}
                 placeholder="Nazwa, np. Paliwo"
                 value={name}
-                onChangeText={(t) => {
-                  setName(t);
+                onChangeText={(value) => {
+                  setName(value);
                   setFormError(null);
                 }}
                 maxLength={30}
@@ -218,7 +219,7 @@ export default function ManageCategoriesScreen() {
               />
             </View>
 
-            <Text style={styles.formLabel}>Ikona</Text>
+            <Text style={styles.formLabel}>{t('Ikona')}</Text>
             <View style={styles.iconGrid}>
               {CATEGORY_ICON_CHOICES.map((choice) => {
                 const selected = choice === icon;
@@ -236,7 +237,7 @@ export default function ManageCategoriesScreen() {
               })}
             </View>
 
-            <Text style={styles.formLabel}>Kolor</Text>
+            <Text style={styles.formLabel}>{t('Kolor')}</Text>
             <View style={styles.colorRow}>
               {CATEGORY_COLOR_CHOICES.map((choice) => (
                 <TouchableOpacity
@@ -250,7 +251,7 @@ export default function ManageCategoriesScreen() {
             </View>
 
             {formError ? <Text style={styles.errorText}>{formError}</Text> : null}
-            <Button title="Dodaj kategorię" onPress={saveCategory} loading={saving} style={{ marginTop: space.lg }} />
+            <Button title={t('Dodaj kategorię')} onPress={saveCategory} loading={saving} style={{ marginTop: space.lg }} />
           </View>
         </KeyboardAvoidingView>
       </Modal>

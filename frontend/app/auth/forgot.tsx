@@ -7,6 +7,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
 import { Button, ScreenHeader, space } from '../../components/ui';
 import { createAuthStyles } from '../../components/auth';
+import { t } from '../../utils/i18n';
 
 const MIN_PASSWORD = 6;
 
@@ -30,7 +31,7 @@ export default function ForgotPasswordScreen() {
 
   const sendCode = async () => {
     if (!email.trim() || !email.includes('@')) {
-      setError('Wpisz adres e-mail, na który założono konto.');
+      setError(t('Wpisz adres e-mail, na który założono konto.'));
       return;
     }
     setError(null);
@@ -38,7 +39,7 @@ export default function ForgotPasswordScreen() {
     try {
       await requestPasswordReset(email);
       setStep('code');
-      setInfo(`Jeśli konto ${email.trim()} istnieje, wysłaliśmy na nie 6-cyfrowy kod. Sprawdź też folder spam.`);
+      setInfo(t('Jeśli konto {email} istnieje, wysłaliśmy na nie 6-cyfrowy kod. Sprawdź też folder spam.', { email: email.trim() }));
     } catch (e: any) {
       setError(e.message);
     } finally {
@@ -48,11 +49,11 @@ export default function ForgotPasswordScreen() {
 
   const savePassword = async () => {
     if (code.trim().length !== 6) {
-      setError('Wpisz 6-cyfrowy kod z e-maila.');
+      setError(t('Wpisz 6-cyfrowy kod z e-maila.'));
       return;
     }
     if (password.length < MIN_PASSWORD) {
-      setError(`Nowe hasło musi mieć co najmniej ${MIN_PASSWORD} znaków.`);
+      setError(t('Nowe hasło musi mieć co najmniej {n} znaków.', { n: MIN_PASSWORD }));
       return;
     }
     setError(null);
@@ -75,10 +76,10 @@ export default function ForgotPasswordScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <ScreenHeader title="" onBack={() => (router.canGoBack() ? router.back() : router.replace('/auth/login'))} />
-        <Text style={styles.title}>{step === 'email' ? 'Nowe hasło' : 'Wpisz kod'}</Text>
+        <Text style={styles.title}>{step === 'email' ? t('Nowe hasło') : t('Wpisz kod')}</Text>
         <Text style={styles.subtitle}>
           {step === 'email'
-            ? 'Podaj e-mail swojego konta. Wyślemy na niego kod do ustawienia nowego hasła.'
+            ? t('Podaj e-mail swojego konta. Wyślemy na niego kod do ustawienia nowego hasła.')
             : info}
         </Text>
 
@@ -91,8 +92,8 @@ export default function ForgotPasswordScreen() {
                 style={styles.input}
                 placeholder="ty@przyklad.pl"
                 value={email}
-                onChangeText={(t) => {
-                  setEmail(t);
+                onChangeText={(value) => {
+                  setEmail(value);
                   setError(null);
                 }}
                 autoCapitalize="none"
@@ -104,19 +105,19 @@ export default function ForgotPasswordScreen() {
               />
             </View>
             {error ? <Text style={styles.errorText}>{error}</Text> : null}
-            <Button title="Wyślij kod" onPress={sendCode} loading={loading} style={{ marginTop: space.xl }} />
+            <Button title={t('Wyślij kod')} onPress={sendCode} loading={loading} style={{ marginTop: space.xl }} />
           </>
         ) : (
           <>
-            <Text style={styles.label}>Kod z e-maila</Text>
+            <Text style={styles.label}>{t('Kod z e-maila')}</Text>
             <View style={styles.inputBox}>
               <Ionicons name="keypad-outline" size={20} color={colors.textSecondary} />
               <TextInput
                 style={[styles.input, { letterSpacing: 4, fontWeight: '700' }]}
                 placeholder="000000"
                 value={code}
-                onChangeText={(t) => {
-                  setCode(t.replace(/\D/g, '').slice(0, 6));
+                onChangeText={(value) => {
+                  setCode(value.replace(/\D/g, '').slice(0, 6));
                   setError(null);
                 }}
                 keyboardType="number-pad"
@@ -127,15 +128,15 @@ export default function ForgotPasswordScreen() {
               />
             </View>
 
-            <Text style={styles.label}>Nowe hasło</Text>
+            <Text style={styles.label}>{t('Nowe hasło')}</Text>
             <View style={styles.inputBox}>
               <Ionicons name="lock-closed-outline" size={20} color={colors.textSecondary} />
               <TextInput
                 style={styles.input}
-                placeholder={`Co najmniej ${MIN_PASSWORD} znaków`}
+                placeholder={t('Co najmniej {n} znaków', { n: MIN_PASSWORD })}
                 value={password}
-                onChangeText={(t) => {
-                  setPassword(t);
+                onChangeText={(value) => {
+                  setPassword(value);
                   setError(null);
                 }}
                 secureTextEntry={!showPassword}
@@ -146,17 +147,17 @@ export default function ForgotPasswordScreen() {
               <TouchableOpacity
                 onPress={() => setShowPassword(!showPassword)}
                 hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                accessibilityLabel={showPassword ? 'Ukryj hasło' : 'Pokaż hasło'}
+                accessibilityLabel={showPassword ? t('Ukryj hasło') : t('Pokaż hasło')}
               >
                 <Ionicons name={showPassword ? 'eye-outline' : 'eye-off-outline'} size={20} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
 
             {error ? <Text style={styles.errorText}>{error}</Text> : null}
-            <Button title="Ustaw nowe hasło" onPress={savePassword} loading={loading} style={{ marginTop: space.xl }} />
+            <Button title={t('Ustaw nowe hasło')} onPress={savePassword} loading={loading} style={{ marginTop: space.xl }} />
 
             <TouchableOpacity onPress={sendCode} disabled={loading} style={{ alignSelf: 'center', marginTop: space.lg }}>
-              <Text style={styles.link}>Wyślij kod jeszcze raz</Text>
+              <Text style={styles.link}>{t('Wyślij kod jeszcze raz')}</Text>
             </TouchableOpacity>
           </>
         )}

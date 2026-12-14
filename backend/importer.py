@@ -560,7 +560,15 @@ class ExtractResult:
     assumed_expenses: bool = False
 
 
-def extract_rows(table: List[List[str]], mapping: Mapping, header_row: Optional[int]) -> ExtractResult:
+# What a currency column may say for each currency (folded)
+_CURRENCY_NAMES = {
+    "PLN": ("pln", "zl", "zł"), "EUR": ("eur", "€", "euro"), "USD": ("usd", "$", "us$"), "GBP": ("gbp", "£"),
+    "CHF": ("chf",), "CZK": ("czk", "kc"), "SEK": ("sek", "kr"), "NOK": ("nok", "kr"), "DKK": ("dkk", "kr"),
+    "CAD": ("cad", "ca$"), "AUD": ("aud", "a$"), "UAH": ("uah", "грн", "hrn"),
+}
+
+
+def extract_rows(table: List[List[str]], mapping: Mapping, header_row: Optional[int], currency: str = "PLN") -> ExtractResult:
     start = (header_row + 1) if header_row is not None else 0
     rows: List[ExtractedRow] = []
     skipped = 0
@@ -583,8 +591,8 @@ def extract_rows(table: List[List[str]], mapping: Mapping, header_row: Optional[
         if status and any(s in status for s in _SKIP_STATUSES):
             skipped += 1
             continue
-        currency = fold(cell(row, mapping.currency))
-        if currency and currency not in ("pln", "zl", "zł"):
+        row_currency = fold(cell(row, mapping.currency))
+        if row_currency and row_currency not in _CURRENCY_NAMES.get(currency, (currency.lower(),)):
             foreign += 1
             continue
 
@@ -645,47 +653,55 @@ CATEGORY_RULES: List[Tuple[str, List[str]]] = [
         "restaurac", "bistro", "kebab", "sushi", "pyszne", "glovo", "wolt", "uber eats", "ubereats", "starbucks",
         "costa coffee", "kawiarni", "piekarni", "cukierni", "freshmarket", "groszek", "chata polska", "mila ",
         "makro", "selgros", "frisco", "piotr i pawel", "zywnosc", "spozywcz", "jedzenie", "bar ", "food",
-        "market", "supermarket", "grocer", "lody", "kawa", "coffee",
+        "market", "supermarket", "grocer", "lody", "kawa", "coffee", "tesco", "sainsbury", "asda", "morrisons",
+        "waitrose", "co-op food", "walmart", "costco", "whole foods", "trader joe", "kroger", "safeway", "rewe",
+        "edeka", "mercadona", "albert heijn", "doordash", "deliveroo", "just eat", "grubhub", "restaurant", "cafe",
     ]),
     ("Transport", [
         "orlen", "bp ", "shell", "circle k", "lotos", "moya", "amic", "jakdojade", "mpk", "ztm", "pkp", "intercity",
         "koleje", "polregio", "bolt", "freenow", "free now", "taxi", "parking", "autostrad", "viatoll", "e-toll",
         "flixbus", "ryanair", "wizz", "lot polish", "paliwo", "stacja", "myjnia", "warsztat", "opony", "uber",
-        "transport", "skm", "metro", "hulajnog", "traficar", "panek", "car wash",
+        "transport", "skm", "metro", "hulajnog", "traficar", "panek", "car wash", "exxon", "chevron", " esso ",
+        "texaco", " tfl ", "transport for london", "lyft", "amtrak", "trainline", "national rail", "easyjet", "deutsche bahn", "fuel", "petrol",
     ]),
     ("Rozrywka", [
         "netflix", "spotify", "hbo", "max.com", "disney", "youtube", "canal+", "canal plus", "player.pl", "polsat box",
         "apple music", "tidal", "deezer", "steam", "playstation", "xbox", "nintendo", "kino", "cinema city",
         "multikino", "helios", "teatr", "koncert", "ebilet", "going.", "audioteka", "storytel", "legimi", "skyshowtime",
-        "twitch", "rozrywk", "gry ", "games", "muzeum", "zoo", "kregiel", "bowling",
+        "twitch", "rozrywk", "gry ", "games", "muzeum", "zoo", "kregiel", "bowling", "hulu", "paramount",
+        "peacock", "crunchyroll", "ticketmaster", "cinema", "theatre", "theater",
     ]),
     ("Zdrowie", [
         "apteka", "doz", "gemini", "super-pharm", "superpharm", "medicover", "luxmed", "lux med", "enel-med",
         "enelmed", "przychodni", "lekarz", "stomatolog", "dentyst", "szpital", "laborator", "diagnostyka", "alab",
         "optyk", "silownia", "fitness", "multisport", "medycz", "zdrowi", "rehabilit", "fizjoterap", "pharma",
+        "pharmacy", "boots", " cvs ", "walgreens", "dentist", "doctor", "clinic", "hospital", "gym",
     ]),
     ("Edukacja", [
         "szkola", "przedszkol", "kurs", "udemy", "coursera", "uczelni", "uniwersytet", "czesne", "korepetyc",
-        "duolingo", "edukacj", "ksiegarni", "podrecznik", "babbel",
+        "duolingo", "edukacj", "ksiegarni", "podrecznik", "babbel", "school", "tuition", "university", "course",
     ]),
     ("Zakupy", [
         "allegro", "amazon", "zalando", "aliexpress", "temu", "shein", "rossmann", "hebe", "douglas", "sephora",
         "ccc", "deichmann", "reserved", "sinsay", "house", "cropp", "mohito", "h&m", "zara", "pepco", "action",
         "tk maxx", "half price", "media expert", "euro rtv", "rtv euro", "x-kom", "morele", "empik", "smyk",
         "decathlon", "4f", "ebay", "olx", "vinted", "zakupy", "odziez", "ubrania", "kosmetyk", "elektronik",
-        "drogeri", "apple.com", "google play", "shop", "sklep",
+        "drogeri", "apple.com", "google play", "shop", "sklep", "target", "best buy", "argos", "primark",
+        "currys", "john lewis", "etsy", "uniqlo", "nike", "adidas",
     ]),
     ("Dom i Rachunki", [
         "czynsz", "pge", "tauron", "enea", "energa", "innogy", "e.on", "eon ", "pgnig", "fortum", "veolia",
         "wodociag", "mpwik", "gaz ", "prad", "energia", "orange", "play ", "p4 ", "plus ", "polkomtel", "t-mobile",
         "netia", "upc", "vectra", "inea", "internet", "telefon", "abonament", "leroy merlin", "castorama", "obi ",
         "ikea", "jysk", "bricomarche", "mrowka", "wspolnota", "spoldzielni", "administracj", "mieszkan", "rachun",
-        "media", "smieci", "ubezpiecz", "pzu", "warta", "allianz", "ergo hestia", "link4", "dom ", "home",
+        "media", "smieci", "ubezpiecz", "pzu", "warta", "allianz", "ergo hestia", "link4", " dom ", "home",
+        " rent ", "mortgage", "council tax", "electric", "water", "insurance", "verizon", "at&t", "comcast", "xfinity",
+        "vodafone", "o2 ", "british gas", "octopus energy", "utility", "utilities",
     ]),
 ]
 
 INCOME_RULES: List[Tuple[str, List[str]]] = [
-    ("Wypłata", ["wynagrodzenie", "pensja", "pensji", "wyplata", "wypłata", "salary", "payroll", "pobory", "uposazenie"]),
+    ("Wypłata", ["wynagrodzenie", "pensja", "pensji", "wyplata", "wypłata", "salary", "payroll", "pobory", "uposazenie", "wages", "paycheck"]),
     ("Premia", ["premia", "bonus", "nagroda", "trzynastka"]),
 ]
 
@@ -702,6 +718,13 @@ SUBSCRIPTION_BRANDS = {
 }
 
 
+def _keyword(word: str) -> str:
+    """fold() but keeping the spaces around a keyword: " rent " must not match "current"."""
+    lead = " " if word.startswith(" ") else ""
+    trail = " " if word.endswith(" ") else ""
+    return lead + fold(word) + trail
+
+
 def suggest_category(
     description: str,
     tx_type: str,
@@ -709,8 +732,17 @@ def suggest_category(
     categories: Sequence[dict],
 ) -> str:
     """Pick one of the user's categories for an imported row."""
+    from localization import category_aliases  # here, not at the top: localization imports this module
+
     of_type = [c for c in categories if (c.get("type") or "expense") == tx_type]
     by_name = {fold(c["name"]): c["name"] for c in of_type}
+
+    def own_name(builtin: str) -> Optional[str]:
+        """The user's category for a built-in one, in Polish or in English."""
+        for alias in category_aliases(builtin):
+            if alias in by_name:
+                return by_name[alias]
+        return None
 
     # 1. The file names a category the user already has
     if hint and fold(hint) in by_name:
@@ -725,14 +757,11 @@ def suggest_category(
     # 3. Built-in rules for well-known shops and services
     rules = INCOME_RULES if tx_type == "income" else CATEGORY_RULES
     for name, words in rules:
-        if any(fold(word) in text for word in words):
-            if fold(name) in by_name:
-                return by_name[fold(name)]
+        if any(_keyword(word) in text for word in words) and own_name(name):
+            return own_name(name)
 
     fallback = "Inne przychody" if tx_type == "income" else "Inne"
-    if fold(fallback) in by_name:
-        return by_name[fold(fallback)]
-    return of_type[0]["name"] if of_type else fallback
+    return own_name(fallback) or (of_type[0]["name"] if of_type else fallback)
 
 
 def refine_assumed_types(result: "ExtractResult", categories: Sequence[dict]) -> None:
@@ -800,7 +829,8 @@ class ParsedFile:
 
 
 def parse_file(content: bytes, file_name: str = "", mapping: Optional[Mapping] = None,
-               table: Optional[List[List[str]]] = None, header_row: Optional[int] = None) -> ParsedFile:
+               table: Optional[List[List[str]]] = None, header_row: Optional[int] = None,
+               currency: str = "PLN") -> ParsedFile:
     is_excel = content[:4] == b"PK\x03\x04" if content else file_name.lower().endswith(".xlsx")
     if table is None:
         table = read_table(content, file_name)
@@ -809,5 +839,5 @@ def parse_file(content: bytes, file_name: str = "", mapping: Optional[Mapping] =
         if header_row is None:
             mapping = guess_columns_by_content(table)
     source = detect_source(table, header_row, is_excel)
-    result = extract_rows(table, mapping, header_row) if mapping.usable() else ExtractResult(rows=[])
+    result = extract_rows(table, mapping, header_row, currency) if mapping.usable() else ExtractResult(rows=[])
     return ParsedFile(table=table, header_row=header_row, mapping=mapping, source=source, result=result)

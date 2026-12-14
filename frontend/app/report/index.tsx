@@ -9,10 +9,10 @@ import { Category, MonthlyReport } from '../../utils/types';
 import { formatChange, formatCurrency, formatMonthLabel, parseDay, formatShortDate } from '../../utils/format';
 import { makeCategoryLookup, categoryColor } from '../../utils/categories';
 import { ScreenHeader, Card, EmptyState, InsightRow, LockedCard, ProgressBar, tabular, space, radius } from '../../components/ui';
+import { t, plural } from '../../utils/i18n';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
-const conclusionsWord = (n: number) => (n === 1 ? 'wniosek' : n >= 2 && n <= 4 ? 'wnioski' : 'wniosków');
 
 export default function MonthlyReportScreen() {
   const router = useRouter();
@@ -89,10 +89,10 @@ export default function MonthlyReportScreen() {
           />
         }
       >
-        <ScreenHeader title="Podsumowanie miesiąca" onBack={() => router.back()} />
+        <ScreenHeader title={t('Podsumowanie miesiąca')} onBack={() => router.back()} />
 
         <View style={styles.monthSwitcher}>
-          <TouchableOpacity style={styles.monthButton} onPress={() => shiftMonth(-1)} accessibilityLabel="Poprzedni miesiąc">
+          <TouchableOpacity style={styles.monthButton} onPress={() => shiftMonth(-1)} accessibilityLabel={t('Poprzedni miesiąc')}>
             <Ionicons name="chevron-back" size={20} color={colors.text} />
           </TouchableOpacity>
           <Text style={styles.monthLabel}>{formatMonthLabel(period.year, period.month)}</Text>
@@ -100,7 +100,7 @@ export default function MonthlyReportScreen() {
             style={[styles.monthButton, isCurrentMonth && { opacity: 0.35 }]}
             onPress={() => shiftMonth(1)}
             disabled={isCurrentMonth}
-            accessibilityLabel="Następny miesiąc"
+            accessibilityLabel={t('Następny miesiąc')}
           >
             <Ionicons name="chevron-forward" size={20} color={colors.text} />
           </TouchableOpacity>
@@ -109,13 +109,13 @@ export default function MonthlyReportScreen() {
         {loading ? (
           <ActivityIndicator style={{ marginTop: space.xxl }} color={colors.primary} />
         ) : loadError || !r ? (
-          <EmptyState icon="cloud-offline-outline" title="Nie udało się pobrać podsumowania" text="Przeciągnij w dół, aby spróbować ponownie." />
+          <EmptyState icon="cloud-offline-outline" title={t('Nie udało się pobrać podsumowania')} text={t('Przeciągnij w dół, aby spróbować ponownie.')} />
         ) : !r.has_data ? (
           <EmptyState
             icon="document-text-outline"
-            title="Brak transakcji w tym miesiącu"
-            text="Dodaj wydatki albo zaimportuj historię z banku, a pokażemy tu, co się zmieniło i gdzie można zaoszczędzić."
-            actionLabel="Importuj z banku lub Excela"
+            title={t('Brak transakcji w tym miesiącu')}
+            text={t('Dodaj wydatki albo zaimportuj historię z banku, a pokażemy tu, co się zmieniło i gdzie można zaoszczędzić.')}
+            actionLabel={t('Importuj z banku lub Excela')}
             onAction={() => router.push('/import')}
           />
         ) : (
@@ -123,7 +123,7 @@ export default function MonthlyReportScreen() {
             {/* Totals */}
             <View style={styles.hero}>
               <Text style={styles.heroLabel}>
-                {r.is_current_month ? `Bilans do dziś (${r.days_elapsed} z ${r.days_in_month} dni)` : 'Bilans miesiąca'}
+                {r.is_current_month ? t('Bilans do dziś ({days} z {total} dni)', { days: r.days_elapsed, total: r.days_in_month }) : t('Bilans miesiąca')}
               </Text>
               <Text style={[styles.heroAmount, tabular]} adjustsFontSizeToFit numberOfLines={1}>
                 {r.balance >= 0 ? '+' : '−'}
@@ -132,15 +132,15 @@ export default function MonthlyReportScreen() {
               <View style={styles.heroDivider} />
               <View style={styles.heroRow}>
                 <View style={styles.heroCol}>
-                  <Text style={styles.heroColLabel}>Przychody</Text>
+                  <Text style={styles.heroColLabel}>{t('Przychody')}</Text>
                   <Text style={[styles.heroColValue, tabular]} numberOfLines={1}>{formatCurrency(r.income)}</Text>
                 </View>
                 <View style={styles.heroCol}>
-                  <Text style={styles.heroColLabel}>Wydatki</Text>
+                  <Text style={styles.heroColLabel}>{t('Wydatki')}</Text>
                   <Text style={[styles.heroColValue, tabular]} numberOfLines={1}>{formatCurrency(r.expenses)}</Text>
                   {r.expenses_change_pct !== null && r.previous ? (
                     <Text style={styles.heroChange}>
-                      {formatChange(r.expenses_change_pct)} niż {r.is_current_month ? 'przed miesiącem' : r.previous.label}
+                      {formatChange(r.expenses_change_pct)} {r.is_current_month ? t('niż przed miesiącem') : t('niż {month}', { month: r.previous.label })}
                     </Text>
                   ) : null}
                 </View>
@@ -152,7 +152,7 @@ export default function MonthlyReportScreen() {
               <Card>
                 <View style={styles.cardHeader}>
                   <Ionicons name="bulb" size={18} color={colors.warning} />
-                  <Text style={styles.cardTitle}>Najważniejsze wnioski</Text>
+                  <Text style={styles.cardTitle}>{t('Najważniejsze wnioski')}</Text>
                 </View>
                 {r.insights.map((i, index) => (
                   <InsightRow key={index} icon={i.icon} text={i.text} tone={i.tone} divider={index > 0} />
@@ -164,7 +164,7 @@ export default function MonthlyReportScreen() {
               <Card style={styles.tipCard}>
                 <View style={styles.cardHeader}>
                   <Ionicons name="sparkles" size={18} color={colors.primary} />
-                  <Text style={styles.cardTitle}>Gdzie można zaoszczędzić</Text>
+                  <Text style={styles.cardTitle}>{t('Gdzie można zaoszczędzić')}</Text>
                 </View>
                 <Text style={styles.tipText}>{r.tip.text}</Text>
               </Card>
@@ -172,8 +172,8 @@ export default function MonthlyReportScreen() {
 
             {r.locked && r.locked_count > 0 ? (
               <LockedCard
-                title={`Jeszcze ${r.locked_count} ${conclusionsWord(r.locked_count)} w pełnym podsumowaniu`}
-                text="Porównanie z poprzednim miesiącem dla każdej kategorii, podpowiedź, ile możesz odłożyć w rok, i wszystkie wnioski. W CashFlo Pro."
+                title={plural(r.locked_count, ['Jeszcze {n} wniosek w pełnym podsumowaniu', 'Jeszcze {n} wnioski w pełnym podsumowaniu', 'Jeszcze {n} wniosków w pełnym podsumowaniu'], ['{n} more insight in the full summary', '{n} more insights in the full summary'])}
+                text={t('Porównanie z poprzednim miesiącem dla każdej kategorii, podpowiedź, ile możesz odłożyć w rok, i wszystkie wnioski. W CashFlo Pro.')}
                 onPress={openPro}
               />
             ) : null}
@@ -181,7 +181,7 @@ export default function MonthlyReportScreen() {
             {/* Categories */}
             {r.categories.length > 0 ? (
               <Card>
-                <Text style={styles.cardTitleAlone}>Na co poszły pieniądze</Text>
+                <Text style={styles.cardTitleAlone}>{t('Na co poszły pieniądze')}</Text>
                 {r.categories.map((c, index) => {
                   const color = categoryColor(lookup, c.name, index);
                   const icon = (lookup(c.name, 'expense')?.icon || 'ellipse') as IconName;
@@ -214,17 +214,17 @@ export default function MonthlyReportScreen() {
             <Card>
               <Text style={styles.cardTitleAlone}>W liczbach</Text>
               <View style={styles.statRow}>
-                <Text style={styles.statLabel}>Średnio dziennie</Text>
+                <Text style={styles.statLabel}>{t('Średnio dziennie')}</Text>
                 <Text style={[styles.statValue, tabular]}>{formatCurrency(r.daily_average)}</Text>
               </View>
               <View style={[styles.statRow, styles.divider]}>
-                <Text style={styles.statLabel}>Liczba transakcji</Text>
+                <Text style={styles.statLabel}>{t('Liczba transakcji')}</Text>
                 <Text style={[styles.statValue, tabular]}>{r.transaction_count}</Text>
               </View>
               {r.biggest_expense ? (
                 <View style={[styles.statRow, styles.divider]}>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.statLabel}>Największy wydatek</Text>
+                    <Text style={styles.statLabel}>{t('Największy wydatek')}</Text>
                     <Text style={styles.statHint} numberOfLines={1}>
                       {r.biggest_expense.description || r.biggest_expense.category} · {formatShortDate(parseDay(r.biggest_expense.date))}
                     </Text>
@@ -235,7 +235,7 @@ export default function MonthlyReportScreen() {
               {r.fixed_costs_monthly > 0 ? (
                 <TouchableOpacity style={[styles.statRow, styles.divider]} onPress={() => router.push('/recurring')} activeOpacity={0.7}>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.statLabel}>Stałe płatności</Text>
+                    <Text style={styles.statLabel}>{t('Stałe płatności')}</Text>
                     {r.subscriptions_count > 0 ? (
                       <Text style={styles.statHint}>w tym subskrypcje: {formatCurrency(r.subscriptions_monthly)}</Text>
                     ) : null}
@@ -246,9 +246,9 @@ export default function MonthlyReportScreen() {
               ) : null}
               {r.budget ? (
                 <View style={[styles.statRow, styles.divider]}>
-                  <Text style={styles.statLabel}>Budżet</Text>
+                  <Text style={styles.statLabel}>{t('Budżet')}</Text>
                   <Text style={[styles.statValue, tabular, { color: r.budget.left < 0 ? colors.expense : colors.text }]}>
-                    {r.budget.left < 0 ? `przekroczony o ${formatCurrency(-r.budget.left)}` : `zostało ${formatCurrency(r.budget.left)}`}
+                    {r.budget.left < 0 ? t('przekroczony o {amount}', { amount: formatCurrency(-r.budget.left) }) : t('zostało {amount}', { amount: formatCurrency(r.budget.left) })}
                   </Text>
                 </View>
               ) : null}

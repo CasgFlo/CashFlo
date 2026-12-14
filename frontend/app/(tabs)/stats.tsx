@@ -10,6 +10,7 @@ import { MonthlyStats, Category } from '../../utils/types';
 import { formatCurrency, formatMonthLabel } from '../../utils/format';
 import { makeCategoryLookup, categoryColor } from '../../utils/categories';
 import { LargeTitle, Card, ProgressBar, EmptyState, tabular, space, radius } from '../../components/ui';
+import { t } from '../../utils/i18n';
 
 export default function StatsScreen() {
   const router = useRouter();
@@ -95,11 +96,11 @@ export default function StatsScreen() {
         />
       }
     >
-      <LargeTitle title="Statystyki" />
+      <LargeTitle title={t('Statystyki')} />
 
       {/* Month switcher */}
       <View style={styles.monthSwitcher}>
-        <TouchableOpacity style={styles.monthButton} onPress={() => shiftMonth(-1)} accessibilityLabel="Poprzedni miesiąc">
+        <TouchableOpacity style={styles.monthButton} onPress={() => shiftMonth(-1)} accessibilityLabel={t('Poprzedni miesiąc')}>
           <Ionicons name="chevron-back" size={20} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.monthLabel}>{formatMonthLabel(period.year, period.month)}</Text>
@@ -107,7 +108,7 @@ export default function StatsScreen() {
           style={[styles.monthButton, isCurrentMonth && { opacity: 0.35 }]}
           onPress={() => shiftMonth(1)}
           disabled={isCurrentMonth}
-          accessibilityLabel="Następny miesiąc"
+          accessibilityLabel={t('Następny miesiąc')}
         >
           <Ionicons name="chevron-forward" size={20} color={colors.text} />
         </TouchableOpacity>
@@ -116,7 +117,7 @@ export default function StatsScreen() {
       {loading ? (
         <ActivityIndicator style={{ marginTop: space.xxl }} color={colors.primary} />
       ) : loadError ? (
-        <EmptyState icon="cloud-offline-outline" title="Nie udało się pobrać statystyk" text="Przeciągnij w dół, aby spróbować ponownie." />
+        <EmptyState icon="cloud-offline-outline" title={t('Nie udało się pobrać statystyk')} text={t('Przeciągnij w dół, aby spróbować ponownie.')} />
       ) : (
         <>
           {/* Monthly summary with conclusions */}
@@ -129,8 +130,8 @@ export default function StatsScreen() {
                 <Ionicons name="document-text" size={18} color={colors.onAccent} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.reportTitle}>Podsumowanie miesiąca</Text>
-                <Text style={styles.balanceHint}>Wnioski, porównanie z poprzednim miesiącem i porady</Text>
+                <Text style={styles.reportTitle}>{t('Podsumowanie miesiąca')}</Text>
+                <Text style={styles.balanceHint}>{t('Wnioski, porównanie z poprzednim miesiącem i porady')}</Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color={colors.textLight} />
             </Card>
@@ -139,13 +140,13 @@ export default function StatsScreen() {
           {/* Summary */}
           <View style={styles.summaryRow}>
             <Card style={styles.summaryCard}>
-              <Text style={styles.summaryLabel}>Przychody</Text>
+              <Text style={styles.summaryLabel}>{t('Przychody')}</Text>
               <Text style={[styles.summaryValue, tabular, { color: colors.income }]} numberOfLines={1} adjustsFontSizeToFit>
                 {formatCurrency(income)}
               </Text>
             </Card>
             <Card style={styles.summaryCard}>
-              <Text style={styles.summaryLabel}>Wydatki</Text>
+              <Text style={styles.summaryLabel}>{t('Wydatki')}</Text>
               <Text style={[styles.summaryValue, tabular, { color: colors.expense }]} numberOfLines={1} adjustsFontSizeToFit>
                 {formatCurrency(expenses)}
               </Text>
@@ -153,8 +154,8 @@ export default function StatsScreen() {
           </View>
           <Card style={styles.balanceCard}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.summaryLabel}>Bilans miesiąca</Text>
-              <Text style={styles.balanceHint}>Przychody minus wydatki</Text>
+              <Text style={styles.summaryLabel}>{t('Bilans miesiąca')}</Text>
+              <Text style={styles.balanceHint}>{t('Przychody minus wydatki')}</Text>
             </View>
             <Text style={[styles.balanceValue, tabular, { color: monthBalance >= 0 ? colors.income : colors.expense }]}>
               {monthBalance >= 0 ? '+' : '−'}
@@ -165,12 +166,12 @@ export default function StatsScreen() {
           {spending.length === 0 ? (
             <EmptyState
               icon="pie-chart-outline"
-              title="Brak wydatków w tym miesiącu"
-              text="Gdy dodasz wydatki, zobaczysz tu, na co idzie najwięcej pieniędzy."
+              title={t('Brak wydatków w tym miesiącu')}
+              text={t('Gdy dodasz wydatki, zobaczysz tu, na co idzie najwięcej pieniędzy.')}
             />
           ) : (
             <Card>
-              <Text style={styles.cardTitle}>Wydatki według kategorii</Text>
+              <Text style={styles.cardTitle}>{t('Wydatki według kategorii')}</Text>
               <View style={styles.chart}>
                 <PieChart
                   data={spending.map((s) => ({ value: s.amount, color: s.color }))}

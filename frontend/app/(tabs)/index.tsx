@@ -4,7 +4,6 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { format } from 'date-fns';
-import { pl } from 'date-fns/locale';
 import { useTheme, ThemeColors } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
 import api from '../../utils/api';
@@ -13,6 +12,7 @@ import { CoachSection } from '../../components/CoachSection';
 import { formatCurrency, formatDayLabel, formatDueDate, parseServerDate } from '../../utils/format';
 import { makeCategoryLookup, categoryColor } from '../../utils/categories';
 import { Card, SectionHeader, ProgressBar, TransactionRow, Fab, EmptyState, Button, IconBubble, tabular, space, radius } from '../../components/ui';
+import { t, dateLocale } from '../../utils/i18n';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -114,7 +114,7 @@ export default function DashboardScreen() {
   const income = stats?.total_income || 0;
   const expenses = stats?.total_expenses || 0;
   const monthBalance = stats?.month_balance ?? income - expenses;
-  const monthName = format(new Date(), 'LLLL', { locale: pl });
+  const monthName = format(new Date(), 'LLLL', { locale: dateLocale() });
 
   // Spending split for "where the money goes"
   const spending = Object.entries(stats?.expenses_by_category || {})
@@ -132,24 +132,24 @@ export default function DashboardScreen() {
   if (spending.length > 0) {
     tips.push({
       icon: 'pie-chart-outline',
-      text: `Najwięcej wydajesz na: ${spending[0].name} (${Math.round(spending[0].share * 100)}% wydatków).`,
+      text: t('Najwięcej wydajesz na: {name} ({pct}% wydatków).', { name: spending[0].name, pct: Math.round(spending[0].share * 100) }),
     });
   }
   if (income > 0 && monthBalance > 0) {
     tips.push({
       icon: 'trending-up-outline',
-      text: `W tym miesiącu zostaje Ci ${Math.round((monthBalance / income) * 100)}% przychodów.`,
+      text: t('W tym miesiącu zostaje Ci {pct}% przychodów.', { pct: Math.round((monthBalance / income) * 100) }),
     });
   } else if (monthBalance < 0) {
     tips.push({
       icon: 'alert-circle-outline',
-      text: `W tym miesiącu wydajesz o ${formatCurrency(Math.abs(monthBalance))} więcej, niż zarabiasz.`,
+      text: t('W tym miesiącu wydajesz o {amount} więcej, niż zarabiasz.', { amount: formatCurrency(Math.abs(monthBalance)) }),
     });
   }
   if (!budget && expenses > 0) {
     tips.push({
       icon: 'wallet-outline',
-      text: `Na start możesz ustawić budżet ok. ${formatCurrency(Math.ceil((expenses * 1.1) / 100) * 100, { hideZeroDecimals: true })}.`,
+      text: t('Na start możesz ustawić budżet ok. {amount}.', { amount: formatCurrency(Math.ceil((expenses * 1.1) / 100) * 100, { hideZeroDecimals: true }) }),
     });
   }
 
@@ -176,9 +176,9 @@ export default function DashboardScreen() {
         {/* Greeting */}
         <View style={styles.greetingRow}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.date}>{format(new Date(), 'EEEE, d MMMM', { locale: pl })}</Text>
+            <Text style={styles.date}>{format(new Date(), 'EEEE, d MMMM', { locale: dateLocale() })}</Text>
             <Text style={styles.greeting} numberOfLines={1}>
-              {user?.name ? `Cześć, ${user.name.split(' ')[0]}` : 'Cześć!'}
+              {user?.name ? t('Cześć, {name}', { name: user.name.split(' ')[0] }) : t('Cześć!')}
             </Text>
           </View>
           {user?.is_pro ? (
@@ -192,30 +192,30 @@ export default function DashboardScreen() {
         {loadError ? (
           <Card style={styles.errorCard}>
             <Ionicons name="cloud-offline-outline" size={20} color={colors.error} />
-            <Text style={styles.errorText}>Nie udało się pobrać danych. Przeciągnij w dół, aby spróbować ponownie.</Text>
+            <Text style={styles.errorText}>{t('Nie udało się pobrać danych. Przeciągnij w dół, aby spróbować ponownie.')}</Text>
           </Card>
         ) : null}
 
         {/* Balance */}
         <View style={styles.hero}>
-          <Text style={styles.heroLabel}>Twoje saldo</Text>
+          <Text style={styles.heroLabel}>{t('Twoje saldo')}</Text>
           <Text style={[styles.heroAmount, tabular]} adjustsFontSizeToFit numberOfLines={1}>
             {formatCurrency(stats?.balance || 0)}
           </Text>
           <View style={styles.heroDivider} />
-          <Text style={styles.heroMonth}>W tym miesiącu ({monthName})</Text>
+          <Text style={styles.heroMonth}>{t('W tym miesiącu ({month})', { month: monthName })}</Text>
           <View style={styles.heroRow}>
             <View style={styles.heroCol}>
               <View style={styles.heroColLabelRow}>
                 <Ionicons name="arrow-down" size={14} color={colors.onPrimary} />
-                <Text style={styles.heroColLabel}>Przychody</Text>
+                <Text style={styles.heroColLabel}>{t('Przychody')}</Text>
               </View>
               <Text style={[styles.heroColValue, tabular]} numberOfLines={1}>{formatCurrency(income)}</Text>
             </View>
             <View style={styles.heroCol}>
               <View style={styles.heroColLabelRow}>
                 <Ionicons name="arrow-up" size={14} color={colors.onPrimary} />
-                <Text style={styles.heroColLabel}>Wydatki</Text>
+                <Text style={styles.heroColLabel}>{t('Wydatki')}</Text>
               </View>
               <Text style={[styles.heroColValue, tabular]} numberOfLines={1}>{formatCurrency(expenses)}</Text>
             </View>
@@ -233,9 +233,9 @@ export default function DashboardScreen() {
                 <Ionicons name="document-text" size={20} color={colors.onAccent} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.promptTitle}>Podsumowanie {lastMonth.month_genitive} jest gotowe</Text>
+                <Text style={styles.promptTitle}>{t('Podsumowanie {month} jest gotowe', { month: lastMonth.month_genitive })}</Text>
                 <Text style={styles.muted} numberOfLines={2}>
-                  {lastMonth.insights[0]?.text || 'Zobacz, na co poszły pieniądze i co się zmieniło.'}
+                  {lastMonth.insights[0]?.text || t('Zobacz, na co poszły pieniądze i co się zmieniło.')}
                 </Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color={colors.textLight} />
@@ -248,11 +248,11 @@ export default function DashboardScreen() {
           <TouchableOpacity activeOpacity={0.8} onPress={() => router.push('/budget/settings')}>
             <Card>
               <View style={styles.rowBetween}>
-                <Text style={styles.cardLabel}>Budżet na ten miesiąc</Text>
+                <Text style={styles.cardLabel}>{t('Budżet na ten miesiąc')}</Text>
                 <Ionicons name="chevron-forward" size={18} color={colors.textLight} />
               </View>
               <Text style={[styles.budgetLeft, tabular, { color: budgetLeft < 0 ? colors.error : colors.text }]}>
-                {budgetLeft < 0 ? `Przekroczony o ${formatCurrency(-budgetLeft)}` : `Zostało ${formatCurrency(budgetLeft)}`}
+                {budgetLeft < 0 ? t('Przekroczony o {amount}', { amount: formatCurrency(-budgetLeft) }) : t('Zostało {amount}', { amount: formatCurrency(budgetLeft) })}
               </Text>
               <ProgressBar value={budgetUsed} color={budgetColor} />
               <Text style={[styles.muted, tabular, { marginTop: space.sm }]}>
@@ -262,7 +262,7 @@ export default function DashboardScreen() {
                 <View key={c.name} style={styles.warningRow}>
                   <Ionicons name="alert-circle" size={16} color={c.share >= 1 ? colors.error : colors.warning} />
                   <Text style={styles.warningText} numberOfLines={1}>
-                    {c.name}: {c.share >= 1 ? 'limit przekroczony' : `${Math.round(c.share * 100)}% limitu`}
+                    {c.name}: {c.share >= 1 ? t('limit przekroczony') : t('{pct}% limitu', { pct: Math.round(c.share * 100) })}
                   </Text>
                 </View>
               ))}
@@ -275,8 +275,8 @@ export default function DashboardScreen() {
                 <Ionicons name="wallet-outline" size={20} color={colors.primary} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.promptTitle}>Ustaw miesięczny budżet</Text>
-                <Text style={styles.muted}>Zobaczysz, ile zostało do końca miesiąca.</Text>
+                <Text style={styles.promptTitle}>{t('Ustaw miesięczny budżet')}</Text>
+                <Text style={styles.muted}>{t('Zobaczysz, ile zostało do końca miesiąca.')}</Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color={colors.textLight} />
             </Card>
@@ -291,7 +291,7 @@ export default function DashboardScreen() {
           <TouchableOpacity activeOpacity={0.8} onPress={() => router.push('/recurring')}>
             <Card>
               <View style={styles.rowBetween}>
-                <Text style={styles.cardLabel}>Najbliższe płatności</Text>
+                <Text style={styles.cardLabel}>{t('Najbliższe płatności')}</Text>
                 <Ionicons name="chevron-forward" size={18} color={colors.textLight} />
               </View>
               {upcoming.map((r) => {
@@ -313,9 +313,9 @@ export default function DashboardScreen() {
         {topSpending.length > 0 ? (
           <Card>
             <View style={styles.rowBetween}>
-              <Text style={styles.cardLabel}>Gdzie idą pieniądze</Text>
+              <Text style={styles.cardLabel}>{t('Gdzie idą pieniądze')}</Text>
               <TouchableOpacity onPress={() => router.push('/(tabs)/stats')} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-                <Text style={styles.link}>Szczegóły</Text>
+                <Text style={styles.link}>{t('Szczegóły')}</Text>
               </TouchableOpacity>
             </View>
             <View style={styles.stackBar}>
@@ -339,7 +339,7 @@ export default function DashboardScreen() {
           <Card style={styles.tipsCard}>
             <View style={styles.tipsHeader}>
               <Ionicons name="bulb" size={18} color={colors.warning} />
-              <Text style={styles.tipsTitle}>Podpowiedzi</Text>
+              <Text style={styles.tipsTitle}>{t('Podpowiedzi')}</Text>
             </View>
             {tips.map((tip, index) => (
               <View key={index} style={styles.tipRow}>
@@ -352,21 +352,21 @@ export default function DashboardScreen() {
 
         {/* Recent transactions */}
         <SectionHeader
-          title="Ostatnie transakcje"
-          actionLabel={recentTransactions.length > 0 ? 'Wszystkie' : undefined}
+          title={t('Ostatnie transakcje')}
+          actionLabel={recentTransactions.length > 0 ? t('Wszystkie') : undefined}
           onAction={() => router.push('/(tabs)/transactions')}
         />
         {recentTransactions.length === 0 ? (
           <>
             <EmptyState
               icon="receipt-outline"
-              title="Nie masz jeszcze transakcji"
-              text="Dodaj pierwszy wydatek albo wgraj historię z banku lub Excela. Zobaczysz od razu, gdzie idą pieniądze."
-              actionLabel="Dodaj transakcję"
+              title={t('Nie masz jeszcze transakcji')}
+              text={t('Dodaj pierwszy wydatek albo wgraj historię z banku lub Excela. Zobaczysz od razu, gdzie idą pieniądze.')}
+              actionLabel={t('Dodaj transakcję')}
               onAction={() => router.push('/transaction/add')}
             />
             <Button
-              title="Importuj z banku lub Excela"
+              title={t('Importuj z banku lub Excela')}
               icon="cloud-upload-outline"
               variant="secondary"
               onPress={() => router.push('/import')}
@@ -375,15 +375,15 @@ export default function DashboardScreen() {
           </>
         ) : (
           <Card style={styles.listCard}>
-            {recentTransactions.map((t, index) => (
-              <View key={t.id}>
+            {recentTransactions.map((tx, index) => (
+              <View key={tx.id}>
                 {index > 0 ? <View style={styles.separator} /> : null}
                 <TransactionRow
-                  transaction={t}
-                  category={lookup(t.category, t.type)}
+                  transaction={tx}
+                  category={lookup(tx.category, tx.type)}
                   showDate
-                  dateLabel={formatDayLabel(parseServerDate(t.date))}
-                  onPress={() => router.push({ pathname: '/transaction/add', params: { id: t.id } })}
+                  dateLabel={formatDayLabel(parseServerDate(tx.date))}
+                  onPress={() => router.push({ pathname: '/transaction/add', params: { id: tx.id } })}
                 />
               </View>
             ))}
@@ -391,7 +391,7 @@ export default function DashboardScreen() {
         )}
       </ScrollView>
 
-      <Fab onPress={() => router.push('/transaction/add')} label="Dodaj transakcję" />
+      <Fab onPress={() => router.push('/transaction/add')} label={t('Dodaj transakcję')} />
     </View>
   );
 }

@@ -3,6 +3,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import api, { setUnauthorizedHandler } from '../utils/api';
 import { User } from '../utils/types';
 import { apiErrorMessage } from '../utils/format';
+import { setupPurchases } from '../utils/purchases';
+import { t, getLanguage, getCurrency } from '../utils/i18n';
 
 interface AuthContextType {
   user: User | null;
@@ -30,6 +32,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     return () => setUnauthorizedHandler(null);
   }, []);
 
+  // Store purchases belong to the signed-in user
+  useEffect(() => {
+    setupPurchases(user?.id ?? null);
+  }, [user?.id]);
+
   const checkAuth = async () => {
     try {
       const token = await AsyncStorage.getItem('authToken');
@@ -52,7 +59,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       await AsyncStorage.setItem('authToken', access_token);
       setUser(userData);
     } catch (error: any) {
-      throw new Error(apiErrorMessage(error, 'Nie udało się zalogować. Spróbuj ponownie.'));
+      throw new Error(apiErrorMessage(error, t('Nie udało się zalogować. Spróbuj ponownie.')));
     }
   };
 
@@ -62,12 +69,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         email: email.trim().toLowerCase(),
         password,
         name: name.trim(),
+        language: getLanguage(),
+        currency: getCurrency(),
       });
       const { access_token, user: userData } = response.data;
       await AsyncStorage.setItem('authToken', access_token);
       setUser(userData);
     } catch (error: any) {
-      throw new Error(apiErrorMessage(error, 'Nie udało się utworzyć konta. Spróbuj ponownie.'));
+      throw new Error(apiErrorMessage(error, t('Nie udało się utworzyć konta. Spróbuj ponownie.')));
     }
   };
 
@@ -81,14 +90,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       await api.post('/auth/delete-account', { password });
     } catch (error: any) {
       if (error.response?.status === 403) {
-        throw new Error('Nieprawidłowe hasło.');
+        throw new Error(t('Nieprawidłowe hasło.'));
       }
       if (error.response?.status === 502 || error.response?.status === 503) {
         throw new Error(
-          'Nie udało się anulować subskrypcji, więc konto nie zostało usunięte. Spróbuj ponownie albo napisz do nas: cashflo2026@gmail.com.'
+          t('Nie udało się anulować subskrypcji, więc konto nie zostało usunięte. Spróbuj ponownie albo napisz do nas: cashflo2026@gmail.com.')
         );
       }
-      throw new Error(apiErrorMessage(error, 'Nie udało się usunąć konta. Spróbuj ponownie.'));
+      throw new Error(apiErrorMessage(error, t('Nie udało się usunąć konta. Spróbuj ponownie.')));
     }
     await AsyncStorage.removeItem('authToken');
     setUser(null);
@@ -98,7 +107,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     try {
       await api.post('/auth/forgot-password', { email: email.trim().toLowerCase() });
     } catch (error: any) {
-      throw new Error(apiErrorMessage(error, 'Nie udało się wysłać kodu. Spróbuj ponownie.'));
+      throw new Error(apiErrorMessage(error, t('Nie udało się wysłać kodu. Spróbuj ponownie.')));
     }
   };
 
@@ -110,7 +119,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         new_password: newPassword,
       });
     } catch (error: any) {
-      throw new Error(apiErrorMessage(error, 'Nie udało się zmienić hasła. Spróbuj ponownie.'));
+      throw new Error(apiErrorMessage(error, t('Nie udało się zmienić hasła. Spróbuj ponownie.')));
     }
   };
 

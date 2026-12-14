@@ -5,12 +5,12 @@ const SERVICES = [
   'prime video', 'amazon prime', 'apple music', 'apple tv', 'icloud', 'tidal', 'deezer', 'audioteka',
   'storytel', 'legimi', 'empik go', 'xbox', 'playstation', 'nintendo', 'chatgpt', 'adobe', 'microsoft 365',
   'dropbox', 'multisport', 'medicover', 'luxmed', 'duolingo', 'babbel', 'tinder', 'patreon', 'twitch',
-  'allegro smart', 'siłownia', 'silownia', 'subskrypcja',
+  'allegro smart', 'siłownia', 'silownia', 'subskrypcja', 'subscription', 'gym', 'hulu', 'paramount', 'peacock', 'crunchyroll',
 ];
 
 /** Whether a repeated expense is probably a subscription (Netflix, Spotify, a gym...). */
 export function looksLikeSubscription(description: string, category: string): boolean {
   const text = ` ${description.toLowerCase()} `;
   if (SERVICES.some((s) => text.includes(s))) return true;
-  return category === 'Rozrywka';
+  return category === 'Rozrywka' || category === 'Entertainment';
 }

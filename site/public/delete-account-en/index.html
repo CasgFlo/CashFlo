@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Delete account – Cashflo</title>
+<meta name="description" content="How to delete your Cashflo account and all the data in it.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0D6A54">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Onest:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="/legal.css">
+</head>
+<body>
+<div class="page">
+  <header class="top">
+    <a class="brand" href="/" aria-label="Cashflo, home page"><span class="dot" aria-hidden="true"></span>Cashflo</a>
+    <a href="/privacy">Privacy policy</a>
+  </header>
+
+  <main>
+    <span class="label">Cashflo app · Dawid Trzeciak · <a href="/usun-konto" lang="pl">Polski</a></span>
+    <h1 style="margin-top:10px">Delete your Cashflo account</h1>
+    <p class="lead">Deleting your account erases all your data in the app. This can't be undone. You don't need to install the app: the form below is enough.</p>
+
+    <section class="box" aria-labelledby="form-title">
+      <h2 id="form-title" style="margin-top:0">Delete your account now</h2>
+      <p class="fine">Enter the e-mail and password you use to sign in to the app. The account is deleted right away.</p>
+      <form id="delete-form" novalidate>
+        <label class="field">E-mail
+          <input type="email" name="email" autocomplete="username" required>
+        </label>
+        <label class="field">Password
+          <input type="password" name="password" autocomplete="current-password" required>
+        </label>
+        <label class="check">
+          <input type="checkbox" name="confirm" required>
+          <span>I understand my account and all data will be deleted forever.</span>
+        </label>
+        <div id="form-msg" class="msg" role="status" aria-live="polite" hidden></div>
+        <button type="submit" class="danger" id="submit">Delete account forever</button>
+      </form>
+      <p class="fine" style="margin-top:16px">Forgot your password? Change it in the app (“Forgot your password?” on the sign-in screen) or write to us as in option 3 below.</p>
+    </section>
+
+    <h2>Other ways</h2>
+    <ol>
+      <li><strong>In the app:</strong> More → Delete account (at the very bottom of the screen), then enter your password.</li>
+      <li><strong>The form above</strong> on this page.</li>
+      <li><strong>By e-mail:</strong> write from your account's address to <a class="mono" href="mailto:cashflo2026@gmail.com?subject=Delete%20my%20account">cashflo2026@gmail.com</a> with the subject “Delete my account”. We delete it within 7 days and confirm in our reply.</li>
+    </ol>
+
+    <h2>What is deleted and what stays</h2>
+    <ul>
+      <li><strong>Deleted:</strong> the account (e-mail, name, password), transactions, receipt photos, budgets and limits, goals, your own categories, regular payments, your answers to spending questions and import history.</li>
+      <li><strong>Kept:</strong> only records of Pro payments, without your e-mail and without a link to the account, for 5 years as tax law requires.</li>
+    </ul>
+
+    <h2>Do you have a Pro subscription?</h2>
+    <ul>
+      <li>One bought through Stripe (web version) is cancelled automatically when you delete the account, so you won't be charged again.</li>
+      <li>One bought in Google Play: cancel it first in the Play Store: profile → Payments &amp; subscriptions → Subscriptions. Deleting your account doesn't stop it. In the App Store: Settings → your name → Subscriptions.</li>
+    </ul>
+    <p>More about your data: <a href="/privacy#deletion">Privacy policy, point 7</a>.</p>
+  </main>
+
+  <footer class="foot">
+    <span>Cashflo · Dawid Trzeciak</span>
+    <span><a href="/">Home</a> · <a href="/privacy">Privacy policy</a> · cashflo2026@gmail.com</span>
+  </footer>
+</div>
+
+<script>
+  (function () {
+    var API = "https://api-production-affb.up.railway.app/api";
+    var form = document.getElementById("delete-form");
+    var msg = document.getElementById("form-msg");
+    var button = document.getElementById("submit");
+
+    function show(kind, text) {
+      msg.className = "msg " + kind;
+      msg.textContent = text;
+      msg.hidden = false;
+    }
+
+    function post(path, body, token) {
+      var headers = { "Content-Type": "application/json" };
+      if (token) headers.Authorization = "Bearer " + token;
+      return fetch(API + path, { method: "POST", headers: headers, body: JSON.stringify(body) });
+    }
+
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+      var email = form.email.value.trim();
+      var password = form.password.value;
+      if (!email || !password) { show("error", "Enter your e-mail and password."); return; }
+      if (!form.confirm.checked) { show("error", "Tick the box to confirm you understand this can't be undone."); return; }
+
+      button.disabled = true;
+      button.textContent = "Deleting…";
+      msg.hidden = true;
+
+      post("/auth/login", { email: email, password: password })
+        .then(function (res) {
+          if (res.status === 401 || res.status === 422) throw new Error("credentials");
+          if (!res.ok) throw new Error("server");
+          return res.json();
+        })
+        .then(function (data) {
+          return post("/auth/delete-account", { password: password }, data.access_token);
+        })
+        .then(function (res) {
+          if (res.status === 403) throw new Error("credentials");
+          if (res.status === 502) throw new Error("subscription");
+          if (!res.ok) throw new Error("server");
+          form.reset();
+          form.querySelectorAll("input, button").forEach(function (el) { el.disabled = true; });
+          button.textContent = "Account deleted";
+          show("ok", "Done. Your account and all data have been deleted. You can simply uninstall the app.");
+        })
+        .catch(function (error) {
+          button.disabled = false;
+          button.textContent = "Delete account forever";
+          if (error.message === "credentials") show("error", "Wrong e-mail or password.");
+          else if (error.message === "subscription") show("error", "Couldn't cancel the Pro subscription, so the account was not changed. Try again in a moment or write to cashflo2026@gmail.com.");
+          else show("error", "Couldn't connect to the server. Try again in a moment or write to cashflo2026@gmail.com.");
+        });
+    });
+  })();
+</script>
+</body>
+</html>

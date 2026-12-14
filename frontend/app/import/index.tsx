@@ -15,7 +15,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as DocumentPicker from 'expo-document-picker';
 import { format, isSameYear } from 'date-fns';
-import { pl } from 'date-fns/locale';
 import { useTheme, ThemeColors } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
 import api, { uploadFile } from '../../utils/api';
@@ -24,6 +23,7 @@ import { apiErrorMessage, formatCurrency, formatSignedCurrency, isProLimitError,
 import { confirmAction } from '../../utils/confirm';
 import { promptPro } from '../../utils/pro';
 import { ScreenHeader, Card, Button, Chip, SegmentedControl, Sheet, IconBubble, tabular, space, radius } from '../../components/ui';
+import { t, plural, dateLocale, getCurrency } from '../../utils/i18n';
 
 type Step = 'start' | 'loading' | 'preview' | 'columns' | 'saving' | 'done';
 type TxType = 'expense' | 'income';
@@ -40,16 +40,12 @@ const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
 const dayLabel = (iso: string) => {
   const d = parseDay(iso);
-  return format(d, isSameYear(d, new Date()) ? 'd MMM' : 'd MMM yyyy', { locale: pl });
+  return format(d, isSameYear(d, new Date()) ? 'd MMM' : 'd MMM yyyy', { locale: dateLocale() });
 };
 
-const transactionsWord = (n: number) => {
-  const last = n % 10;
-  const lastTwo = n % 100;
-  if (n === 1) return 'transakcję';
-  if (last >= 2 && last <= 4 && (lastTwo < 12 || lastTwo > 14)) return 'transakcje';
-  return 'transakcji';
-};
+/** "1 transakcję", "3 transakcje", "5 transakcji" */
+const transactionsCount = (n: number) =>
+  plural(n, ['{n} transakcję', '{n} transakcje', '{n} transakcji'], ['{n} transaction', '{n} transactions']);
 
 export default function ImportScreen() {
   const router = useRouter();
@@ -112,18 +108,18 @@ export default function ImportScreen() {
     try {
       picked = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true, multiple: false });
     } catch {
-      setError('Nie udało się otworzyć plików na telefonie.');
+      setError(t('Nie udało się otworzyć plików na telefonie.'));
       return;
     }
     if (picked.canceled || !picked.assets?.length) return;
     const asset = picked.assets[0];
     if (asset.size && asset.size > MAX_FILE_BYTES) {
-      setError('Plik jest za duży (najwyżej 5 MB). Pobierz z banku krótszy okres.');
+      setError(t('Plik jest za duży (najwyżej 5 MB). Pobierz z banku krótszy okres.'));
       return;
     }
     const name = asset.name || 'wyciag.csv';
     if (/\.pdf$/i.test(name)) {
-      setError('Wyciągu w PDF nie da się zaimportować. Pobierz z banku historię rachunku w formacie CSV albo Excel.');
+      setError(t('Wyciągu w PDF nie da się zaimportować. Pobierz z banku historię rachunku w formacie CSV albo Excel.'));
       return;
     }
 
@@ -139,7 +135,7 @@ export default function ImportScreen() {
     try {
       applyPreview(await uploadFile<ImportPreview>('/import/preview', form));
     } catch (e) {
-      setError(apiErrorMessage(e, 'Nie udało się odczytać pliku. Spróbuj ponownie.'));
+      setError(apiErrorMessage(e, t('Nie udało się odczytać pliku. Spróbuj ponownie.')));
       setStep('start');
     }
   };
@@ -147,11 +143,11 @@ export default function ImportScreen() {
   const applyColumns = async () => {
     if (!preview) return;
     if (mapDate === null || mapAmount === null) {
-      setError('Wskaż kolumnę z datą i kolumnę z kwotą.');
+      setError(t('Wskaż kolumnę z datą i kolumnę z kwotą.'));
       return;
     }
     if (mapDate === mapAmount) {
-      setError('Data i kwota muszą być w różnych kolumnach.');
+      setError(t('Data i kwota muszą być w różnych kolumnach.'));
       return;
     }
     setError(null);
@@ -169,12 +165,12 @@ export default function ImportScreen() {
       if (data.rows.length === 0) {
         setPreview(data);
         setStep('columns');
-        setError('Z tymi kolumnami nie znaleźliśmy żadnej transakcji. Sprawdź wybór.');
+        setError(t('Z tymi kolumnami nie znaleźliśmy żadnej transakcji. Sprawdź wybór.'));
         return;
       }
       applyPreview(data);
     } catch (e) {
-      setError(apiErrorMessage(e, 'Nie udało się odczytać pliku z tymi kolumnami.'));
+      setError(apiErrorMessage(e, t('Nie udało się odczytać pliku z tymi kolumnami.')));
       setStep('columns');
     }
   };
@@ -228,11 +224,11 @@ export default function ImportScreen() {
   const commit = async () => {
     if (!preview) return;
     if (!preview.can_commit) {
-      promptPro('Darmowy import został już wykorzystany. W CashFlo Pro importujesz wyciągi i arkusze bez limitu.', openPro);
+      promptPro(t('Darmowy import został już wykorzystany. W CashFlo Pro importujesz wyciągi i arkusze bez limitu.'), openPro);
       return;
     }
     if (chosen.length === 0) {
-      setError('Zaznacz przynajmniej jedną transakcję.');
+      setError(t('Zaznacz przynajmniej jedną transakcję.'));
       return;
     }
     setError(null);
@@ -254,21 +250,21 @@ export default function ImportScreen() {
         promptPro(apiErrorMessage(e, ''), openPro);
         return;
       }
-      setError(apiErrorMessage(e, 'Nie udało się zaimportować transakcji. Spróbuj ponownie.'));
+      setError(apiErrorMessage(e, t('Nie udało się zaimportować transakcji. Spróbuj ponownie.')));
     }
   };
 
   const undoImport = (item: ImportHistoryItem) => {
     confirmAction(
-      'Cofnąć import?',
-      `Usuniemy ${item.count} ${transactionsWord(item.count)} dodanych z pliku „${item.file_name}”. Pozostałych transakcji to nie dotyczy.`,
-      'Cofnij import',
+      t('Cofnąć import?'),
+      t('Usuniemy {count} dodanych z pliku „{file}”. Pozostałych transakcji to nie dotyczy.', { count: transactionsCount(item.count), file: item.file_name }),
+      t('Cofnij import'),
       async () => {
         try {
           await api.delete(`/import/${item.id}`);
           loadHistory();
         } catch (e) {
-          setError(apiErrorMessage(e, 'Nie udało się cofnąć importu.'));
+          setError(apiErrorMessage(e, t('Nie udało się cofnąć importu.')));
         }
       }
     );
@@ -285,7 +281,7 @@ export default function ImportScreen() {
     return (
       <View style={[styles.screen, styles.center, { paddingTop: insets.top }]}>
         <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={styles.loadingText}>{step === 'saving' ? 'Zapisujemy transakcje…' : 'Czytamy plik…'}</Text>
+        <Text style={styles.loadingText}>{step === 'saving' ? t('Zapisujemy transakcje…') : t('Czytamy plik…')}</Text>
       </View>
     );
   }
@@ -294,26 +290,26 @@ export default function ImportScreen() {
     return (
       <View style={[styles.screen, { paddingTop: insets.top }]}>
         <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.xl }]}>
-          <ScreenHeader title="Import" icon="close" onBack={() => router.back()} />
+          <ScreenHeader title={t('Import')} icon="close" onBack={() => router.back()} />
           <View style={styles.doneBox}>
             <View style={styles.doneIcon}>
               <Ionicons name="checkmark" size={36} color={colors.onPrimary} />
             </View>
             <Text style={styles.doneTitle}>
-              Zaimportowano {imported} {transactionsWord(imported)}
+              {t('Zaimportowano {count}', { count: transactionsCount(imported) })}
             </Text>
-            <Text style={styles.doneText}>Są już na liście transakcji, w statystykach i w podsumowaniu miesiąca.</Text>
+            <Text style={styles.doneText}>{t('Są już na liście transakcji, w statystykach i w podsumowaniu miesiąca.')}</Text>
           </View>
           <Card style={styles.nextCard}>
             <IconBubble name="repeat" color={colors.primary} />
             <View style={{ flex: 1, marginLeft: space.md }}>
-              <Text style={styles.nextTitle}>Sprawdź swoje subskrypcje</Text>
-              <Text style={styles.muted}>Poszukamy w historii płatności, które powtarzają się co miesiąc.</Text>
+              <Text style={styles.nextTitle}>{t('Sprawdź swoje subskrypcje')}</Text>
+              <Text style={styles.muted}>{t('Poszukamy w historii płatności, które powtarzają się co miesiąc.')}</Text>
             </View>
           </Card>
-          <Button title="Pokaż stałe płatności" icon="repeat" onPress={() => router.replace('/recurring')} />
+          <Button title={t('Pokaż stałe płatności')} icon="repeat" onPress={() => router.replace('/recurring')} />
           <Button
-            title="Zobacz transakcje"
+            title={t('Zobacz transakcje')}
             variant="secondary"
             onPress={() => router.replace('/(tabs)/transactions')}
             style={{ marginTop: space.sm }}
@@ -330,7 +326,7 @@ export default function ImportScreen() {
     });
     const picker = (value: number | null, onChange: (c: number | null) => void, optional = false) => (
       <View style={styles.chips}>
-        {optional ? <Chip label="Brak" selected={value === null} onPress={() => onChange(null)} /> : null}
+        {optional ? <Chip label={t('Brak')} selected={value === null} onPress={() => onChange(null)} /> : null}
         {columnOptions.map((o) => (
           <Chip key={o.c} label={o.label} selected={value === o.c} onPress={() => onChange(o.c)} />
         ))}
@@ -339,9 +335,9 @@ export default function ImportScreen() {
     return (
       <View style={[styles.screen, { paddingTop: insets.top }]}>
         <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.xl }]}>
-          <ScreenHeader title="Wskaż kolumny" onBack={resetToStart} />
+          <ScreenHeader title={t('Wskaż kolumny')} onBack={resetToStart} />
           <Text style={styles.intro}>
-            Nie rozpoznaliśmy, gdzie w pliku „{preview.file_name}” jest data i kwota. Wybierz je poniżej, wystarczy raz.
+            {t('Nie rozpoznaliśmy, gdzie w pliku „{file}” jest data i kwota. Wybierz je poniżej, wystarczy raz.', { file: preview.file_name })}
           </Text>
 
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.sampleScroll}>
@@ -365,15 +361,15 @@ export default function ImportScreen() {
             </View>
           </ScrollView>
 
-          <Text style={styles.label}>Data</Text>
+          <Text style={styles.label}>{t('Data')}</Text>
           {picker(mapDate, setMapDate)}
-          <Text style={styles.label}>Kwota</Text>
+          <Text style={styles.label}>{t('Kwota')}</Text>
           {picker(mapAmount, setMapAmount)}
-          <Text style={styles.label}>Opis (opcjonalnie)</Text>
+          <Text style={styles.label}>{t('Opis (opcjonalnie)')}</Text>
           {picker(mapDescription, setMapDescription, true)}
 
           <View style={styles.switchRow}>
-            <Text style={[styles.rowText, { flex: 1 }]}>Pierwszy wiersz to nazwy kolumn</Text>
+            <Text style={[styles.rowText, { flex: 1 }]}>{t('Pierwszy wiersz to nazwy kolumn')}</Text>
             <Switch
               value={firstRowHeader}
               onValueChange={setFirstRowHeader}
@@ -383,7 +379,7 @@ export default function ImportScreen() {
           </View>
 
           {error ? <Text style={styles.errorText}>{error}</Text> : null}
-          <Button title="Pokaż transakcje" onPress={applyColumns} style={{ marginTop: space.lg }} />
+          <Button title={t('Pokaż transakcje')} onPress={applyColumns} style={{ marginTop: space.lg }} />
         </ScrollView>
       </View>
     );
@@ -393,24 +389,24 @@ export default function ImportScreen() {
     const s = preview.summary;
     const notes: { icon: React.ComponentProps<typeof Ionicons>['name']; text: string }[] = [];
     if (s.duplicates_exact > 0) {
-      notes.push({ icon: 'copy-outline', text: `${s.duplicates_exact} ${transactionsWord(s.duplicates_exact)} z tego pliku już jest w aplikacji. Pominiemy je.` });
+      notes.push({ icon: 'copy-outline', text: t('{count} z tego pliku już jest w aplikacji. Pominiemy je.', { count: transactionsCount(s.duplicates_exact) }) });
     }
     if (s.duplicates_possible > 0) {
-      notes.push({ icon: 'help-circle-outline', text: `${s.duplicates_possible} wygląda na wpisane wcześniej ręcznie. Są odznaczone, sprawdź je.` });
+      notes.push({ icon: 'help-circle-outline', text: t('{n} wygląda na wpisane wcześniej ręcznie. Są odznaczone, sprawdź je.', { n: s.duplicates_possible }) });
     }
     if (preview.assumed_expenses) {
-      notes.push({ icon: 'information-circle-outline', text: 'Plik ma same dodatnie kwoty, więc traktujemy je jako wydatki (przychody poznajemy po nazwie). Możesz to zmienić przy każdej pozycji.' });
+      notes.push({ icon: 'information-circle-outline', text: t('Plik ma same dodatnie kwoty, więc traktujemy je jako wydatki (przychody poznajemy po nazwie). Możesz to zmienić przy każdej pozycji.') });
     }
     if (preview.skipped > 0) {
-      notes.push({ icon: 'remove-circle-outline', text: `Pominęliśmy ${preview.skipped} wierszy bez daty lub kwoty (np. blokady na karcie).` });
+      notes.push({ icon: 'remove-circle-outline', text: t('Pominęliśmy {n} wierszy bez daty lub kwoty (np. blokady na karcie).', { n: preview.skipped }) });
     }
     if (preview.foreign_currency > 0) {
-      notes.push({ icon: 'globe-outline', text: `Pominęliśmy ${preview.foreign_currency} ${transactionsWord(preview.foreign_currency)} w innej walucie niż złoty.` });
+      notes.push({ icon: 'globe-outline', text: t('Pominęliśmy {count} w innej walucie niż {currency}.', { count: transactionsCount(preview.foreign_currency), currency: getCurrency() }) });
     }
 
     const header = (
       <View>
-        <ScreenHeader title="Sprawdź import" onBack={resetToStart} />
+        <ScreenHeader title={t('Sprawdź import')} onBack={resetToStart} />
         <Card>
           <View style={styles.rowBetween}>
             <Text style={styles.cardLabel} numberOfLines={1}>
@@ -421,7 +417,7 @@ export default function ImportScreen() {
             </View>
           </View>
           <Text style={styles.foundTitle}>
-            {s.count > 0 ? `Znaleźliśmy ${s.count} ${transactionsWord(s.count)}` : 'Nic nowego do dodania'}
+            {s.count > 0 ? t('Znaleźliśmy {count}', { count: transactionsCount(s.count) }) : t('Nic nowego do dodania')}
           </Text>
           {s.date_from && s.date_to ? (
             <Text style={styles.muted}>
@@ -440,7 +436,7 @@ export default function ImportScreen() {
               </View>
             </View>
           ) : (
-            <Text style={[styles.muted, { marginTop: space.sm }]}>Wszystkie transakcje z tego pliku są już w aplikacji.</Text>
+            <Text style={[styles.muted, { marginTop: space.sm }]}>{t('Wszystkie transakcje z tego pliku są już w aplikacji.')}</Text>
           )}
         </Card>
 
@@ -457,18 +453,18 @@ export default function ImportScreen() {
 
         <TouchableOpacity onPress={() => setStep('columns')} style={styles.linkRow}>
           <Ionicons name="grid-outline" size={16} color={colors.primary} />
-          <Text style={styles.link}>Dane się nie zgadzają? Wskaż kolumny</Text>
+          <Text style={styles.link}>{t('Dane się nie zgadzają? Wskaż kolumny')}</Text>
         </TouchableOpacity>
 
         {rows.length > 0 ? (
           <View style={styles.listHeader}>
-            <Text style={styles.sectionTitle}>Transakcje</Text>
+            <Text style={styles.sectionTitle}>{t('Transakcje')}</Text>
             <TouchableOpacity onPress={toggleAll} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-              <Text style={styles.link}>{chosen.length === rows.length ? 'Odznacz wszystkie' : 'Zaznacz wszystkie'}</Text>
+              <Text style={styles.link}>{chosen.length === rows.length ? t('Odznacz wszystkie') : t('Zaznacz wszystkie')}</Text>
             </TouchableOpacity>
           </View>
         ) : null}
-        {rows.length > 0 ? <Text style={[styles.muted, { marginBottom: space.sm }]}>Stuknij kategorię, aby ją zmienić.</Text> : null}
+        {rows.length > 0 ? <Text style={[styles.muted, { marginBottom: space.sm }]}>{t('Stuknij kategorię, aby ją zmienić.')}</Text> : null}
       </View>
     );
 
@@ -511,7 +507,7 @@ export default function ImportScreen() {
                       <Ionicons name="chevron-down" size={12} color={colors.primary} />
                     </TouchableOpacity>
                   </View>
-                  {item.duplicate === 'possible' ? <Text style={styles.duplicateText}>Możliwy duplikat</Text> : null}
+                  {item.duplicate === 'possible' ? <Text style={styles.duplicateText}>{t('Możliwy duplikat')}</Text> : null}
                 </View>
                 <Text style={[styles.importAmount, tabular, { color: isIncome ? colors.income : colors.text }, !selected && { opacity: 0.45 }]}>
                   {formatSignedCurrency(item.amount, item.type)}
@@ -527,15 +523,15 @@ export default function ImportScreen() {
           {preview.can_commit ? (
             <>
               <Button
-                title={chosen.length > 0 ? `Importuj ${chosen.length} ${transactionsWord(chosen.length)}` : 'Zaznacz transakcje'}
+                title={chosen.length > 0 ? t('Importuj {count}', { count: transactionsCount(chosen.length) }) : t('Zaznacz transakcje')}
                 onPress={commit}
                 disabled={chosen.length === 0}
               />
               {chosen.length > 0 ? (
                 <Text style={[styles.bottomHint, tabular]}>
                   {[
-                    chosenExpenses > 0 ? `−${formatCurrency(chosenExpenses)} wydatków` : null,
-                    chosenIncome > 0 ? `+${formatCurrency(chosenIncome)} przychodów` : null,
+                    chosenExpenses > 0 ? t('−{amount} wydatków', { amount: formatCurrency(chosenExpenses) }) : null,
+                    chosenIncome > 0 ? t('+{amount} przychodów', { amount: formatCurrency(chosenIncome) }) : null,
                   ]
                     .filter(Boolean)
                     .join(' · ')}
@@ -544,20 +540,20 @@ export default function ImportScreen() {
             </>
           ) : (
             <>
-              <Button title="Importuj bez limitu w Pro" icon="star" onPress={openPro} />
-              <Text style={styles.bottomHint}>Darmowy import został już wykorzystany. Podgląd zawsze jest za darmo.</Text>
+              <Button title={t('Importuj bez limitu w Pro')} icon="star" onPress={openPro} />
+              <Text style={styles.bottomHint}>{t('Darmowy import został już wykorzystany. Podgląd zawsze jest za darmo.')}</Text>
             </>
           )}
         </View>
 
         {/* Change category */}
-        <Sheet visible={!!editing} title={editing?.description || 'Kategoria'} onClose={() => setEditing(null)}>
+        <Sheet visible={!!editing} title={editing?.description || t('Kategoria')} onClose={() => setEditing(null)}>
           <SegmentedControl<TxType>
             value={editType}
             onChange={setEditType}
             options={[
-              { value: 'expense', label: 'Wydatek', color: colors.expense },
-              { value: 'income', label: 'Przychód', color: colors.income },
+              { value: 'expense', label: t('Wydatek'), color: colors.expense },
+              { value: 'income', label: t('Przychód'), color: colors.income },
             ]}
           />
           <View style={[styles.chips, { marginTop: space.lg }]}>
@@ -575,7 +571,7 @@ export default function ImportScreen() {
           {similar.length > 0 ? (
             <View style={[styles.switchRow, { marginTop: space.md }]}>
               <Text style={[styles.rowText, { flex: 1 }]}>
-                Zmień też {similar.length} {similar.length === 1 ? 'podobną' : 'podobne'} („{editing?.description}”)
+                {plural(similar.length, ['Zmień też {n} podobną', 'Zmień też {n} podobne', 'Zmień też {n} podobnych'], ['Also change {n} similar one', 'Also change {n} similar ones'])} („{editing?.description}”)
               </Text>
               <Switch
                 value={applyToSimilar}
@@ -597,38 +593,38 @@ export default function ImportScreen() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.xl }]}>
-        <ScreenHeader title="Import z banku lub Excela" onBack={() => router.back()} />
+        <ScreenHeader title={t('Import z banku lub Excela')} onBack={() => router.back()} />
 
         <View style={styles.hero}>
           <IconBubble name="cloud-upload-outline" color={colors.primary} size={64} />
-          <Text style={styles.heroTitle}>Wszystkie wydatki naraz, bez przepisywania</Text>
+          <Text style={styles.heroTitle}>{t('Wszystkie wydatki naraz, bez przepisywania')}</Text>
           <Text style={styles.heroText}>
-            Wgraj historię rachunku z banku albo swój arkusz z Excela. Rozpoznamy daty, kwoty i kategorie, a Ty tylko sprawdzisz wynik.
+            {t('Wgraj historię rachunku z banku albo swój arkusz z Excela. Rozpoznamy daty, kwoty i kategorie, a Ty tylko sprawdzisz wynik.')}
           </Text>
         </View>
 
         {error ? <Text style={[styles.errorText, { textAlign: 'center' }]}>{error}</Text> : null}
-        <Button title="Wybierz plik CSV lub Excel" icon="folder-open-outline" onPress={pickFile} style={{ marginTop: space.md }} />
+        <Button title={t('Wybierz plik CSV lub Excel')} icon="folder-open-outline" onPress={pickFile} style={{ marginTop: space.md }} />
         <Text style={styles.centerNote}>
           {pro
             ? 'W CashFlo Pro importujesz bez limitu.'
             : freeUsed
-            ? 'Darmowy import został wykorzystany. Podgląd pliku nadal działa, a import bez limitu masz w Pro.'
-            : 'W wersji darmowej masz 1 import. Podgląd pliku jest zawsze za darmo.'}
+            ? t('Darmowy import został wykorzystany. Podgląd pliku nadal działa, a import bez limitu masz w Pro.')
+            : t('W wersji darmowej masz 1 import. Podgląd pliku jest zawsze za darmo.')}
         </Text>
 
         <TouchableOpacity style={styles.helpToggle} onPress={() => setShowHelp((v) => !v)} activeOpacity={0.7}>
           <Ionicons name="help-circle-outline" size={20} color={colors.primary} />
-          <Text style={styles.helpToggleText}>Jak pobrać historię z banku?</Text>
+          <Text style={styles.helpToggleText}>{t('Jak pobrać historię z banku?')}</Text>
           <Ionicons name={showHelp ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textLight} />
         </TouchableOpacity>
         {showHelp ? (
           <Card>
             {[
-              'Zaloguj się do bankowości internetowej (na komputerze jest najwygodniej).',
-              'Otwórz historię rachunku i wybierz okres, np. ostatnie 3 miesiące.',
-              'Wybierz „Pobierz”, „Eksportuj” albo „Zapisz” i format CSV (albo Excel).',
-              'Prześlij plik na telefon, np. mailem do siebie, i wybierz go tutaj.',
+              t('Zaloguj się do bankowości internetowej (na komputerze jest najwygodniej).'),
+              t('Otwórz historię rachunku i wybierz okres, np. ostatnie 3 miesiące.'),
+              t('Wybierz „Pobierz”, „Eksportuj” albo „Zapisz” i format CSV (albo Excel).'),
+              t('Prześlij plik na telefon, np. mailem do siebie, i wybierz go tutaj.'),
             ].map((text, index) => (
               <View key={index} style={[styles.helpRow, index > 0 && styles.divider]}>
                 <View style={styles.helpNumber}>
@@ -638,15 +634,14 @@ export default function ImportScreen() {
               </View>
             ))}
             <Text style={[styles.muted, { marginTop: space.md, lineHeight: 19 }]}>
-              Rozpoznajemy pliki m.in. z PKO BP, mBanku, ING, Pekao, Millennium i Revoluta. Własny arkusz też zadziała:
-              wystarczą kolumny z datą i kwotą. Wyciągu w PDF nie da się zaimportować.
+              {t('Rozpoznajemy pliki m.in. z PKO BP, mBanku, ING, Pekao, Millennium i Revoluta. Własny arkusz też zadziała: wystarczą kolumny z datą i kwotą. Wyciągu w PDF nie da się zaimportować.')}
             </Text>
           </Card>
         ) : null}
 
         {history && history.imports.length > 0 ? (
           <>
-            <Text style={styles.sectionTitle}>Twoje importy</Text>
+            <Text style={styles.sectionTitle}>{t('Twoje importy')}</Text>
             <Card style={{ paddingVertical: space.xs }}>
               {history.imports.map((item, index) => (
                 <View key={item.id} style={[styles.historyRow, index > 0 && styles.divider]}>
@@ -655,11 +650,11 @@ export default function ImportScreen() {
                       {item.file_name || item.source}
                     </Text>
                     <Text style={styles.muted}>
-                      {item.count} {transactionsWord(item.count)} · {format(parseServerDate(item.created_at), 'd MMM yyyy', { locale: pl })}
+                      {transactionsCount(item.count)} · {format(parseServerDate(item.created_at), 'd MMM yyyy', { locale: dateLocale() })}
                     </Text>
                   </View>
                   <TouchableOpacity onPress={() => undoImport(item)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-                    <Text style={styles.undoText}>Cofnij</Text>
+                    <Text style={styles.undoText}>{t('Cofnij')}</Text>
                   </TouchableOpacity>
                 </View>
               ))}
@@ -669,7 +664,7 @@ export default function ImportScreen() {
 
         <View style={styles.privacyRow}>
           <Ionicons name="lock-closed-outline" size={14} color={colors.textLight} />
-          <Text style={styles.privacyText}>Plik służy tylko do odczytania transakcji i jest usuwany z serwera najpóźniej po 2 godzinach.</Text>
+          <Text style={styles.privacyText}>{t('Plik służy tylko do odczytania transakcji i jest usuwany z serwera najpóźniej po 2 godzinach.')}</Text>
         </View>
       </ScrollView>
     </View>

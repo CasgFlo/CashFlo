@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { ScreenHeader } from '../../components/ui';
+import { t } from '../../utils/i18n';
 
 export default function DeleteAccountScreen() {
   const router = useRouter();
@@ -51,29 +52,31 @@ export default function DeleteAccountScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
       <ScrollView contentContainerStyle={styles.contentContainer} keyboardShouldPersistTaps="handled">
-        <ScreenHeader title="Usuń konto" onBack={() => router.back()} />
+        <ScreenHeader title={t('Usuń konto')} onBack={() => router.back()} />
 
         <View style={styles.warningCard}>
           <Ionicons name="warning" size={28} color={colors.error} />
           <View style={styles.warningTextBox}>
-            <Text style={styles.warningTitle}>Tej operacji nie da się cofnąć</Text>
+            <Text style={styles.warningTitle}>{t('Tej operacji nie da się cofnąć')}</Text>
             <Text style={styles.warningText}>
-              Usuniemy konto {user?.email} oraz wszystkie zapisane w nim dane: transakcje,
-              kategorie, budżet i cele oszczędnościowe.
-              {user?.can_manage_subscription ? ' Twoja subskrypcja Pro zostanie anulowana, więc nie pobierzemy kolejnych opłat.' : ''}
+              {t('Usuniemy konto {email} oraz wszystkie zapisane w nim dane: transakcje, kategorie, budżet i cele oszczędnościowe.', { email: user?.email ?? '' })}
+              {user?.can_manage_subscription ? t(' Twoja subskrypcja Pro zostanie anulowana, więc nie pobierzemy kolejnych opłat.') : ''}
+              {user?.pro_source === 'store'
+                ? t(' Subskrypcję kupioną w sklepie anuluj w ustawieniach subskrypcji Google Play lub App Store. Usunięcie konta jej nie anuluje.')
+                : ''}
             </Text>
           </View>
         </View>
 
-        <Text style={styles.label}>Wpisz hasło, aby potwierdzić</Text>
+        <Text style={styles.label}>{t('Wpisz hasło, aby potwierdzić')}</Text>
         <View style={styles.inputContainer}>
           <Ionicons name="lock-closed-outline" size={20} color={colors.textSecondary} style={styles.inputIcon} />
           <TextInput
             style={styles.input}
-            placeholder="Hasło"
+            placeholder={t('Hasło')}
             value={password}
-            onChangeText={(t) => {
-              setPassword(t);
+            onChangeText={(value) => {
+              setPassword(value);
               setError(null);
             }}
             secureTextEntry={!showPassword}
@@ -83,7 +86,7 @@ export default function DeleteAccountScreen() {
           />
           <TouchableOpacity
             onPress={() => setShowPassword(!showPassword)}
-            accessibilityLabel={showPassword ? 'Ukryj hasło' : 'Pokaż hasło'}
+            accessibilityLabel={showPassword ? t('Ukryj hasło') : t('Pokaż hasło')}
           >
             <Ionicons
               name={showPassword ? 'eye-outline' : 'eye-off-outline'}
@@ -94,7 +97,7 @@ export default function DeleteAccountScreen() {
         </View>
 
         <View style={styles.confirmRow}>
-          <Text style={styles.confirmText}>Rozumiem, że moje dane zostaną trwale usunięte</Text>
+          <Text style={styles.confirmText}>{t('Rozumiem, że moje dane zostaną trwale usunięte')}</Text>
           <Switch
             value={understood}
             onValueChange={setUnderstood}
@@ -115,13 +118,13 @@ export default function DeleteAccountScreen() {
           ) : (
             <>
               <Ionicons name="trash-outline" size={20} color="#fff" />
-              <Text style={styles.deleteButtonText}>Usuń konto na zawsze</Text>
+              <Text style={styles.deleteButtonText}>{t('Usuń konto na zawsze')}</Text>
             </>
           )}
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.cancelButton} onPress={() => router.back()} disabled={deleting}>
-          <Text style={styles.cancelText}>Anuluj</Text>
+          <Text style={styles.cancelText}>{t('Anuluj')}</Text>
         </TouchableOpacity>
       </ScrollView>
     </KeyboardAvoidingView>

@@ -6,12 +6,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Constants from 'expo-constants';
 import { useTheme, ThemeColors } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
-import { LargeTitle, Card, ProBadge, space, radius } from '../../components/ui';
+import { LargeTitle, Card, ProBadge, Sheet, ListRow, space, radius } from '../../components/ui';
 import { confirmAction, showMessage } from '../../utils/confirm';
-import { openSubscriptionPortal, PLAN_NAMES, ProPlan, STRIPE_PURCHASES_ENABLED } from '../../utils/payments';
+import { openSubscriptionPortal, planName, ProPlan, STRIPE_PURCHASES_ENABLED } from '../../utils/payments';
 import { apiErrorMessage, isProLimitError } from '../../utils/format';
 import { downloadExcelExport } from '../../utils/export';
 import { promptPro, betaProUntilLabel } from '../../utils/pro';
+import { t, LANGUAGES, currencies } from '../../utils/i18n';
+import { usePreferences } from '../../contexts/PreferencesContext';
+import { openStoreSubscriptions } from '../../utils/purchases';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -22,6 +25,8 @@ export default function MoreScreen() {
   const { user, logout, refreshUser } = useAuth();
   const [portalBusy, setPortalBusy] = useState(false);
   const [exportBusy, setExportBusy] = useState(false);
+  const [picker, setPicker] = useState<'language' | 'currency' | null>(null);
+  const { language, currency, setLanguage, setCurrency } = usePreferences();
   const styles = createStyles(colors);
   const version = Constants.expoConfig?.version || '1.0.0';
 
@@ -33,7 +38,7 @@ export default function MoreScreen() {
   );
 
   const handleLogout = () => {
-    confirmAction('Wyloguj się', 'Czy na pewno chcesz się wylogować?', 'Wyloguj', async () => {
+    confirmAction(t('Wyloguj się'), t('Czy na pewno chcesz się wylogować?'), t('Wyloguj'), async () => {
       await logout();
       router.replace('/auth/login');
     });
@@ -42,10 +47,11 @@ export default function MoreScreen() {
   const manageSubscription = async () => {
     setPortalBusy(true);
     try {
-      await openSubscriptionPortal();
+      if (user?.pro_source === 'store') await openStoreSubscriptions();
+      else await openSubscriptionPortal();
       await refreshUser();
     } catch (error) {
-      showMessage('Błąd', apiErrorMessage(error, 'Nie udało się otworzyć ustawień subskrypcji.'));
+      showMessage(t('Błąd'), apiErrorMessage(error, t('Nie udało się otworzyć ustawień subskrypcji.')));
     } finally {
       setPortalBusy(false);
     }
@@ -53,7 +59,7 @@ export default function MoreScreen() {
 
   const exportToExcel = async () => {
     if (!user?.is_pro) {
-      promptPro('Pobierz wszystkie transakcje i podsumowania miesięcy w jednym pliku Excel. Eksport jest dostępny w CashFlo Pro.', () =>
+      promptPro(t('Pobierz wszystkie transakcje i podsumowania miesięcy w jednym pliku Excel. Eksport jest dostępny w CashFlo Pro.'), () =>
         router.push('/pro/upgrade')
       );
       return;
@@ -65,7 +71,7 @@ export default function MoreScreen() {
       if (isProLimitError(error)) {
         promptPro(apiErrorMessage(error, ''), () => router.push('/pro/upgrade'));
       } else {
-        showMessage('Błąd', apiErrorMessage(error, 'Nie udało się przygotować pliku.'));
+        showMessage(t('Błąd'), apiErrorMessage(error, t('Nie udało się przygotować pliku.')));
       }
     } finally {
       setExportBusy(false);
@@ -111,17 +117,17 @@ export default function MoreScreen() {
   const betaUntil = betaProUntilLabel(user);
   const proSubtitle = user?.is_pro
     ? betaUntil
-      ? `Za darmo w testach do ${betaUntil}`
+      ? t('Za darmo w testach do {date}', { date: betaUntil })
       : plan === 'lifetime'
-      ? 'Aktywne na zawsze'
+      ? t('Aktywne na zawsze')
       : plan
-      ? `Aktywne · plan ${PLAN_NAMES[plan]}`
-      : 'Aktywne'
-    : 'Import bez limitu, pełne podsumowania, eksport';
+      ? t('Aktywne · plan {plan}', { plan: planName(plan) })
+      : t('Aktywne')
+    : t('Import bez limitu, pełne podsumowania, eksport');
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={[styles.content, { paddingTop: insets.top + space.sm }]}>
-      <LargeTitle title="Więcej" />
+      <LargeTitle title={t('Więcej')} />
 
       {/* Profile */}
       <Card style={styles.profile}>
@@ -143,37 +149,37 @@ export default function MoreScreen() {
       {/* Pro */}
       <Card style={[styles.group, !user?.is_pro && { borderColor: colors.accent }]}>
         <Row icon="star" tint={colors.warning} title="CashFlo Pro" subtitle={proSubtitle} onPress={() => router.push('/pro/upgrade')} first />
-        {STRIPE_PURCHASES_ENABLED && user?.can_manage_subscription ? (
+        {user?.pro_source === 'store' || (STRIPE_PURCHASES_ENABLED && user?.can_manage_subscription) ? (
           <Row
             icon="card-outline"
-            title="Zarządzaj subskrypcją"
-            subtitle="Zmień kartę albo anuluj"
+            title={t('Zarządzaj subskrypcją')}
+            subtitle={user?.pro_source === 'store' ? t('Zmień plan albo anuluj w sklepie') : t('Zmień kartę albo anuluj')}
             onPress={manageSubscription}
             right={portalBusy ? <ActivityIndicator color={colors.primary} /> : undefined}
           />
         ) : null}
       </Card>
 
-      <Text style={styles.groupLabel}>Finanse</Text>
+      <Text style={styles.groupLabel}>{t('Finanse')}</Text>
       <Card style={styles.group}>
-        <Row icon="wallet-outline" title="Budżet miesięczny" onPress={() => router.push('/budget/settings')} first />
-        <Row icon="repeat" title="Stałe płatności" subtitle="Rachunki i subskrypcje" onPress={() => router.push('/recurring')} />
-        <Row icon="pricetags-outline" title="Kategorie" onPress={() => router.push('/categories/manage')} />
+        <Row icon="wallet-outline" title={t('Budżet miesięczny')} onPress={() => router.push('/budget/settings')} first />
+        <Row icon="repeat" title={t('Stałe płatności')} subtitle={t('Rachunki i subskrypcje')} onPress={() => router.push('/recurring')} />
+        <Row icon="pricetags-outline" title={t('Kategorie')} onPress={() => router.push('/categories/manage')} />
       </Card>
 
-      <Text style={styles.groupLabel}>Twoje dane</Text>
+      <Text style={styles.groupLabel}>{t('Twoje dane')}</Text>
       <Card style={styles.group}>
         <Row
           icon="cloud-upload-outline"
-          title="Import z banku lub Excela"
-          subtitle="Wgraj historię rachunku albo swój arkusz"
+          title={t('Import z banku lub Excela')}
+          subtitle={t('Wgraj historię rachunku albo swój arkusz')}
           onPress={() => router.push('/import')}
           first
         />
         <Row
           icon="download-outline"
-          title="Eksport do Excela"
-          subtitle="Wszystkie transakcje w jednym pliku"
+          title={t('Eksport do Excela')}
+          subtitle={t('Wszystkie transakcje w jednym pliku')}
           onPress={exportToExcel}
           right={
             exportBusy ? (
@@ -185,11 +191,11 @@ export default function MoreScreen() {
         />
       </Card>
 
-      <Text style={styles.groupLabel}>Wygląd</Text>
+      <Text style={styles.groupLabel}>{t('Wygląd')}</Text>
       <Card style={styles.group}>
         <Row
           icon={isDark ? 'moon' : 'sunny-outline'}
-          title="Tryb ciemny"
+          title={t('Tryb ciemny')}
           first
           onPress={toggleTheme}
           right={
@@ -201,32 +207,77 @@ export default function MoreScreen() {
             />
           }
         />
+        <Row
+          icon="language-outline"
+          title={t('Język')}
+          subtitle={LANGUAGES.find((l) => l.code === language)?.name}
+          onPress={() => setPicker('language')}
+        />
+        <Row
+          icon="cash-outline"
+          title={t('Waluta')}
+          subtitle={currency}
+          onPress={() => setPicker('currency')}
+        />
       </Card>
 
-      <Text style={styles.groupLabel}>Pomoc</Text>
+      <Sheet visible={picker === 'language'} title={t('Język')} onClose={() => setPicker(null)}>
+        {LANGUAGES.map((l, i) => (
+          <ListRow
+            key={l.code}
+            icon={l.code === language ? 'checkmark-circle' : 'ellipse-outline'}
+            title={l.name}
+            divider={i > 0}
+            onPress={() => {
+              setPicker(null);
+              if (l.code !== language) setLanguage(l.code);
+            }}
+          />
+        ))}
+      </Sheet>
+
+      <Sheet visible={picker === 'currency'} title={t('Waluta')} onClose={() => setPicker(null)}>
+        <Text style={[styles.rowSubtitle, { marginBottom: space.sm }]}>
+          {t('Waluta zmienia tylko sposób wyświetlania kwot. Kwoty nie są przeliczane.')}
+        </Text>
+        {currencies().map((c, i) => (
+          <ListRow
+            key={c.code}
+            icon={c.code === currency ? 'checkmark-circle' : 'ellipse-outline'}
+            title={`${c.code} · ${c.name}`}
+            divider={i > 0}
+            onPress={() => {
+              setPicker(null);
+              if (c.code !== currency) setCurrency(c.code);
+            }}
+          />
+        ))}
+      </Sheet>
+
+      <Text style={styles.groupLabel}>{t('Pomoc')}</Text>
       <Card style={styles.group}>
-        <Row icon="help-circle-outline" title="Pomoc i kontakt" onPress={() => router.push('/support/contact')} first />
-        <Row icon="document-text-outline" title="Regulamin" onPress={() => router.push('/terms')} />
-        <Row icon="shield-checkmark-outline" title="Polityka prywatności" onPress={() => router.push('/privacy')} />
+        <Row icon="help-circle-outline" title={t('Pomoc i kontakt')} onPress={() => router.push('/support/contact')} first />
+        <Row icon="document-text-outline" title={t('Regulamin')} onPress={() => router.push('/terms')} />
+        <Row icon="shield-checkmark-outline" title={t('Polityka prywatności')} onPress={() => router.push('/privacy')} />
       </Card>
 
       {user?.is_admin ? (
         <>
-          <Text style={styles.groupLabel}>Administracja</Text>
+          <Text style={styles.groupLabel}>{t('Administracja')}</Text>
           <Card style={styles.group}>
-            <Row icon="stats-chart-outline" tint={colors.info} title="Panel administratora" subtitle="Statystyki i użytkownicy" onPress={() => router.push('/admin')} first />
+            <Row icon="stats-chart-outline" tint={colors.info} title={t('Panel administratora')} subtitle={t('Statystyki i użytkownicy')} onPress={() => router.push('/admin')} first />
           </Card>
         </>
       ) : null}
 
       <TouchableOpacity style={styles.logout} onPress={handleLogout}>
         <Ionicons name="log-out-outline" size={20} color={colors.error} />
-        <Text style={styles.logoutText}>Wyloguj się</Text>
+        <Text style={styles.logoutText}>{t('Wyloguj się')}</Text>
       </TouchableOpacity>
 
       {/* Delete account (required by the App Store and GDPR) */}
       <TouchableOpacity style={styles.deleteAccount} onPress={() => router.push('/account/delete')}>
-        <Text style={styles.deleteAccountText}>Usuń konto</Text>
+        <Text style={styles.deleteAccountText}>{t('Usuń konto')}</Text>
       </TouchableOpacity>
 
       <Text style={styles.version}>CashFlo {version}</Text>

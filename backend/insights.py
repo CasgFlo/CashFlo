@@ -14,6 +14,7 @@ from statistics import median
 from typing import Dict, Iterable, List, Optional, Sequence
 
 from importer import SUBSCRIPTION_BRANDS, fold
+from localization import ENTERTAINMENT, MONTHS_EN, is_essential, money
 
 FREQUENCIES = ("monthly", "weekly", "yearly")
 
@@ -192,7 +193,7 @@ def detect_recurring(
             "frequency": frequency,
             "category": category,
             "next_date": upcoming.isoformat(),
-            "is_subscription": bool(brand) or fold(category) == "rozrywka",
+            "is_subscription": bool(brand) or fold(category) in ENTERTAINMENT,
             "occurrences": len(unique),
             "last_date": last_day.isoformat(),
             "monthly_amount": round(monthly_equivalent(amount, frequency), 2),
@@ -207,8 +208,6 @@ def detect_recurring(
 # Monthly summary
 # ---------------------------------------------------------------------------
 
-# Categories people can't easily cut down on, left out of the savings tip
-_ESSENTIAL = ("dom i rachunki", "zdrowie", "edukacja", "czynsz", "kredyt", "rachunki", "oplaty")
 
 
 def _totals(transactions: Iterable[dict]):
@@ -238,12 +237,22 @@ def build_monthly_report(
     budget: Optional[dict] = None,
     recurring: Sequence[dict] = (),
     is_pro: bool = False,
+    lang: str = "pl",
+    currency: str = "PLN",
 ) -> dict:
+    en = lang == "en"
+
+    def T(polish: str, english: str) -> str:
+        return english if en else polish
+
+    def fm(amount: float, decimals: bool = False) -> str:
+        return money(amount, currency, lang, decimals)
+
     days_in_month = calendar.monthrange(year, month)[1]
     is_current = (today.year, today.month) == (year, month)
     days_elapsed = today.day if is_current else days_in_month
     prev_month = 12 if month == 1 else month - 1
-    prev_label = MONTHS_LOCATIVE[prev_month - 1]
+    prev_label = f"in {MONTHS_EN[prev_month - 1]}" if en else MONTHS_LOCATIVE[prev_month - 1]
 
     income, expenses, by_category = _totals(transactions)
     prev_income, prev_expenses, prev_by_category = _totals(previous)
@@ -301,24 +310,32 @@ def build_monthly_report(
     if has_prev and cmp_expenses >= 50 and expenses > 0:
         change = _pct(expenses, cmp_expenses) or 0
         diff = expenses - cmp_expenses
-        period = "Do tej pory wydano" if is_current else "Wydano"
-        compare = f"niż w tym samym okresie {prev_label}" if is_current else f"niż {prev_label}"
-        if change <= -0.05:
-            add("trending-down", f"{period} o {round(-change * 100)}% mniej {compare} ({pln(diff)}).", "positive", "compare")
-        elif change >= 0.05:
-            add("trending-up", f"{period} o {round(change * 100)}% więcej {compare} (+{pln(diff)}).", "negative", "compare")
+        if en:
+            period = "So far you have spent" if is_current else "You spent"
+            compare = f"than in the same days {prev_label}" if is_current else f"than {prev_label}"
         else:
-            add("swap-horizontal", f"Wydatki są na podobnym poziomie jak {prev_label}.", "neutral", "compare")
+            period = "Do tej pory wydano" if is_current else "Wydano"
+            compare = f"niż w tym samym okresie {prev_label}" if is_current else f"niż {prev_label}"
+        if change <= -0.05:
+            add("trending-down", T(f"{period} o {round(-change * 100)}% mniej {compare} ({fm(diff)}).",
+                                   f"{period} {round(-change * 100)}% less {compare} ({fm(diff)})."), "positive", "compare")
+        elif change >= 0.05:
+            add("trending-up", T(f"{period} o {round(change * 100)}% więcej {compare} (+{fm(diff)}).",
+                                 f"{period} {round(change * 100)}% more {compare} (+{fm(diff)})."), "negative", "compare")
+        else:
+            add("swap-horizontal", T(f"Wydatki są na podobnym poziomie jak {prev_label}.",
+                                     f"Spending is about the same as {prev_label}."), "neutral", "compare")
 
     if income > 0:
         if balance >= 0:
             rate = round(balance / income * 100)
             if is_current:
-                add("wallet", f"Na razie zostaje {rate}% przychodów ({pln(balance)}).", "positive" if rate >= 10 else "neutral", "savings")
+                text = T(f"Na razie zostaje {rate}% przychodów ({fm(balance)}).", f"So far {rate}% of your income is left ({fm(balance)}).")
             else:
-                add("wallet", f"Zostało {rate}% przychodów ({pln(balance)}).", "positive" if rate >= 10 else "neutral", "savings")
+                text = T(f"Zostało {rate}% przychodów ({fm(balance)}).", f"{rate}% of your income was left ({fm(balance)}).")
+            add("wallet", text, "positive" if rate >= 10 else "neutral", "savings")
         else:
-            add("alert-circle", f"Wydatki przekroczyły przychody o {pln(-balance)}.", "negative", "savings")
+            add("alert-circle", T(f"Wydatki przekroczyły przychody o {fm(-balance)}.", f"Spending was {fm(-balance)} more than income."), "negative", "savings")
 
     increases = [
         (c["amount"] - c["prev_amount"], c) for c in categories
@@ -326,7 +343,8 @@ def build_monthly_report(
     ]
     if has_prev and increases:
         diff, c = max(increases, key=lambda x: x[0])
-        add("arrow-up-circle", f"Na kategorię {c['name']} poszło o {round(c['change_pct'] * 100)}% więcej niż {prev_label} (+{pln(diff)}).", "negative", "compare")
+        add("arrow-up-circle", T(f"Na kategorię {c['name']} poszło o {round(c['change_pct'] * 100)}% więcej niż {prev_label} (+{fm(diff)}).",
+                                 f"{c['name']} cost {round(c['change_pct'] * 100)}% more than {prev_label} (+{fm(diff)})."), "negative", "compare")
 
     decreases = [
         (c["prev_amount"] - c["amount"], c) for c in categories
@@ -338,42 +356,47 @@ def build_monthly_report(
             decreases.append((prev_amount, {"name": name, "amount": 0, "prev_amount": prev_amount}))
     if has_prev and decreases:
         diff, c = max(decreases, key=lambda x: x[0])
-        add("arrow-down-circle", f"Na kategorię {c['name']} wydano o {pln(diff)} mniej niż {prev_label}.", "positive", "compare")
+        add("arrow-down-circle", T(f"Na kategorię {c['name']} wydano o {fm(diff)} mniej niż {prev_label}.",
+                                   f"You spent {fm(diff)} less on {c['name']} than {prev_label}."), "positive", "compare")
 
     if budget_info:
         if budget_info["left"] < 0:
-            add("warning", f"Budżet przekroczony o {pln(-budget_info['left'])}.", "negative", "budget")
+            add("warning", T(f"Budżet przekroczony o {fm(-budget_info['left'])}.", f"Budget exceeded by {fm(-budget_info['left'])}."), "negative", "budget")
         elif is_current:
             days_left = max(days_in_month - today.day + 1, 1)
-            add("calendar", f"Z budżetu zostało {pln(budget_info['left'])}, czyli ok. {pln(budget_info['left'] / days_left)} dziennie do końca miesiąca.", "neutral", "budget")
+            add("calendar", T(f"Z budżetu zostało {fm(budget_info['left'])}, czyli ok. {fm(budget_info['left'] / days_left)} dziennie do końca miesiąca.",
+                              f"{fm(budget_info['left'])} of the budget is left, about {fm(budget_info['left'] / days_left)} a day until the end of the month."), "neutral", "budget")
         else:
-            add("checkmark-circle", f"Budżet dotrzymany: zostało {pln(budget_info['left'])}.", "positive", "budget")
+            add("checkmark-circle", T(f"Budżet dotrzymany: zostało {fm(budget_info['left'])}.", f"Budget kept: {fm(budget_info['left'])} left."), "positive", "budget")
 
     # Yearly cost of everything that repeats: bills and subscriptions together
     if fixed_monthly > 0 and subs_monthly >= fixed_monthly - 0.005:
-        add("repeat", f"Subskrypcje kosztują {pln(subs_monthly)} miesięcznie, czyli {pln(subs_monthly * 12)} rocznie.", "neutral", "subscriptions")
+        add("repeat", T(f"Subskrypcje kosztują {fm(subs_monthly)} miesięcznie, czyli {fm(subs_monthly * 12)} rocznie.",
+                        f"Subscriptions cost {fm(subs_monthly)} a month, {fm(subs_monthly * 12)} a year."), "neutral", "subscriptions")
     elif fixed_monthly > 0 and subs_monthly > 0:
-        add("repeat", f"Stałe płatności i subskrypcje to {pln(fixed_monthly)} miesięcznie, czyli {pln(fixed_monthly * 12)} rocznie "
-                      f"(same subskrypcje: {pln(subs_monthly * 12)} rocznie).", "neutral", "subscriptions")
+        add("repeat", T(f"Stałe płatności i subskrypcje to {fm(fixed_monthly)} miesięcznie, czyli {fm(fixed_monthly * 12)} rocznie "
+                        f"(same subskrypcje: {fm(subs_monthly * 12)} rocznie).",
+                        f"Bills and subscriptions come to {fm(fixed_monthly)} a month, {fm(fixed_monthly * 12)} a year "
+                        f"(subscriptions alone: {fm(subs_monthly * 12)} a year)."), "neutral", "subscriptions")
     elif fixed_monthly > 0:
-        add("repeat", f"Stałe płatności to {pln(fixed_monthly)} miesięcznie, czyli {pln(fixed_monthly * 12)} rocznie.", "neutral", "subscriptions")
+        add("repeat", T(f"Stałe płatności to {fm(fixed_monthly)} miesięcznie, czyli {fm(fixed_monthly * 12)} rocznie.",
+                        f"Regular payments come to {fm(fixed_monthly)} a month, {fm(fixed_monthly * 12)} a year."), "neutral", "subscriptions")
 
     if categories:
         top = categories[0]
-        add("pie-chart", f"Najwięcej poszło na: {top['name']} ({round(top['share'] * 100)}% wydatków).", "neutral", "top")
+        add("pie-chart", T(f"Najwięcej poszło na: {top['name']} ({round(top['share'] * 100)}% wydatków).",
+                           f"Most went on: {top['name']} ({round(top['share'] * 100)}% of spending)."), "neutral", "top")
 
     # The biggest one-off purchase says more than the rent does
-    one_off = [
-        t for t in expense_rows
-        if not t.get("recurring_id") and not any(e in fold(t.get("category") or "") for e in _ESSENTIAL)
-    ]
+    one_off = [t for t in expense_rows if not t.get("recurring_id") and not is_essential(t.get("category") or "")]
     biggest_one_off = max(one_off, key=lambda t: t["amount"], default=None)
     if biggest_one_off is not None and len(expense_rows) >= 3:
         what = biggest_one_off.get("description") or biggest_one_off.get("category")
-        add("receipt", f"Największy jednorazowy wydatek: {pln(biggest_one_off['amount'])} ({what}).", "neutral", "biggest")
+        add("receipt", T(f"Największy jednorazowy wydatek: {fm(biggest_one_off['amount'])} ({what}).",
+                         f"Biggest one-off expense: {fm(biggest_one_off['amount'])} ({what})."), "neutral", "biggest")
 
     tip = None
-    flexible = [c for c in categories if not any(e in fold(c["name"]) for e in _ESSENTIAL) and c["amount"] >= 100]
+    flexible = [c for c in categories if not is_essential(c["name"]) and c["amount"] >= 100]
     if flexible:
         c = flexible[0]
         monthly_amount = c["amount"] if not is_current else c["amount"] / max(days_elapsed, 1) * days_in_month
@@ -382,14 +405,15 @@ def build_monthly_report(
             tip = {
                 "category": c["name"],
                 "yearly_saving": yearly,
-                "text": f"Gdyby wydatki na {c['name']} były o 20% niższe, przez rok zostałoby ok. {pln(yearly)}.",
+                "text": T(f"Gdyby wydatki na {c['name']} były o 20% niższe, przez rok zostałoby ok. {fm(yearly)}.",
+                          f"Spending 20% less on {c['name']} would leave about {fm(yearly)} a year."),
             }
 
     report = {
         "year": year,
         "month": month,
-        "month_name": MONTHS_NOMINATIVE[month - 1],
-        "month_genitive": MONTHS_GENITIVE[month - 1],
+        "month_name": MONTHS_EN[month - 1] if en else MONTHS_NOMINATIVE[month - 1],
+        "month_genitive": MONTHS_EN[month - 1] if en else MONTHS_GENITIVE[month - 1],
         "is_current_month": is_current,
         "days_in_month": days_in_month,
         "days_elapsed": days_elapsed,

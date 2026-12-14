@@ -103,7 +103,7 @@ export default function AdminDashboardScreen() {
     );
   }
 
-  const maxTimeline = Math.max(1, ...timeline.flatMap((t) => [t.new_users, t.active_users]));
+  const maxTimeline = Math.max(1, ...timeline.flatMap((value) => [value.new_users, value.active_users]));
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>

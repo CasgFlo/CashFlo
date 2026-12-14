@@ -1,46 +1,123 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, ThemeColors } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { ScreenHeader, Card, Button, space, radius } from '../../components/ui';
-import { PRO_PLANS, PLAN_NAMES, ProPlan, startCheckout, openSubscriptionPortal, STRIPE_PURCHASES_ENABLED } from '../../utils/payments';
+import { webPlans, planName, ProPlan, startCheckout, openSubscriptionPortal, STRIPE_PURCHASES_ENABLED } from '../../utils/payments';
+import {
+  STORE_PURCHASES_ENABLED,
+  StorePlan,
+  loadStorePlans,
+  buyStorePlan,
+  restoreStorePurchases,
+  openStoreSubscriptions,
+  purchaseErrorMessage,
+} from '../../utils/purchases';
 import { apiErrorMessage } from '../../utils/format';
-import { PRO_FEATURES, betaProUntilLabel } from '../../utils/pro';
+import { proFeatures, betaProUntilLabel } from '../../utils/pro';
+import { showMessage } from '../../utils/confirm';
+import { t } from '../../utils/i18n';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
+/** A plan as shown on the screen, from the store (phone) or from Stripe (web). */
+interface PlanOption {
+  id: string;
+  name: string;
+  price: string;
+  period: string;
+  note?: string | null;
+  badge?: string | null;
+  trial?: string | null;
+  store?: StorePlan;
+}
+
 // Why people upgrade, in their words
-const HIGHLIGHTS: { icon: IconName; text: string }[] = [
-  { icon: 'cloud-upload-outline', text: 'Wgrywasz historię z banku i masz wszystko w minutę, bez przepisywania.' },
-  { icon: 'repeat', text: 'Widzisz, ile naprawdę kosztują Cię subskrypcje i stałe opłaty w roku.' },
-  { icon: 'bulb-outline', text: 'Co miesiąc dostajesz konkretne wnioski: co wzrosło i gdzie możesz odłożyć.' },
+const highlights = (): { icon: IconName; text: string }[] => [
+  { icon: 'cloud-upload-outline', text: t('Wgrywasz historię z banku i masz wszystko w minutę, bez przepisywania.') },
+  { icon: 'repeat', text: t('Widzisz, ile naprawdę kosztują Cię subskrypcje i stałe opłaty w roku.') },
+  { icon: 'leaf-outline', text: t('Aplikacja pyta o nietypowe wydatki i liczy, ile udało się zaoszczędzić.') },
+  { icon: 'bulb-outline', text: t('Co miesiąc dostajesz konkretne wnioski: co wzrosło i gdzie możesz odłożyć.') },
 ];
+
+function storeOptions(plans: StorePlan[]): PlanOption[] {
+  return plans.map((p) => ({
+    id: p.id,
+    name: p.id === 'yearly' ? t('Roczny') : t('Miesięczny'),
+    price: p.price,
+    period: p.id === 'yearly' ? t('na rok') : t('na miesiąc'),
+    note: p.id === 'yearly' && p.perMonth ? t('tylko {amount} miesięcznie', { amount: p.perMonth }) : t('Anulujesz w każdej chwili'),
+    badge: p.id === 'yearly' ? t('Najlepsza cena') : null,
+    trial: p.trial,
+    store: p,
+  }));
+}
 
 export default function ProUpgradeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
-  const { user } = useAuth();
-  const [selectedPlan, setSelectedPlan] = useState<ProPlan>('yearly');
+  const { user, refreshUser } = useAuth();
+  const [plans, setPlans] = useState<PlanOption[]>(STRIPE_PURCHASES_ENABLED ? webPlans() : []);
+  const [plansLoading, setPlansLoading] = useState(STORE_PURCHASES_ENABLED);
+  const [selectedId, setSelectedId] = useState<string>('yearly');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const styles = createStyles(colors);
-  const plan = PRO_PLANS.find((p) => p.id === selectedPlan)!;
+  const canBuy = STORE_PURCHASES_ENABLED || STRIPE_PURCHASES_ENABLED;
+  const plan = plans.find((p) => p.id === selectedId) || plans[0];
+
+  useEffect(() => {
+    if (!STORE_PURCHASES_ENABLED || user?.is_pro) return;
+    loadStorePlans()
+      .then((found) => {
+        setPlans(storeOptions(found));
+        if (found[0]) setSelectedId(found[0].id);
+      })
+      .catch((e) => {
+        console.log('Loading store plans failed:', e);
+        setError(t('Nie udało się pobrać cen ze sklepu. Sprawdź internet i spróbuj ponownie.'));
+      })
+      .finally(() => setPlansLoading(false));
+  }, [user?.is_pro]);
 
   const handlePurchase = async () => {
+    if (!plan) return;
     setError(null);
     setBusy(true);
     try {
-      const sessionId = await startCheckout(selectedPlan);
-      if (sessionId) {
-        router.replace({ pathname: '/pro/success', params: { session_id: sessionId } });
+      if (plan.store) {
+        const bought = await buyStorePlan(plan.store);
+        if (bought) {
+          await refreshUser();
+          showMessage(t('Dziękujemy!'), t('CashFlo Pro jest aktywne.'));
+        }
+      } else {
+        const sessionId = await startCheckout(plan.id as ProPlan);
+        if (sessionId) {
+          router.replace({ pathname: '/pro/success', params: { session_id: sessionId } });
+        }
       }
     } catch (e) {
-      setError(apiErrorMessage(e, 'Nie udało się otworzyć płatności. Spróbuj ponownie.'));
+      setError(purchaseErrorMessage(e) || apiErrorMessage(e, t('Nie udało się otworzyć płatności. Spróbuj ponownie.')));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleRestore = async () => {
+    setError(null);
+    setBusy(true);
+    try {
+      await restoreStorePurchases();
+      await refreshUser();
+      showMessage(t('Przywróć zakupy'), t('Sprawdziliśmy zakupy na Twoim koncie sklepu.'));
+    } catch (e) {
+      setError(purchaseErrorMessage(e) || apiErrorMessage(e, t('Nie udało się przywrócić zakupów.')));
     } finally {
       setBusy(false);
     }
@@ -50,9 +127,10 @@ export default function ProUpgradeScreen() {
     setError(null);
     setBusy(true);
     try {
-      await openSubscriptionPortal();
+      if (user?.pro_source === 'store') await openStoreSubscriptions();
+      else await openSubscriptionPortal();
     } catch (e) {
-      setError(apiErrorMessage(e, 'Nie udało się otworzyć ustawień subskrypcji. Spróbuj ponownie.'));
+      setError(apiErrorMessage(e, t('Nie udało się otworzyć ustawień subskrypcji. Spróbuj ponownie.')));
     } finally {
       setBusy(false);
     }
@@ -61,11 +139,11 @@ export default function ProUpgradeScreen() {
   const featureList = (
     <Card style={{ paddingVertical: space.sm }}>
       <View style={styles.tableHeader}>
-        <Text style={[styles.tableHeadText, { flex: 1 }]}>Funkcja</Text>
-        <Text style={[styles.tableHeadText, styles.colFree]}>Darmowy</Text>
+        <Text style={[styles.tableHeadText, { flex: 1 }]}>{t('Funkcja')}</Text>
+        <Text style={[styles.tableHeadText, styles.colFree]}>{t('Darmowy')}</Text>
         <Text style={[styles.tableHeadText, styles.colPro, { color: colors.primary }]}>Pro</Text>
       </View>
-      {PRO_FEATURES.map((f) => (
+      {proFeatures().map((f) => (
         <View key={f.title} style={[styles.featureRow, styles.featureDivider]}>
           <View style={styles.featureIcon}>
             <Ionicons name={f.icon as IconName} size={16} color={colors.primary} />
@@ -81,6 +159,7 @@ export default function ProUpgradeScreen() {
   if (user?.is_pro) {
     const proPlan = user.pro_plan as ProPlan | null | undefined;
     const betaUntil = betaProUntilLabel(user);
+    const canManage = user.pro_source === 'store' || (STRIPE_PURCHASES_ENABLED && user.can_manage_subscription);
     return (
       <View style={[styles.screen, { paddingTop: insets.top }]}>
         <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.xl }]}>
@@ -89,22 +168,26 @@ export default function ProUpgradeScreen() {
             <View style={styles.heroIcon}>
               <Ionicons name="checkmark" size={30} color={colors.onAccent} />
             </View>
-            <Text style={styles.heroTitle}>{betaUntil ? 'Pro za darmo w testach' : 'Masz CashFlo Pro'}</Text>
+            <Text style={styles.heroTitle}>{betaUntil ? t('Pro za darmo w testach') : t('Masz CashFlo Pro')}</Text>
             <Text style={styles.heroText}>
               {betaUntil
-                ? `Do ${betaUntil} masz wszystkie funkcje Pro bez opłat. Dziękujemy, że testujesz Cashflo!`
+                ? t('Do {date} masz wszystkie funkcje Pro bez opłat. Dziękujemy, że testujesz Cashflo!', { date: betaUntil })
                 : proPlan === 'lifetime'
-                ? 'Plan bezterminowy: Pro zostaje z Tobą na zawsze.'
+                ? t('Plan bezterminowy: Pro zostaje z Tobą na zawsze.')
                 : proPlan
-                ? `Plan ${PLAN_NAMES[proPlan]}. Dziękujemy za wsparcie!`
-                : 'Wszystkie funkcje Pro są aktywne.'}
+                ? t('Plan {plan}. Dziękujemy za wsparcie!', { plan: planName(proPlan) })
+                : t('Wszystkie funkcje Pro są aktywne.')}
             </Text>
           </View>
           {featureList}
-          {STRIPE_PURCHASES_ENABLED && user.can_manage_subscription ? (
+          {canManage ? (
             <>
-              <Button title="Zarządzaj subskrypcją" icon="card-outline" variant="secondary" onPress={handleManage} loading={busy} />
-              <Text style={styles.note}>Zmienisz tam kartę albo anulujesz subskrypcję. Pro działa do końca opłaconego okresu.</Text>
+              <Button title={t('Zarządzaj subskrypcją')} icon="card-outline" variant="secondary" onPress={handleManage} loading={busy} />
+              <Text style={styles.note}>
+                {user.pro_source === 'store'
+                  ? t('Plan zmienisz albo anulujesz w ustawieniach subskrypcji sklepu. Pro działa do końca opłaconego okresu.')
+                  : t('Zmienisz tam kartę albo anulujesz subskrypcję. Pro działa do końca opłaconego okresu.')}
+              </Text>
             </>
           ) : null}
           {error ? <Text style={styles.errorText}>{error}</Text> : null}
@@ -122,12 +205,12 @@ export default function ProUpgradeScreen() {
           <View style={styles.heroIcon}>
             <Ionicons name="star" size={28} color={colors.onAccent} />
           </View>
-          <Text style={styles.heroTitle}>Pełna kontrola nad pieniędzmi</Text>
-          <Text style={styles.heroText}>Mniej wpisywania, więcej odpowiedzi na pytanie: gdzie znikają moje pieniądze?</Text>
+          <Text style={styles.heroTitle}>{t('Pełna kontrola nad pieniędzmi')}</Text>
+          <Text style={styles.heroText}>{t('Mniej wpisywania, więcej odpowiedzi na pytanie: gdzie znikają moje pieniądze?')}</Text>
         </View>
 
         <Card>
-          {HIGHLIGHTS.map((h, i) => (
+          {highlights().map((h, i) => (
             <View key={h.text} style={[styles.highlightRow, i > 0 && styles.featureDivider]}>
               <Ionicons name={h.icon} size={20} color={colors.primary} style={{ marginTop: 1 }} />
               <Text style={styles.highlightText}>{h.text}</Text>
@@ -137,23 +220,28 @@ export default function ProUpgradeScreen() {
 
         {featureList}
 
-        {!STRIPE_PURCHASES_ENABLED ? (
+        {!canBuy || (!plansLoading && plans.length === 0 && !error) ? (
           <Card style={styles.guarantee}>
             <Ionicons name="time-outline" size={22} color={colors.primary} />
             <Text style={styles.guaranteeText}>
-              Zakup Pro w aplikacji pojawi się wkrótce. Dopóki go nie ma, korzystasz z wersji darmowej bez żadnych opłat.
+              {t('Zakup Pro w aplikacji pojawi się wkrótce. Dopóki go nie ma, korzystasz z wersji darmowej bez żadnych opłat.')}
             </Text>
           </Card>
         ) : (
           <>
-            <Text style={styles.sectionLabel}>Wybierz plan</Text>
-            {PRO_PLANS.map((p) => {
-              const selected = p.id === selectedPlan;
+            <Text style={styles.sectionLabel}>{t('Wybierz plan')}</Text>
+            {plansLoading ? (
+              <View style={styles.loadingBox}>
+                <ActivityIndicator color={colors.primary} />
+              </View>
+            ) : null}
+            {plans.map((p) => {
+              const selected = p.id === plan?.id;
               return (
                 <TouchableOpacity
                   key={p.id}
                   activeOpacity={0.85}
-                  onPress={() => setSelectedPlan(p.id)}
+                  onPress={() => setSelectedId(p.id)}
                   style={[styles.planCard, selected && styles.planCardSelected]}
                   accessibilityRole="radio"
                   accessibilityState={{ selected }}
@@ -170,6 +258,7 @@ export default function ProUpgradeScreen() {
                         </View>
                       ) : null}
                     </View>
+                    {p.trial ? <Text style={[styles.planNote, { color: colors.primary, fontWeight: '700' }]}>{p.trial}</Text> : null}
                     {p.note ? <Text style={styles.planNote}>{p.note}</Text> : null}
                   </View>
                   <View style={{ alignItems: 'flex-end' }}>
@@ -182,35 +271,37 @@ export default function ProUpgradeScreen() {
 
             {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
-            <Button
-              title={`Kup plan ${plan.name.toLowerCase()} · ${plan.price}`}
-              onPress={handlePurchase}
-              loading={busy}
-              style={{ marginTop: space.md }}
-            />
+            {plan ? (
+              <Button
+                title={plan.trial ? t('Zacznij: {trial}', { trial: plan.trial }) : t('Kup plan {name} · {price}', { name: plan.name.toLowerCase(), price: plan.price })}
+                onPress={handlePurchase}
+                loading={busy}
+                style={{ marginTop: space.md }}
+              />
+            ) : null}
 
             <Text style={styles.note}>
-              Płatność obsługuje Stripe; dostępne metody zobaczysz na następnym ekranie.
-              {selectedPlan !== 'lifetime'
-                ? ' Subskrypcja odnawia się automatycznie. Anulujesz ją w każdej chwili w aplikacji: Więcej → CashFlo Pro.'
-                : ''}
+              {plan?.store
+                ? plan.trial
+                  ? t('Po okresie próbnym sklep pobierze {price} {period}. Subskrypcja odnawia się automatycznie; anulujesz ją w każdej chwili w ustawieniach subskrypcji sklepu, także w okresie próbnym.', { price: plan.price, period: plan.period })
+                  : t('Subskrypcja odnawia się automatycznie. Anulujesz ją w każdej chwili w ustawieniach subskrypcji sklepu.')
+                : t('Płatność obsługuje Stripe; dostępne metody zobaczysz na następnym ekranie. Subskrypcja odnawia się automatycznie. Anulujesz ją w każdej chwili w aplikacji: Więcej → CashFlo Pro.')}
             </Text>
 
-            <Card style={styles.guarantee}>
-              <Ionicons name="shield-checkmark-outline" size={22} color={colors.success} />
-              <Text style={styles.guaranteeText}>
-                Masz 14 dni na zwrot pieniędzy, jeśli nie zaczniesz korzystać z funkcji Pro. Napisz na cashflo2026@gmail.com. Szczegóły w Regulaminie.
-              </Text>
-            </Card>
+            {STORE_PURCHASES_ENABLED ? (
+              <TouchableOpacity style={styles.restore} onPress={handleRestore} disabled={busy}>
+                <Text style={styles.restoreText}>{t('Przywróć zakupy')}</Text>
+              </TouchableOpacity>
+            ) : null}
 
             <View style={styles.legalRow}>
-              <Text style={styles.legalText}>Kupując, akceptujesz </Text>
+              <Text style={styles.legalText}>{t('Kupując, akceptujesz')} </Text>
               <TouchableOpacity onPress={() => router.push('/terms')}>
-                <Text style={styles.legalLink}>Regulamin</Text>
+                <Text style={styles.legalLink}>{t('Regulamin')}</Text>
               </TouchableOpacity>
-              <Text style={styles.legalText}> i </Text>
+              <Text style={styles.legalText}> {t('i')} </Text>
               <TouchableOpacity onPress={() => router.push('/privacy')}>
-                <Text style={styles.legalLink}>Politykę prywatności</Text>
+                <Text style={styles.legalLink}>{t('Politykę prywatności')}</Text>
               </TouchableOpacity>
             </View>
           </>
@@ -294,4 +385,7 @@ const createStyles = (colors: ThemeColors) =>
     legalRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', marginTop: space.md },
     legalText: { fontSize: 12, color: colors.textSecondary },
     legalLink: { fontSize: 12, color: colors.primary, fontWeight: '600', textDecorationLine: 'underline' },
+    restore: { alignSelf: 'center', paddingVertical: space.md, marginTop: space.sm },
+    restoreText: { fontSize: 14, fontWeight: '600', color: colors.primary },
+    loadingBox: { paddingVertical: space.xl, alignItems: 'center' },
   });

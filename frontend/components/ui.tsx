@@ -21,6 +21,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, ThemeColors } from '../contexts/ThemeContext';
 import { Category, Transaction } from '../utils/types';
 import { formatSignedCurrency } from '../utils/format';
+import { t } from '../utils/i18n';
 
 export const radius = { sm: 10, md: 14, lg: 20, pill: 999 };
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 };
@@ -65,7 +66,7 @@ export function ScreenHeader({
         onPress={onBack}
         style={[styles.headerButton, { backgroundColor: colors.surface, borderColor: colors.border }]}
         hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-        accessibilityLabel={icon === 'close' ? 'Zamknij' : 'Wróć'}
+        accessibilityLabel={icon === 'close' ? t('Zamknij') : t('Wróć')}
       >
         <Ionicons name={icon} size={22} color={colors.text} />
       </TouchableOpacity>
@@ -439,7 +440,7 @@ export function LockedCard({
   title,
   text,
   onPress,
-  buttonLabel = 'Zobacz CashFlo Pro',
+  buttonLabel = t('Zobacz CashFlo Pro'),
 }: {
   title: string;
   text?: string;
@@ -478,13 +479,13 @@ export function Sheet({
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <View style={[styles.sheetOverlay, { backgroundColor: colors.overlay }]}>
-        <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Zamknij" />
+        <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel={t('Zamknij')} />
         <View style={[styles.sheet, { backgroundColor: colors.background, paddingBottom: insets.bottom + space.lg }]}>
           <View style={styles.sheetHeader}>
             <Text style={[styles.sheetTitle, { color: colors.text }]} numberOfLines={2}>
               {title}
             </Text>
-            <TouchableOpacity onPress={onClose} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} accessibilityLabel="Zamknij">
+            <TouchableOpacity onPress={onClose} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} accessibilityLabel={t('Zamknij')}>
               <Ionicons name="close" size={24} color={colors.text} />
             </TouchableOpacity>
           </View>

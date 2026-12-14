@@ -17,14 +17,14 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { addDays, addMonths, isSameDay, format } from 'date-fns';
-import { pl } from 'date-fns/locale';
 import { useTheme, ThemeColors } from '../../contexts/ThemeContext';
 import api from '../../utils/api';
 import { Category, Frequency, RecurringPayment } from '../../utils/types';
-import { apiErrorMessage, isProLimitError, parseAmount, parseServerDate, sanitizeAmountInput, formatCurrency } from '../../utils/format';
+import { apiErrorMessage, isProLimitError, parseAmount, parseServerDate, sanitizeAmountInput, formatCurrency, amountToInput } from '../../utils/format';
 import { confirmAction } from '../../utils/confirm';
 import { promptPro } from '../../utils/pro';
 import { ScreenHeader, SegmentedControl, Chip, Button, space, radius, tabular } from '../../components/ui';
+import { t, dateLocale, currencySymbol } from '../../utils/i18n';
 
 type TxType = 'expense' | 'income';
 
@@ -64,11 +64,11 @@ export default function RecurringEditScreen() {
         if (listRes) {
           const r: RecurringPayment | undefined = listRes.data.items.find((x: RecurringPayment) => x.id === editId);
           if (!r) {
-            setError('Ta stała płatność została już usunięta.');
+            setError(t('Ta stała płatność została już usunięta.'));
           } else {
             setType(r.type);
             setName(r.name);
-            setAmount(r.amount.toFixed(2).replace('.', ','));
+            setAmount(amountToInput(r.amount));
             setCategory(r.category);
             setFrequency(r.frequency);
             setNextDate(atNoon(parseServerDate(r.next_date)));
@@ -78,11 +78,11 @@ export default function RecurringEditScreen() {
         } else {
           // Recurring payments are most often bills
           const expense = cats.filter((c) => (c.type || 'expense') === 'expense');
-          const first = expense.find((c) => c.name === 'Dom i Rachunki') || expense[0];
+          const first = expense.find((c) => c.name === t('Dom i Rachunki')) || expense[0];
           if (first) setCategory(first.name);
         }
       } catch (e) {
-        setError(apiErrorMessage(e, 'Nie udało się wczytać danych.'));
+        setError(apiErrorMessage(e, t('Nie udało się wczytać danych.')));
       } finally {
         setLoading(false);
       }
@@ -92,7 +92,7 @@ export default function RecurringEditScreen() {
   const changeType = (value: TxType) => {
     setType(value);
     const list = categories.filter((c) => (c.type || 'expense') === value);
-    const pick = value === 'income' ? list.find((c) => c.name === 'Wypłata') || list[0] : list[0];
+    const pick = value === 'income' ? list.find((c) => c.name === t('Wypłata')) || list[0] : list[0];
     setCategory(pick ? pick.name : '');
     if (value === 'income') setIsSubscription(false);
   };
@@ -101,15 +101,15 @@ export default function RecurringEditScreen() {
     setError(null);
     const value = parseAmount(amount);
     if (!name.trim()) {
-      setError('Wpisz nazwę, np. Netflix albo czynsz.');
+      setError(t('Wpisz nazwę, np. Netflix albo czynsz.'));
       return;
     }
     if (!Number.isFinite(value) || value <= 0) {
-      setError('Wpisz kwotę, np. 49 albo 1800.');
+      setError(t('Wpisz kwotę, np. 49 albo 1800.'));
       return;
     }
     if (!category) {
-      setError('Wybierz kategorię.');
+      setError(t('Wybierz kategorię.'));
       return;
     }
     const payload = {
@@ -128,9 +128,9 @@ export default function RecurringEditScreen() {
       router.back();
     } catch (e) {
       if (isProLimitError(e)) {
-        promptPro('W wersji darmowej możesz mieć 3 stałe płatności. W CashFlo Pro dodasz ich bez limitu.', () => router.push('/pro/upgrade'));
+        promptPro(t('W wersji darmowej możesz mieć 3 stałe płatności. W CashFlo Pro dodasz ich bez limitu.'), () => router.push('/pro/upgrade'));
       } else {
-        setError(apiErrorMessage(e, 'Nie udało się zapisać. Spróbuj ponownie.'));
+        setError(apiErrorMessage(e, t('Nie udało się zapisać. Spróbuj ponownie.')));
       }
     } finally {
       setSaving(false);
@@ -140,15 +140,15 @@ export default function RecurringEditScreen() {
   const remove = () => {
     if (!editId) return;
     confirmAction(
-      'Usunąć stałą płatność?',
-      'Kolejne płatności nie będą już dodawane. Transakcje, które już są na liście, zostaną.',
-      'Usuń',
+      t('Usunąć stałą płatność?'),
+      t('Kolejne płatności nie będą już dodawane. Transakcje, które już są na liście, zostaną.'),
+      t('Usuń'),
       async () => {
         try {
           await api.delete(`/recurring/${editId}`);
           router.back();
         } catch (e) {
-          setError(apiErrorMessage(e, 'Nie udało się usunąć.'));
+          setError(apiErrorMessage(e, t('Nie udało się usunąć.')));
         }
       }
     );
@@ -178,12 +178,12 @@ export default function RecurringEditScreen() {
     <KeyboardAvoidingView style={[styles.screen, { paddingTop: insets.top }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.xl }]} keyboardShouldPersistTaps="handled">
         <ScreenHeader
-          title={editId ? 'Stała płatność' : 'Nowa stała płatność'}
+          title={editId ? t('Stała płatność') : t('Nowa stała płatność')}
           icon="close"
           onBack={() => router.back()}
           right={
             editId ? (
-              <TouchableOpacity onPress={remove} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityLabel="Usuń">
+              <TouchableOpacity onPress={remove} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityLabel={t('Usuń')}>
                 <Ionicons name="trash-outline" size={22} color={colors.error} />
               </TouchableOpacity>
             ) : undefined
@@ -194,12 +194,12 @@ export default function RecurringEditScreen() {
           value={type}
           onChange={changeType}
           options={[
-            { value: 'expense', label: 'Wydatek', color: colors.expense },
-            { value: 'income', label: 'Przychód', color: colors.income },
+            { value: 'expense', label: t('Wydatek'), color: colors.expense },
+            { value: 'income', label: t('Przychód'), color: colors.income },
           ]}
         />
 
-        <Text style={styles.label}>Nazwa</Text>
+        <Text style={styles.label}>{t('Nazwa')}</Text>
         <TextInput
           style={styles.input}
           value={name}
@@ -209,56 +209,56 @@ export default function RecurringEditScreen() {
           maxLength={60}
         />
 
-        <Text style={styles.label}>Kwota</Text>
+        <Text style={styles.label}>{t('Kwota')}</Text>
         <View style={styles.amountBox}>
           <TextInput
             style={[styles.amountInput, tabular]}
             value={amount}
-            onChangeText={(t) => setAmount(sanitizeAmountInput(t))}
+            onChangeText={(value) => setAmount(sanitizeAmountInput(value))}
             placeholder="0,00"
             placeholderTextColor={colors.textLight}
             keyboardType="decimal-pad"
           />
-          <Text style={styles.currency}>zł</Text>
+          <Text style={styles.currency}>{currencySymbol()}</Text>
         </View>
 
-        <Text style={styles.label}>Jak często</Text>
+        <Text style={styles.label}>{t('Jak często')}</Text>
         <SegmentedControl<Frequency>
           value={frequency}
           onChange={setFrequency}
           options={[
-            { value: 'weekly', label: 'Co tydzień' },
-            { value: 'monthly', label: 'Co miesiąc' },
-            { value: 'yearly', label: 'Co rok' },
+            { value: 'weekly', label: t('Co tydzień') },
+            { value: 'monthly', label: t('Co miesiąc') },
+            { value: 'yearly', label: t('Co rok') },
           ]}
         />
         {yearly > 0 && type === 'expense' ? (
-          <Text style={[styles.hint, tabular]}>To {formatCurrency(yearly, { hideZeroDecimals: true })} w ciągu roku.</Text>
+          <Text style={[styles.hint, tabular]}>{t('To {amount} w ciągu roku.', { amount: formatCurrency(yearly, { hideZeroDecimals: true }) })}</Text>
         ) : null}
 
-        <Text style={styles.label}>Najbliższa płatność</Text>
+        <Text style={styles.label}>{t('Najbliższa płatność')}</Text>
         <View style={styles.chips}>
-          <Chip label="Dziś" selected={dateMode === 'today'} onPress={() => setNextDate(today)} />
-          <Chip label="Jutro" selected={dateMode === 'tomorrow'} onPress={() => setNextDate(tomorrow)} />
+          <Chip label={t('Dziś')} selected={dateMode === 'today'} onPress={() => setNextDate(today)} />
+          <Chip label={t('Jutro')} selected={dateMode === 'tomorrow'} onPress={() => setNextDate(tomorrow)} />
           {Platform.OS !== 'web' ? (
             <Chip
-              label={dateMode === 'other' ? format(nextDate, 'd MMMM yyyy', { locale: pl }) : 'Inny dzień'}
+              label={dateMode === 'other' ? format(nextDate, 'd MMMM yyyy', { locale: dateLocale() }) : t('Inny dzień')}
               icon="calendar-outline"
               selected={dateMode === 'other'}
               onPress={() => setShowDatePicker(true)}
             />
           ) : (
-            <Chip label="Za miesiąc" selected={isSameDay(nextDate, inMonth)} onPress={() => setNextDate(inMonth)} />
+            <Chip label={t('Za miesiąc')} selected={isSameDay(nextDate, inMonth)} onPress={() => setNextDate(inMonth)} />
           )}
         </View>
         <Text style={styles.hint}>
-          {dateMode === 'today' ? 'Dzisiejsza płatność od razu trafi do wydatków.' : 'W tym dniu płatność sama doda się do wydatków.'}
+          {dateMode === 'today' ? t('Dzisiejsza płatność od razu trafi do wydatków.') : t('W tym dniu płatność sama doda się do wydatków.')}
         </Text>
         {showDatePicker && Platform.OS === 'android' ? (
           <DateTimePicker value={nextDate} mode="date" minimumDate={today} onChange={onPickDate} />
         ) : null}
 
-        <Text style={styles.label}>Kategoria</Text>
+        <Text style={styles.label}>{t('Kategoria')}</Text>
         <View style={styles.chips}>
           {category && !filtered.some((c) => c.name === category) ? <Chip label={category} selected onPress={() => {}} /> : null}
           {filtered.map((c) => (
@@ -270,8 +270,8 @@ export default function RecurringEditScreen() {
           <View style={styles.optionCard}>
             <Ionicons name="play-circle-outline" size={22} color={colors.primary} />
             <View style={styles.optionText}>
-              <Text style={styles.optionTitle}>To subskrypcja</Text>
-              <Text style={styles.optionSubtitle}>Np. Netflix, Spotify, siłownia. Pokażemy, ile kosztują razem.</Text>
+              <Text style={styles.optionTitle}>{t('To subskrypcja')}</Text>
+              <Text style={styles.optionSubtitle}>{t('Np. Netflix, Spotify, siłownia. Pokażemy, ile kosztują razem.')}</Text>
             </View>
             <Switch value={isSubscription} onValueChange={setIsSubscription} trackColor={{ false: colors.border, true: colors.primary }} thumbColor="#FFFFFF" />
           </View>
@@ -281,15 +281,15 @@ export default function RecurringEditScreen() {
           <View style={styles.optionCard}>
             <Ionicons name="pause-circle-outline" size={22} color={colors.primary} />
             <View style={styles.optionText}>
-              <Text style={styles.optionTitle}>Aktywna</Text>
-              <Text style={styles.optionSubtitle}>Wyłącz, aby wstrzymać dodawanie płatności.</Text>
+              <Text style={styles.optionTitle}>{t('Aktywna')}</Text>
+              <Text style={styles.optionSubtitle}>{t('Wyłącz, aby wstrzymać dodawanie płatności.')}</Text>
             </View>
             <Switch value={active} onValueChange={setActive} trackColor={{ false: colors.border, true: colors.primary }} thumbColor="#FFFFFF" />
           </View>
         ) : null}
 
         {error ? <Text style={styles.errorText}>{error}</Text> : null}
-        <Button title={editId ? 'Zapisz zmiany' : 'Dodaj stałą płatność'} onPress={save} loading={saving} style={{ marginTop: space.xl }} />
+        <Button title={editId ? t('Zapisz zmiany') : t('Dodaj stałą płatność')} onPress={save} loading={saving} style={{ marginTop: space.xl }} />
       </ScrollView>
 
       {Platform.OS === 'ios' ? (
@@ -297,9 +297,9 @@ export default function RecurringEditScreen() {
           <View style={styles.overlay}>
             <View style={[styles.sheet, { paddingBottom: insets.bottom + space.lg }]}>
               <View style={styles.sheetHeader}>
-                <Text style={styles.sheetTitle}>Najbliższa płatność</Text>
+                <Text style={styles.sheetTitle}>{t('Najbliższa płatność')}</Text>
                 <TouchableOpacity onPress={() => setShowDatePicker(false)}>
-                  <Text style={styles.sheetDone}>Gotowe</Text>
+                  <Text style={styles.sheetDone}>{t('Gotowe')}</Text>
                 </TouchableOpacity>
               </View>
               <DateTimePicker value={nextDate} mode="date" display="inline" minimumDate={today} onChange={onPickDate} locale="pl-PL" />

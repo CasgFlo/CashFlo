@@ -7,6 +7,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
 import { Button, space } from '../../components/ui';
 import { AuthBrand, createAuthStyles } from '../../components/auth';
+import { t } from '../../utils/i18n';
 
 const MIN_PASSWORD = 6;
 
@@ -26,15 +27,15 @@ export default function RegisterScreen() {
 
   const handleRegister = async () => {
     if (!name.trim() || !email.trim() || !password) {
-      setError('Uzupełnij imię, e-mail i hasło.');
+      setError(t('Uzupełnij imię, e-mail i hasło.'));
       return;
     }
     if (password.length < MIN_PASSWORD) {
-      setError(`Hasło musi mieć co najmniej ${MIN_PASSWORD} znaków.`);
+      setError(t('Hasło musi mieć co najmniej {n} znaków.', { n: MIN_PASSWORD }));
       return;
     }
     if (!termsAccepted) {
-      setError('Aby założyć konto, zaakceptuj Regulamin i Politykę prywatności.');
+      setError(t('Aby założyć konto, zaakceptuj Regulamin i Politykę prywatności.'));
       return;
     }
     setError(null);
@@ -56,18 +57,18 @@ export default function RegisterScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <AuthBrand colors={colors} />
-        <Text style={styles.title}>Załóż konto</Text>
-        <Text style={styles.subtitle}>Zobacz, dokąd idą Twoje pieniądze. Zajmie to minutę.</Text>
+        <Text style={styles.title}>{t('Załóż konto')}</Text>
+        <Text style={styles.subtitle}>{t('Zobacz, dokąd idą Twoje pieniądze. Zajmie to minutę.')}</Text>
 
-        <Text style={styles.label}>Imię</Text>
+        <Text style={styles.label}>{t('Imię')}</Text>
         <View style={styles.inputBox}>
           <Ionicons name="person-outline" size={20} color={colors.textSecondary} />
           <TextInput
             style={styles.input}
             placeholder="np. Anna"
             value={name}
-            onChangeText={(t) => {
-              setName(t);
+            onChangeText={(value) => {
+              setName(value);
               setError(null);
             }}
             autoCapitalize="words"
@@ -85,8 +86,8 @@ export default function RegisterScreen() {
             style={styles.input}
             placeholder="ty@przyklad.pl"
             value={email}
-            onChangeText={(t) => {
-              setEmail(t);
+            onChangeText={(value) => {
+              setEmail(value);
               setError(null);
             }}
             autoCapitalize="none"
@@ -97,15 +98,15 @@ export default function RegisterScreen() {
           />
         </View>
 
-        <Text style={styles.label}>Hasło</Text>
+        <Text style={styles.label}>{t('Hasło')}</Text>
         <View style={styles.inputBox}>
           <Ionicons name="lock-closed-outline" size={20} color={colors.textSecondary} />
           <TextInput
             style={styles.input}
-            placeholder={`Co najmniej ${MIN_PASSWORD} znaków`}
+            placeholder={t('Co najmniej {n} znaków', { n: MIN_PASSWORD })}
             value={password}
-            onChangeText={(t) => {
-              setPassword(t);
+            onChangeText={(value) => {
+              setPassword(value);
               setError(null);
             }}
             secureTextEntry={!showPassword}
@@ -116,7 +117,7 @@ export default function RegisterScreen() {
           <TouchableOpacity
             onPress={() => setShowPassword(!showPassword)}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            accessibilityLabel={showPassword ? 'Ukryj hasło' : 'Pokaż hasło'}
+            accessibilityLabel={showPassword ? t('Ukryj hasło') : t('Pokaż hasło')}
           >
             <Ionicons name={showPassword ? 'eye-outline' : 'eye-off-outline'} size={20} color={colors.textSecondary} />
           </TouchableOpacity>
@@ -138,25 +139,25 @@ export default function RegisterScreen() {
             {termsAccepted ? <Ionicons name="checkmark" size={16} color={colors.onPrimary} /> : null}
           </View>
           <Text style={[local.termsText, { color: colors.textSecondary }]}>
-            Akceptuję{' '}
+            {t('Akceptuję')}{' '}
             <Text style={styles.link} onPress={() => router.push('/terms')}>
-              Regulamin
+              {t('Regulamin')}
             </Text>{' '}
-            i{' '}
+            {t('i')}{' '}
             <Text style={styles.link} onPress={() => router.push('/privacy')}>
-              Politykę prywatności
+              {t('Politykę prywatności')}
             </Text>
           </Text>
         </TouchableOpacity>
 
         {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
-        <Button title="Załóż konto" onPress={handleRegister} loading={loading} style={{ marginTop: space.lg }} />
+        <Button title={t('Załóż konto')} onPress={handleRegister} loading={loading} style={{ marginTop: space.lg }} />
 
         <View style={styles.footer}>
-          <Text style={styles.footerText}>Masz już konto? </Text>
+          <Text style={styles.footerText}>{t('Masz już konto?')}</Text>
           <TouchableOpacity onPress={() => (router.canGoBack() ? router.back() : router.replace('/auth/login'))}>
-            <Text style={styles.link}>Zaloguj się</Text>
+            <Text style={styles.link}>{t('Zaloguj się')}</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>

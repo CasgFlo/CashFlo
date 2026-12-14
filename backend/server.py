@@ -33,6 +33,7 @@ import importer
 import insights
 import coach
 import exporter
+import localization
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -52,6 +53,13 @@ ACCESS_TOKEN_EXPIRE_DAYS = 30
 # Stripe Configuration
 STRIPE_API_KEY = os.environ.get('STRIPE_API_KEY', '')
 STRIPE_WEBHOOK_SECRET = os.environ.get('STRIPE_WEBHOOK_SECRET', '')
+
+# Pro bought in Google Play / App Store goes through RevenueCat (revenuecat.com).
+# REVENUECAT_SECRET_KEY: secret API key (Project settings -> API keys), read on the server only.
+# REVENUECAT_WEBHOOK_AUTH: the "Authorization header value" set for the webhook in RevenueCat.
+REVENUECAT_SECRET_KEY = os.environ.get('REVENUECAT_SECRET_KEY', '')
+REVENUECAT_WEBHOOK_AUTH = os.environ.get('REVENUECAT_WEBHOOK_AUTH', '')
+REVENUECAT_ENTITLEMENT = os.environ.get('REVENUECAT_ENTITLEMENT', 'pro')
 stripe.api_key = STRIPE_API_KEY
 
 # Stripe price IDs for each Pro plan (Stripe Dashboard -> Product catalog)
@@ -143,6 +151,14 @@ class UserCreate(BaseModel):
     email: EmailStr
     password: str = Field(min_length=PASSWORD_MIN_LENGTH, max_length=128)
     name: str = Field(min_length=1, max_length=60)
+    # From the phone's settings; accounts without them are Polish and in złoty
+    language: Optional[Literal["pl", "en"]] = None
+    currency: Optional[str] = Field(default=None, min_length=3, max_length=3)
+
+
+class PreferencesUpdate(BaseModel):
+    language: Optional[Literal["pl", "en"]] = None
+    currency: Optional[str] = Field(default=None, min_length=3, max_length=3)
 
 class UserLogin(BaseModel):
     email: EmailStr
@@ -162,6 +178,10 @@ class UserResponse(BaseModel):
     created_at: datetime
     last_login: Optional[datetime] = None
     login_count: int = 0
+    language: str = "pl"
+    currency: str = "PLN"
+    # Pro bought in Google Play / App Store: when it runs out (it renews on its own)
+    store_pro_until: Optional[datetime] = None
 
 class ForgotPasswordRequest(BaseModel):
     email: EmailStr
@@ -402,6 +422,9 @@ def user_to_response(user: dict) -> UserResponse:
         created_at=user["created_at"],
         last_login=user.get("last_login"),
         login_count=user.get("login_count", 0),
+        language=localization.language_of(user),
+        currency=localization.currency_of(user),
+        store_pro_until=user.get("store_pro_until"),
     )
 
 
@@ -409,9 +432,16 @@ def beta_pro_active() -> bool:
     return BETA_PRO_UNTIL is not None and datetime.utcnow().date() <= BETA_PRO_UNTIL
 
 
+def store_pro_active(user: dict) -> bool:
+    until = user.get("store_pro_until")
+    return bool(until) and until > datetime.utcnow()
+
+
 def pro_source(user: dict) -> Optional[str]:
     if user.get("is_pro", False):
         return "paid"
+    if store_pro_active(user):
+        return "store"
     if user.get("is_admin", False):
         return "admin"
     if beta_pro_active():
@@ -501,10 +531,16 @@ async def register(user_data: UserCreate):
         raise HTTPException(status_code=400, detail="Email already registered")
 
     now = datetime.utcnow()
+    language = user_data.language or "pl"
+    currency = (user_data.currency or "").upper()
+    if currency not in localization.CURRENCIES:
+        currency = "PLN" if language == "pl" else "EUR"
     user_dict = {
         "email": email,
         "password_hash": pwd_context.hash(user_data.password),
         "name": name,
+        "language": language,
+        "currency": currency,
         "is_pro": False,
         "is_admin": False,
         "created_at": now,
@@ -520,7 +556,7 @@ async def register(user_data: UserCreate):
     await db.categories.insert_many([
         {
             "user_id": user_id,
-            "name": cat["name"],
+            "name": localization.category_name(cat["name"], language),
             "icon": cat["icon"],
             "color": cat["color"],
             "type": cat.get("type", "expense"),
@@ -561,6 +597,23 @@ async def get_me(current_user: dict = Depends(get_current_user)):
     return user_to_response(current_user)
 
 
+@api_router.put("/auth/preferences", response_model=UserResponse)
+async def update_preferences(body: PreferencesUpdate, current_user: dict = Depends(get_current_user)):
+    """Language and currency of the app (the currency only changes how amounts are shown)."""
+    update = {}
+    if body.language:
+        update["language"] = body.language
+    if body.currency:
+        code = body.currency.upper()
+        if code not in localization.CURRENCIES:
+            raise HTTPException(status_code=400, detail="Unsupported currency")
+        update["currency"] = code
+    if update:
+        await db.users.update_one({"_id": current_user["_id"]}, {"$set": update})
+        current_user.update(update)
+    return user_to_response(current_user)
+
+
 @api_router.post("/auth/forgot-password")
 async def forgot_password(body: ForgotPasswordRequest):
     """E-mail a 6-digit code for setting a new password.
@@ -592,15 +645,26 @@ async def forgot_password(body: ForgotPasswordRequest):
         }},
     )
 
-    text = (
-        f"Cześć {user.get('name', '')},\n\n"
-        f"Twój kod do ustawienia nowego hasła w CashFlo: {code}\n\n"
-        f"Kod jest ważny przez {RESET_CODE_TTL_MINUTES} minut. "
-        "Jeśli to nie Ty, zignoruj tę wiadomość. Twoje hasło się nie zmieni.\n\n"
-        "Zespół CashFlo"
-    )
+    if localization.language_of(user) == "en":
+        subject = "Your CashFlo password reset code"
+        text = (
+            f"Hi {user.get('name', '')},\n\n"
+            f"Your code for setting a new CashFlo password: {code}\n\n"
+            f"The code is valid for {RESET_CODE_TTL_MINUTES} minutes. "
+            "If this wasn't you, ignore this e-mail. Your password stays the same.\n\n"
+            "The CashFlo team"
+        )
+    else:
+        subject = "Kod do zmiany hasła w CashFlo"
+        text = (
+            f"Cześć {user.get('name', '')},\n\n"
+            f"Twój kod do ustawienia nowego hasła w CashFlo: {code}\n\n"
+            f"Kod jest ważny przez {RESET_CODE_TTL_MINUTES} minut. "
+            "Jeśli to nie Ty, zignoruj tę wiadomość. Twoje hasło się nie zmieni.\n\n"
+            "Zespół CashFlo"
+        )
     try:
-        await run_in_threadpool(send_email, user["email"], "Kod do zmiany hasła w CashFlo", text)
+        await run_in_threadpool(send_email, user["email"], subject, text)
     except Exception as e:
         logger.error(f"Could not send password reset e-mail: {e}")
         raise HTTPException(status_code=503, detail="Could not send e-mail")
@@ -1083,7 +1147,7 @@ async def get_categories(current_user: dict = Depends(get_current_user)):
         await db.categories.insert_many([
             {
                 "user_id": user_id,
-                "name": cat["name"],
+                "name": localization.category_name(cat["name"], localization.language_of(current_user)),
                 "icon": cat["icon"],
                 "color": cat["color"],
                 "type": "income",
@@ -1570,7 +1634,10 @@ async def coach_state(current_user: dict, limit: int):
     for r in recurring:
         r["id"] = str(r["_id"])
     answers = await db.coach_answers.find({"user_id": user_id}).to_list(1000)
-    questions = coach.build_questions(transactions, recurring, {a["key"] for a in answers}, today, limit=limit)
+    questions = coach.build_questions(
+        transactions, recurring, {a["key"] for a in answers}, today, limit=limit,
+        lang=localization.language_of(current_user), currency=localization.currency_of(current_user),
+    )
     return questions, answers
 
 
@@ -1667,7 +1734,8 @@ async def import_rows(session: dict, user_id: str):
     table = session["table"]
     width = max((len(r) for r in table), default=0)
     mapping = importer.Mapping.from_dict(session.get("mapping") or {}, width)
-    parsed = importer.parse_file(b"", session.get("file_name", ""), mapping=mapping, table=table, header_row=session.get("header_row"))
+    parsed = importer.parse_file(b"", session.get("file_name", ""), mapping=mapping, table=table,
+                                 header_row=session.get("header_row"), currency=session.get("currency", "PLN"))
     categories = await db.categories.find({"user_id": user_id}, {"name": 1, "type": 1, "is_default": 1}).to_list(300)
     importer.refine_assumed_types(parsed.result, categories)
 
@@ -1767,6 +1835,7 @@ async def import_preview(file: UploadFile = File(...), current_user: dict = Depe
     mapping.update({"currency": parsed.mapping.currency, "status": parsed.mapping.status})
     session = {
         "user_id": str(current_user["_id"]),
+        "currency": localization.currency_of(current_user),
         "created_at": datetime.utcnow(),
         "file_name": file_name,
         "source": parsed.source,
@@ -1935,6 +2004,7 @@ async def monthly_report(
     return insights.build_monthly_report(
         year, month, current, previous, today,
         budget=budget, recurring=recurring, is_pro=is_pro_user(current_user),
+        lang=localization.language_of(current_user), currency=localization.currency_of(current_user),
     )
 
 
@@ -1969,7 +2039,10 @@ async def export_download(token: str = Query(min_length=10, max_length=2000)):
     transactions = await db.transactions.find(
         {"user_id": str(user["_id"])}, {"date": 1, "amount": 1, "type": 1, "category": 1, "description": 1}
     ).to_list(None)
-    content = await run_in_threadpool(exporter.build_workbook, transactions, user.get("name", ""))
+    content = await run_in_threadpool(
+        exporter.build_workbook, transactions, user.get("name", ""),
+        localization.language_of(user), localization.currency_of(user),
+    )
     file_name = f"cashflo-transakcje-{datetime.utcnow().strftime('%Y-%m-%d')}.xlsx"
     return Response(
         content=content,
@@ -2329,6 +2402,86 @@ async def tally_webhook(request: Request):
     )
     logger.info("Waitlist thank-you e-mail sent")
     return {"status": "sent"}
+
+
+# ============= STORE PURCHASES (Google Play / App Store via RevenueCat) =============
+#
+# The app buys Pro with RevenueCat's SDK, using the user's id as RevenueCat's app user id.
+# The server never trusts the app: it asks RevenueCat what the user has paid for,
+# after a purchase (/payments/store/sync) and whenever RevenueCat sends a webhook.
+
+def fetch_revenuecat_subscriber(app_user_id: str) -> dict:
+    """The user's purchases as RevenueCat knows them (GET /v1/subscribers/{id})."""
+    import urllib.parse
+    import urllib.request
+
+    url = "https://api.revenuecat.com/v1/subscribers/" + urllib.parse.quote(app_user_id, safe="")
+    request = urllib.request.Request(url, headers={
+        "Authorization": f"Bearer {REVENUECAT_SECRET_KEY}",
+        "Content-Type": "application/json",
+    })
+    with urllib.request.urlopen(request, timeout=15) as response:
+        return json.loads(response.read().decode("utf-8"))
+
+
+def parse_rc_date(value: Optional[str]) -> Optional[datetime]:
+    if not value:
+        return None
+    return datetime.fromisoformat(value.replace("Z", "+00:00")).replace(tzinfo=None)
+
+
+def store_pro_from_subscriber(data: dict) -> dict:
+    """Fields to save on the user from RevenueCat's answer."""
+    subscriber = data.get("subscriber") or {}
+    entitlement = (subscriber.get("entitlements") or {}).get(REVENUECAT_ENTITLEMENT)
+    if not entitlement:
+        return {"store_pro_until": None, "store_product": None, "store_name": None}
+    product = entitlement.get("product_identifier")
+    expires = parse_rc_date(entitlement.get("expires_date"))
+    if expires is None and entitlement.get("purchase_date"):
+        expires = datetime(2100, 1, 1)  # bought once, never runs out
+    store = ((subscriber.get("subscriptions") or {}).get(product) or {}).get("store")
+    return {"store_pro_until": expires, "store_product": product, "store_name": store}
+
+
+async def refresh_store_pro(user_id: str) -> Optional[dict]:
+    if not REVENUECAT_SECRET_KEY:
+        raise HTTPException(status_code=503, detail="Payments are not configured")
+    try:
+        data = await run_in_threadpool(fetch_revenuecat_subscriber, user_id)
+    except Exception as e:
+        logger.error(f"RevenueCat lookup failed for {user_id}: {e}")
+        raise HTTPException(status_code=502, detail="Purchase could not be verified")
+    fields = store_pro_from_subscriber(data)
+    fields["store_checked_at"] = datetime.utcnow()
+    if fields.get("store_pro_until") and fields.get("store_product"):
+        plan = "yearly" if "year" in fields["store_product"] or "annual" in fields["store_product"] else "monthly"
+        fields["pro_plan"] = plan
+    await db.users.update_one({"_id": to_object_id(user_id, "User not found")}, {"$set": fields})
+    return await db.users.find_one({"_id": to_object_id(user_id, "User not found")})
+
+
+@api_router.post("/payments/store/sync", response_model=UserResponse)
+async def sync_store_purchase(current_user: dict = Depends(get_current_user)):
+    """Called by the app after a purchase or "Restore purchases"."""
+    user = await refresh_store_pro(str(current_user["_id"]))
+    return user_to_response(user or current_user)
+
+
+@api_router.post("/webhook/revenuecat")
+async def revenuecat_webhook(request: Request):
+    """RevenueCat tells us about purchases, renewals, cancellations and expirations."""
+    if not REVENUECAT_WEBHOOK_AUTH or not hmac.compare_digest(
+        request.headers.get("authorization", ""), REVENUECAT_WEBHOOK_AUTH
+    ):
+        raise HTTPException(status_code=401, detail="Unauthorized")
+    payload = await request.json()
+    event = payload.get("event") or {}
+    ids = {event.get("app_user_id"), event.get("original_app_user_id"), *(event.get("transferred_to") or [])}
+    for user_id in ids:
+        if user_id and ObjectId.is_valid(user_id) and await db.users.find_one({"_id": ObjectId(user_id)}, {"_id": 1}):
+            await refresh_store_pro(user_id)
+    return {"status": "ok"}
 
 
 @api_router.post("/webhook/stripe")

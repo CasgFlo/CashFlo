@@ -10,6 +10,7 @@ import { Transaction, Category } from '../../utils/types';
 import { formatCurrency, formatDayLabel, parseServerDate } from '../../utils/format';
 import { makeCategoryLookup } from '../../utils/categories';
 import { LargeTitle, SegmentedControl, TransactionRow, Fab, EmptyState, tabular, space, radius } from '../../components/ui';
+import { t } from '../../utils/i18n';
 
 const PAGE_SIZE = 50;
 type Filter = 'all' | 'expense' | 'income';
@@ -89,16 +90,16 @@ export default function TransactionsScreen() {
   // Group by day, newest first
   const sections: DaySection[] = useMemo(() => {
     const map = new Map<string, DaySection>();
-    for (const t of transactions) {
-      const date = parseServerDate(t.date);
+    for (const tx of transactions) {
+      const date = parseServerDate(tx.date);
       const key = format(date, 'yyyy-MM-dd');
       let section = map.get(key);
       if (!section) {
         section = { key, title: formatDayLabel(date), net: 0, data: [] };
         map.set(key, section);
       }
-      section.data.push(t);
-      section.net += t.type === 'income' ? t.amount : -t.amount;
+      section.data.push(tx);
+      section.net += tx.type === 'income' ? tx.amount : -tx.amount;
     }
     return Array.from(map.values());
   }, [transactions]);
@@ -106,16 +107,16 @@ export default function TransactionsScreen() {
   const header = (
     <View>
       <LargeTitle
-        title="Transakcje"
+        title={t('Transakcje')}
         right={
           <TouchableOpacity
             onPress={() => router.push('/import')}
             style={styles.importButton}
             accessibilityRole="button"
-            accessibilityLabel="Importuj z banku lub Excela"
+            accessibilityLabel={t('Importuj z banku lub Excela')}
           >
             <Ionicons name="cloud-upload-outline" size={18} color={colors.primary} />
-            <Text style={styles.importButtonText}>Importuj</Text>
+            <Text style={styles.importButtonText}>{t('Importuj')}</Text>
           </TouchableOpacity>
         }
       />
@@ -123,13 +124,13 @@ export default function TransactionsScreen() {
         value={filter}
         onChange={changeFilter}
         options={[
-          { value: 'all', label: 'Wszystkie' },
-          { value: 'expense', label: 'Wydatki' },
-          { value: 'income', label: 'Przychody' },
+          { value: 'all', label: t('Wszystkie') },
+          { value: 'expense', label: t('Wydatki') },
+          { value: 'income', label: t('Przychody') },
         ]}
       />
       {loadError ? (
-        <Text style={styles.errorText}>Nie udało się pobrać transakcji. Przeciągnij w dół, aby spróbować ponownie.</Text>
+        <Text style={styles.errorText}>{t('Nie udało się pobrać transakcji. Przeciągnij w dół, aby spróbować ponownie.')}</Text>
       ) : null}
       <View style={{ height: space.md }} />
     </View>
@@ -189,9 +190,9 @@ export default function TransactionsScreen() {
           ) : (
             <EmptyState
               icon="receipt-outline"
-              title={filter === 'income' ? 'Brak przychodów' : filter === 'expense' ? 'Brak wydatków' : 'Brak transakcji'}
-              text="Dodane transakcje pojawią się tutaj, pogrupowane według dni. Możesz też wgrać historię z banku przyciskiem Importuj."
-              actionLabel="Dodaj transakcję"
+              title={filter === 'income' ? t('Brak przychodów') : filter === 'expense' ? t('Brak wydatków') : t('Brak transakcji')}
+              text={t('Dodane transakcje pojawią się tutaj, pogrupowane według dni. Możesz też wgrać historię z banku przyciskiem Importuj.')}
+              actionLabel={t('Dodaj transakcję')}
               onAction={() => router.push('/transaction/add')}
             />
           )
@@ -202,14 +203,14 @@ export default function TransactionsScreen() {
               {loadingMore ? (
                 <ActivityIndicator color={colors.primary} />
               ) : (
-                <Text style={styles.moreText}>Pokaż starsze transakcje</Text>
+                <Text style={styles.moreText}>{t('Pokaż starsze transakcje')}</Text>
               )}
             </TouchableOpacity>
           ) : null
         }
       />
 
-      <Fab onPress={() => router.push('/transaction/add')} label="Dodaj transakcję" />
+      <Fab onPress={() => router.push('/transaction/add')} label={t('Dodaj transakcję')} />
     </View>
   );
 }

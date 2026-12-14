@@ -11,6 +11,7 @@ import { makeCategoryLookup } from '../../utils/categories';
 import { promptPro } from '../../utils/pro';
 import { showMessage } from '../../utils/confirm';
 import { ScreenHeader, Card, Button, EmptyState, IconBubble, SectionHeader, tabular, space, radius } from '../../components/ui';
+import { t, plural } from '../../utils/i18n';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -56,7 +57,7 @@ export default function RecurringScreen() {
     }, [])
   );
 
-  const limitMessage = 'W wersji darmowej możesz mieć 3 stałe płatności. W CashFlo Pro dodasz ich bez limitu.';
+  const limitMessage = t('W wersji darmowej możesz mieć 3 stałe płatności. W CashFlo Pro dodasz ich bez limitu.');
 
   const addNew = () => {
     if (data && !data.can_add) {
@@ -87,7 +88,7 @@ export default function RecurringScreen() {
       await load();
     } catch (e) {
       if (isProLimitError(e)) promptPro(limitMessage, openPro);
-      else showMessage('Błąd', apiErrorMessage(e, 'Nie udało się dodać płatności.'));
+      else showMessage(t('Błąd'), apiErrorMessage(e, t('Nie udało się dodać płatności.')));
     } finally {
       setBusyKey(null);
     }
@@ -113,10 +114,10 @@ export default function RecurringScreen() {
   const items = data?.items || [];
   const active = items.filter((r) => r.active);
   const groups: { title: string; items: RecurringPayment[] }[] = [
-    { title: 'Subskrypcje', items: active.filter((r) => r.type === 'expense' && r.is_subscription) },
-    { title: 'Rachunki i inne opłaty', items: active.filter((r) => r.type === 'expense' && !r.is_subscription) },
-    { title: 'Stałe przychody', items: active.filter((r) => r.type === 'income') },
-    { title: 'Wstrzymane', items: items.filter((r) => !r.active) },
+    { title: t('Subskrypcje'), items: active.filter((r) => r.type === 'expense' && r.is_subscription) },
+    { title: t('Rachunki i inne opłaty'), items: active.filter((r) => r.type === 'expense' && !r.is_subscription) },
+    { title: t('Stałe przychody'), items: active.filter((r) => r.type === 'income') },
+    { title: t('Wstrzymane'), items: items.filter((r) => !r.active) },
   ].filter((g) => g.items.length > 0);
   const summary = data?.summary;
 
@@ -137,11 +138,11 @@ export default function RecurringScreen() {
         }
       >
         <ScreenHeader
-          title="Stałe płatności"
+          title={t('Stałe płatności')}
           onBack={() => router.back()}
           right={
             items.length > 0 ? (
-              <TouchableOpacity onPress={addNew} style={styles.addButton} accessibilityLabel="Dodaj stałą płatność">
+              <TouchableOpacity onPress={addNew} style={styles.addButton} accessibilityLabel={t('Dodaj stałą płatność')}>
                 <Ionicons name="add" size={24} color={colors.onPrimary} />
               </TouchableOpacity>
             ) : undefined
@@ -149,16 +150,16 @@ export default function RecurringScreen() {
         />
 
         {loadError ? (
-          <Text style={styles.errorText}>Nie udało się pobrać danych. Przeciągnij w dół, aby spróbować ponownie.</Text>
+          <Text style={styles.errorText}>{t('Nie udało się pobrać danych. Przeciągnij w dół, aby spróbować ponownie.')}</Text>
         ) : null}
 
         {summary && summary.active_count > 0 ? (
           <View style={styles.hero}>
-            <Text style={styles.heroLabel}>Stałe płatności i subskrypcje</Text>
+            <Text style={styles.heroLabel}>{t('Stałe płatności i subskrypcje')}</Text>
             <Text style={[styles.heroAmount, tabular]} adjustsFontSizeToFit numberOfLines={1}>
               {formatCurrency(summary.monthly_expenses)}
             </Text>
-            <Text style={[styles.heroSub, tabular]}>miesięcznie, czyli {formatCurrency(summary.yearly_expenses, { hideZeroDecimals: true })} rocznie</Text>
+            <Text style={[styles.heroSub, tabular]}>{t('miesięcznie, czyli {amount} rocznie', { amount: formatCurrency(summary.yearly_expenses, { hideZeroDecimals: true }) })}</Text>
             {summary.subscriptions_count > 0 ? (
               <View style={styles.heroPill}>
                 <Ionicons name="play-circle-outline" size={16} color={colors.onPrimary} />
@@ -174,7 +175,7 @@ export default function RecurringScreen() {
         {/* Detected in past transactions */}
         {suggestions.length > 0 ? (
           <>
-            <SectionHeader title="Wykryte w Twoich wydatkach" />
+            <SectionHeader title={t('Wykryte w Twoich wydatkach')} />
             {suggestions.map((s) => {
               const category = lookup(s.category, 'expense');
               return (
@@ -184,17 +185,17 @@ export default function RecurringScreen() {
                     <View style={{ flex: 1, marginLeft: space.md }}>
                       <Text style={styles.rowTitle} numberOfLines={1}>{s.name}</Text>
                       <Text style={styles.rowSubtitle}>
-                        {formatFrequency(s.frequency)} · {s.occurrences} płatności w historii
+                        {formatFrequency(s.frequency)} · {plural(s.occurrences, ['{n} płatność w historii', '{n} płatności w historii', '{n} płatności w historii'], ['{n} payment in history', '{n} payments in history'])}
                       </Text>
                     </View>
                     <Text style={[styles.rowAmount, tabular]}>{formatCurrency(s.amount)}</Text>
                   </View>
                   <View style={styles.suggestionButtons}>
                     <TouchableOpacity style={styles.dismiss} onPress={() => dismissSuggestion(s)}>
-                      <Text style={styles.dismissText}>Pomiń</Text>
+                      <Text style={styles.dismissText}>{t('Pomiń')}</Text>
                     </TouchableOpacity>
                     <Button
-                      title={s.is_subscription ? 'Dodaj subskrypcję' : 'Dodaj'}
+                      title={s.is_subscription ? t('Dodaj subskrypcję') : t('Dodaj')}
                       icon="add"
                       onPress={() => acceptSuggestion(s)}
                       loading={busyKey === s.key}
@@ -210,9 +211,9 @@ export default function RecurringScreen() {
         {items.length === 0 ? (
           <EmptyState
             icon="repeat"
-            title="Dodaj stałe płatności"
-            text="Czynsz, telefon, Netflix czy pensja. Dodamy je same w dniu płatności i pokażemy, ile kosztują Cię w roku."
-            actionLabel="Dodaj płatność"
+            title={t('Dodaj stałe płatności')}
+            text={t('Czynsz, telefon, Netflix czy pensja. Dodamy je same w dniu płatności i pokażemy, ile kosztują Cię w roku.')}
+            actionLabel={t('Dodaj płatność')}
             onAction={addNew}
           />
         ) : null}
@@ -240,8 +241,8 @@ export default function RecurringScreen() {
                       <Text style={styles.rowTitle} numberOfLines={1}>{r.name}</Text>
                       <Text style={styles.rowSubtitle} numberOfLines={1}>
                         {r.active
-                          ? `${formatFrequency(r.frequency)} · następna ${formatDueDate(parseServerDate(r.next_date))}`
-                          : 'wstrzymana'}
+                          ? `${formatFrequency(r.frequency)} · ${t('następna {when}', { when: formatDueDate(parseServerDate(r.next_date)) })}`
+                          : t('wstrzymana')}
                       </Text>
                     </View>
                     <Text style={[styles.rowAmount, tabular, isIncome && { color: colors.income }]}>
@@ -259,14 +260,14 @@ export default function RecurringScreen() {
           <TouchableOpacity style={styles.limitRow} onPress={openPro} activeOpacity={0.7}>
             <Ionicons name="star-outline" size={16} color={colors.warning} />
             <Text style={styles.limitText}>
-              {summary?.active_count ?? 0} z {data.limit} stałych płatności w wersji darmowej. W Pro bez limitu.
+              {t('{used} z {limit} stałych płatności w wersji darmowej. W Pro bez limitu.', { used: summary?.active_count ?? 0, limit: data.limit })}
             </Text>
           </TouchableOpacity>
         ) : null}
 
         {items.length > 0 ? (
           <Text style={styles.footnote}>
-            Płatności dodają się do wydatków same w dniu płatności. Usunięcie stałej płatności nie usuwa transakcji, które już dodała.
+            {t('Płatności dodają się do wydatków same w dniu płatności. Usunięcie stałej płatności nie usuwa transakcji, które już dodała.')}
           </Text>
         ) : null}
       </ScrollView>

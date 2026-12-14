@@ -16,6 +16,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
+import { t } from '../../utils/i18n';
 
 export default function ContactSupportScreen() {
   const router = useRouter();
@@ -31,16 +32,16 @@ export default function ContactSupportScreen() {
 
   const handleSendEmail = () => {
     if (!message.trim()) {
-      Alert.alert('Błąd', 'Proszę wpisać wiadomość');
+      Alert.alert(t('Błąd'), t('Proszę wpisać wiadomość'));
       return;
     }
 
-    const subject = `Pomoc CashFlo - ${name}`;
+    const subject = `${t('Pomoc CashFlo')} - ${name}`;
     const body = `
-Imię: ${name}
+${t('Imię')}: ${name}
 Email: ${email}
 
-Wiadomość:
+${t('Wiadomość')}:
 ${message}
     `.trim();
 
@@ -49,41 +50,41 @@ ${message}
     Linking.openURL(mailtoUrl)
       .then(() => {
         Alert.alert(
-          'Sukces',
-          'Dziękujemy za kontakt! Odpowiemy najszybciej jak to możliwe.',
+          t('Wysłano'),
+          t('Dziękujemy za kontakt! Odpowiemy najszybciej jak to możliwe.'),
           [{ text: 'OK', onPress: () => router.back() }]
         );
       })
       .catch((error) => {
         console.error('Error opening email:', error);
-        Alert.alert('Błąd', 'Nie można otworzyć klienta email');
+        Alert.alert(t('Błąd'), t('Nie można otworzyć klienta email'));
       });
   };
 
   const faqItems = [
     {
-      question: 'Jak dodać transakcję?',
-      answer: 'Na ekranie głównym lub w zakładce Transakcje kliknij przycisk + i wpisz kwotę.',
+      question: t('Jak dodać transakcję?'),
+      answer: t('Na ekranie głównym lub w zakładce Transakcje kliknij przycisk + i wpisz kwotę.'),
     },
     {
-      question: 'Jak poprawić albo usunąć transakcję?',
-      answer: 'Kliknij transakcję na liście. Otworzy się edycja, a ikona kosza w prawym górnym rogu ją usuwa.',
+      question: t('Jak poprawić albo usunąć transakcję?'),
+      answer: t('Kliknij transakcję na liście. Otworzy się edycja, a ikona kosza w prawym górnym rogu ją usuwa.'),
     },
     {
-      question: 'Jak ustawić cel oszczędnościowy?',
-      answer: 'Przejdź do zakładki Cele i kliknij przycisk +, aby utworzyć nowy cel.',
+      question: t('Jak ustawić cel oszczędnościowy?'),
+      answer: t('Przejdź do zakładki Cele i kliknij przycisk +, aby utworzyć nowy cel.'),
     },
     {
-      question: 'Jak zmienić budżet miesięczny?',
-      answer: 'W zakładce Więcej wybierz Budżet miesięczny i ustaw nowy limit.',
+      question: t('Jak zmienić budżet miesięczny?'),
+      answer: t('W zakładce Więcej wybierz Budżet miesięczny i ustaw nowy limit.'),
     },
     {
-      question: 'Nie pamiętam hasła. Co zrobić?',
-      answer: 'Na ekranie logowania kliknij „Nie pamiętasz hasła?”. Wyślemy Ci kod do ustawienia nowego hasła.',
+      question: t('Nie pamiętam hasła. Co zrobić?'),
+      answer: t('Na ekranie logowania kliknij „Nie pamiętasz hasła?”. Wyślemy Ci kod do ustawienia nowego hasła.'),
     },
     {
-      question: 'Jak anulować subskrypcję Pro?',
-      answer: 'W zakładce Więcej wybierz Zarządzaj subskrypcją. Pro działa do końca opłaconego okresu. W razie problemów napisz na cashflo2026@gmail.com.',
+      question: t('Jak anulować subskrypcję Pro?'),
+      answer: t('W zakładce Więcej wybierz Zarządzaj subskrypcją. Pro działa do końca opłaconego okresu. W razie problemów napisz na cashflo2026@gmail.com.'),
     },
   ];
 
@@ -94,7 +95,7 @@ ${message}
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
           <Ionicons name="arrow-back" size={28} color={colors.text} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Pomoc i wsparcie</Text>
+        <Text style={styles.headerTitle}>{t('Pomoc i wsparcie')}</Text>
         <View style={{ width: 44 }} />
       </View>
 
@@ -111,9 +112,9 @@ ${message}
             <View style={styles.contactIconContainer}>
               <Ionicons name="mail" size={32} color="#fff" />
             </View>
-            <Text style={styles.contactTitle}>Skontaktuj się z nami</Text>
+            <Text style={styles.contactTitle}>{t('Skontaktuj się z nami')}</Text>
             <Text style={styles.contactText}>
-              Masz pytanie lub problem? Napisz do nas!
+              {t('Masz pytanie lub problem? Napisz do nas!')}
             </Text>
             <TouchableOpacity
               style={styles.emailButton}
@@ -125,7 +126,7 @@ ${message}
           </View>
 
           {/* FAQ Section */}
-          <Text style={styles.sectionTitle}>Często zadawane pytania</Text>
+          <Text style={styles.sectionTitle}>{t('Często zadawane pytania')}</Text>
           {faqItems.map((item, index) => (
             <View key={index} style={styles.faqItem}>
               <View style={styles.faqQuestion}>
@@ -137,13 +138,13 @@ ${message}
           ))}
 
           {/* Contact Form */}
-          <Text style={styles.sectionTitle}>Formularz kontaktowy</Text>
+          <Text style={styles.sectionTitle}>{t('Formularz kontaktowy')}</Text>
           <View style={styles.form}>
             <View style={styles.inputGroup}>
-              <Text style={styles.label}>Imię</Text>
+              <Text style={styles.label}>{t('Imię')}</Text>
               <TextInput
                 style={styles.input}
-                placeholder="Twoje imię"
+                placeholder={t('Twoje imię')}
                 value={name}
                 onChangeText={setName}
                 placeholderTextColor={colors.textLight}
@@ -151,7 +152,7 @@ ${message}
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={styles.label}>Email</Text>
+              <Text style={styles.label}>{t('Email')}</Text>
               <TextInput
                 style={styles.input}
                 placeholder="twoj@email.com"
@@ -164,10 +165,10 @@ ${message}
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={styles.label}>Wiadomość</Text>
+              <Text style={styles.label}>{t('Wiadomość')}</Text>
               <TextInput
                 style={[styles.input, styles.textArea]}
-                placeholder="Opisz swój problem lub pytanie..."
+                placeholder={t('Opisz swój problem lub pytanie...')}
                 value={message}
                 onChangeText={setMessage}
                 multiline
@@ -179,7 +180,7 @@ ${message}
 
             <TouchableOpacity style={styles.sendButton} onPress={handleSendEmail}>
               <Ionicons name="send" size={20} color="#fff" />
-              <Text style={styles.sendButtonText}>Wyślij wiadomość</Text>
+              <Text style={styles.sendButtonText}>{t('Wyślij wiadomość')}</Text>
             </TouchableOpacity>
           </View>
         </ScrollView>

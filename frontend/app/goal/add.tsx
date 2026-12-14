@@ -5,11 +5,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { format } from 'date-fns';
-import { pl } from 'date-fns/locale';
 import { useTheme, ThemeColors } from '../../contexts/ThemeContext';
 import api from '../../utils/api';
 import { parseAmount, sanitizeAmountInput, apiErrorMessage } from '../../utils/format';
 import { ScreenHeader, Button, space, radius, tabular } from '../../components/ui';
+import { t, dateLocale, currencySymbol } from '../../utils/i18n';
 
 const atNoon = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12, 0, 0);
 
@@ -30,17 +30,17 @@ export default function AddGoalScreen() {
   const handleSubmit = async () => {
     setError(null);
     if (!name.trim()) {
-      setError('Nazwij swój cel, np. „Wakacje”.');
+      setError(t('Nazwij swój cel, np. „Wakacje”.'));
       return;
     }
     const target = parseAmount(targetAmount);
     if (!Number.isFinite(target) || target <= 0) {
-      setError('Wpisz kwotę, którą chcesz odłożyć.');
+      setError(t('Wpisz kwotę, którą chcesz odłożyć.'));
       return;
     }
     const current = currentAmount ? parseAmount(currentAmount) : 0;
     if (!Number.isFinite(current) || current < 0) {
-      setError('Kwota początkowa jest nieprawidłowa.');
+      setError(t('Kwota początkowa jest nieprawidłowa.'));
       return;
     }
 
@@ -55,7 +55,7 @@ export default function AddGoalScreen() {
       router.back();
     } catch (e: any) {
       if (e.response?.status === 403) setLimitReached(true);
-      setError(apiErrorMessage(e, 'Nie udało się zapisać celu. Spróbuj ponownie.'));
+      setError(apiErrorMessage(e, t('Nie udało się zapisać celu. Spróbuj ponownie.')));
     } finally {
       setSaving(false);
     }
@@ -69,15 +69,15 @@ export default function AddGoalScreen() {
   return (
     <KeyboardAvoidingView style={[styles.screen, { paddingTop: insets.top }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.xl }]} keyboardShouldPersistTaps="handled">
-        <ScreenHeader title="Nowy cel" icon="close" onBack={() => router.back()} />
+        <ScreenHeader title={t('Nowy cel')} icon="close" onBack={() => router.back()} />
 
-        <Text style={styles.label}>Na co odkładasz?</Text>
+        <Text style={styles.label}>{t('Na co odkładasz?')}</Text>
         <TextInput
           style={styles.textInput}
           placeholder="np. Wakacje, poduszka finansowa, laptop"
           value={name}
-          onChangeText={(t) => {
-            setName(t);
+          onChangeText={(value) => {
+            setName(value);
             setError(null);
           }}
           maxLength={60}
@@ -85,46 +85,46 @@ export default function AddGoalScreen() {
           placeholderTextColor={colors.textLight}
         />
 
-        <Text style={styles.label}>Ile chcesz odłożyć?</Text>
+        <Text style={styles.label}>{t('Ile chcesz odłożyć?')}</Text>
         <View style={styles.amountBox}>
           <TextInput
             style={[styles.amountInput, tabular]}
             placeholder="0"
             value={targetAmount}
-            onChangeText={(t) => {
-              setTargetAmount(sanitizeAmountInput(t));
+            onChangeText={(value) => {
+              setTargetAmount(sanitizeAmountInput(value));
               setError(null);
             }}
             keyboardType="decimal-pad"
             placeholderTextColor={colors.textLight}
           />
-          <Text style={styles.currency}>zł</Text>
+          <Text style={styles.currency}>{currencySymbol()}</Text>
         </View>
 
-        <Text style={styles.label}>Ile już masz? (opcjonalnie)</Text>
+        <Text style={styles.label}>{t('Ile już masz? (opcjonalnie)')}</Text>
         <View style={styles.amountBox}>
           <TextInput
             style={[styles.amountInput, tabular]}
             placeholder="0"
             value={currentAmount}
-            onChangeText={(t) => {
-              setCurrentAmount(sanitizeAmountInput(t));
+            onChangeText={(value) => {
+              setCurrentAmount(sanitizeAmountInput(value));
               setError(null);
             }}
             keyboardType="decimal-pad"
             placeholderTextColor={colors.textLight}
           />
-          <Text style={styles.currency}>zł</Text>
+          <Text style={styles.currency}>{currencySymbol()}</Text>
         </View>
 
         {Platform.OS !== 'web' ? (
           <>
-            <Text style={styles.label}>Do kiedy? (opcjonalnie)</Text>
+            <Text style={styles.label}>{t('Do kiedy? (opcjonalnie)')}</Text>
             <TouchableOpacity style={styles.dateButton} onPress={() => setShowDatePicker(true)}>
               <Ionicons name="calendar-outline" size={20} color={colors.primary} />
-              <Text style={styles.dateText}>{deadline ? format(deadline, 'd MMMM yyyy', { locale: pl }) : 'Wybierz termin'}</Text>
+              <Text style={styles.dateText}>{deadline ? format(deadline, 'd MMMM yyyy', { locale: dateLocale() }) : t('Wybierz termin')}</Text>
               {deadline ? (
-                <TouchableOpacity onPress={() => setDeadline(null)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityLabel="Usuń termin">
+                <TouchableOpacity onPress={() => setDeadline(null)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityLabel={t('Usuń termin')}>
                   <Ionicons name="close-circle" size={20} color={colors.textLight} />
                 </TouchableOpacity>
               ) : null}
@@ -138,10 +138,10 @@ export default function AddGoalScreen() {
 
         {error ? <Text style={styles.errorText}>{error}</Text> : null}
         {limitReached ? (
-          <Button title="Zobacz CashFlo Pro" variant="secondary" icon="star" onPress={() => router.push('/pro/upgrade')} style={{ marginTop: space.md }} />
+          <Button title={t('Zobacz CashFlo Pro')} variant="secondary" icon="star" onPress={() => router.push('/pro/upgrade')} style={{ marginTop: space.md }} />
         ) : null}
 
-        <Button title="Utwórz cel" onPress={handleSubmit} loading={saving} style={{ marginTop: space.xl }} />
+        <Button title={t('Utwórz cel')} onPress={handleSubmit} loading={saving} style={{ marginTop: space.xl }} />
       </ScrollView>
 
       {Platform.OS === 'ios' ? (
@@ -149,9 +149,9 @@ export default function AddGoalScreen() {
           <View style={styles.overlay}>
             <View style={[styles.sheet, { paddingBottom: insets.bottom + space.lg }]}>
               <View style={styles.sheetHeader}>
-                <Text style={styles.sheetTitle}>Termin celu</Text>
+                <Text style={styles.sheetTitle}>{t('Termin celu')}</Text>
                 <TouchableOpacity onPress={() => setShowDatePicker(false)}>
-                  <Text style={styles.sheetDone}>Gotowe</Text>
+                  <Text style={styles.sheetDone}>{t('Gotowe')}</Text>
                 </TouchableOpacity>
               </View>
               <DateTimePicker value={deadline || new Date()} mode="date" display="inline" minimumDate={new Date()} onChange={onPickDate} locale="pl-PL" />

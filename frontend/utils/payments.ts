@@ -2,27 +2,26 @@ import { Platform } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
 import api from './api';
+import { t } from './i18n';
 
 export type ProPlan = 'monthly' | 'yearly' | 'lifetime';
 
-export const PRO_PLANS: { id: ProPlan; name: string; price: string; period: string; note?: string; badge?: string }[] = [
-  { id: 'yearly', name: 'Roczny', price: '99,99 zł', period: 'na rok', note: 'ok. 8,33 zł miesięcznie, 58% taniej niż miesięczny', badge: 'Najlepsza cena' },
-  { id: 'monthly', name: 'Miesięczny', price: '19,99 zł', period: 'na miesiąc', note: 'Anulujesz w każdej chwili' },
-  { id: 'lifetime', name: 'Bezterminowy', price: '199 zł', period: 'jednorazowo', note: 'Płacisz raz, Pro zostaje na zawsze' },
+/** Plans sold through Stripe in the web version (prices as set in Stripe). */
+export const webPlans = (): { id: ProPlan; name: string; price: string; period: string; note?: string; badge?: string }[] => [
+  { id: 'yearly', name: t('Roczny'), price: '99,99 zł', period: t('na rok'), note: t('ok. 8,33 zł miesięcznie, 58% taniej niż miesięczny'), badge: t('Najlepsza cena') },
+  { id: 'monthly', name: t('Miesięczny'), price: '19,99 zł', period: t('na miesiąc'), note: t('Anulujesz w każdej chwili') },
 ];
 
-export const PLAN_NAMES: Record<ProPlan, string> = {
-  monthly: 'miesięczny',
-  yearly: 'roczny',
-  lifetime: 'bezterminowy',
-};
+/** "miesięczny", "roczny", "bezterminowy" */
+export function planName(plan: ProPlan): string {
+  return { monthly: t('miesięczny'), yearly: t('roczny'), lifetime: t('bezterminowy') }[plan];
+}
 
 /**
- * The Google Play build (EXPO_PUBLIC_STORE=play) must not sell Pro through Stripe:
- * Google requires its own billing for digital subscriptions bought inside the app.
- * There the purchase and subscription management screens are hidden.
+ * Phone apps must sell Pro through the store's own billing (Google Play, App Store),
+ * so Stripe is used only in the web version.
  */
-export const STRIPE_PURCHASES_ENABLED = process.env.EXPO_PUBLIC_STORE !== 'play';
+export const STRIPE_PURCHASES_ENABLED = Platform.OS === 'web' && process.env.EXPO_PUBLIC_STORE !== 'play';
 
 const isWeb = Platform.OS === 'web';
 const webOrigin = () => (isWeb && typeof window !== 'undefined' ? window.location.origin : undefined);

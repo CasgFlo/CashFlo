@@ -1,4 +1,5 @@
 import { Alert, Platform } from 'react-native';
+import { t } from './i18n';
 
 /**
  * Asks "are you sure?" before a destructive action.
@@ -17,7 +18,7 @@ export function confirmAction(
     return;
   }
   Alert.alert(title, message, [
-    { text: 'Anuluj', style: 'cancel' },
+    { text: t('Anuluj'), style: 'cancel' },
     { text: confirmLabel, style: destructive ? 'destructive' : 'default', onPress: onConfirm },
   ]);
 }

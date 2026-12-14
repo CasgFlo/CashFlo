@@ -39,7 +39,7 @@
         "CAMERA"
       ],
       "package": "cash.cashflo.mobile",
-      "versionCode": 4,
+      "versionCode": 5,
       "edgeToEdgeEnabled": true,
       "intentFilters": [
         {

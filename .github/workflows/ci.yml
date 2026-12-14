@@ -65,6 +65,8 @@ jobs:
             git pull --rebase
             git push
           fi
+      - name: Translations
+        run: node scripts/check-translations.js
       - name: Type check
         run: |
           set +e

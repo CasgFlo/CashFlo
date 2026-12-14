@@ -375,3 +375,60 @@ def test_free_plan_sees_one_coach_question(client, monkeypatch):
     overview = client.get("/api/coach", headers=h).json()
     assert len(overview["questions"]) == 1
     assert overview["locked_count"] == 1
+
+
+def test_english_account_gets_english_categories_and_texts(client):
+    email = f"test-{uuid.uuid4().hex[:8]}@example.com"
+    r = client.post("/api/auth/register", json={
+        "email": email, "password": "haslo123", "name": "Ann", "language": "en", "currency": "usd",
+    })
+    assert r.status_code == 200, r.text
+    assert r.json()["user"]["language"] == "en" and r.json()["user"]["currency"] == "USD"
+    h = {"Authorization": f"Bearer {r.json()['access_token']}"}
+    names = {c["name"] for c in client.get("/api/categories", headers=h).json()}
+    assert {"Food & Drinks", "Salary", "Other"} <= names and "Inne" not in names
+
+    client.post("/api/recurring", headers=h, json={
+        "name": "Netflix", "amount": 15.49, "category": "Entertainment", "frequency": "monthly",
+        "next_date": noon(-10), "is_subscription": True,
+    })
+    q = client.get("/api/coach", headers=h).json()["questions"][0]
+    assert q["title"] == "Netflix: $15 a month"
+
+    # Changing the settings later
+    r = client.put("/api/auth/preferences", headers=h, json={"language": "pl", "currency": "EUR"})
+    assert r.status_code == 200 and r.json()["language"] == "pl" and r.json()["currency"] == "EUR"
+    assert client.put("/api/auth/preferences", headers=h, json={"currency": "XYZ"}).status_code == 400
+
+
+def test_old_accounts_stay_polish(client):
+    h = make_user(client)
+    me = client.get("/api/auth/me", headers=h).json()
+    assert me["language"] == "pl" and me["currency"] == "PLN"
+
+
+def test_store_purchase_turns_pro_on_and_off(client, monkeypatch):
+    monkeypatch.setattr(server, "BETA_PRO_UNTIL", None)
+    monkeypatch.setattr(server, "REVENUECAT_SECRET_KEY", "sk_test")
+    monkeypatch.setattr(server, "REVENUECAT_WEBHOOK_AUTH", "Bearer hook-secret")
+    h = make_user(client)
+    user_id = client.get("/api/auth/me", headers=h).json()["id"]
+    future = (datetime.utcnow() + timedelta(days=365)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    answer = {"subscriber": {
+        "entitlements": {"pro": {"expires_date": future, "product_identifier": "cashflo_pro_yearly", "purchase_date": "2026-12-01T10:00:00Z"}},
+        "subscriptions": {"cashflo_pro_yearly": {"store": "play_store"}},
+    }}
+    asked = []
+    monkeypatch.setattr(server, "fetch_revenuecat_subscriber", lambda uid: asked.append(uid) or answer)
+
+    me = client.post("/api/payments/store/sync", headers=h).json()
+    assert asked == [user_id]
+    assert me["is_pro"] is True and me["pro_source"] == "store" and me["pro_plan"] == "yearly"
+
+    # The subscription ran out: RevenueCat's webhook turns Pro off
+    answer["subscriber"]["entitlements"] = {}
+    assert client.post("/api/webhook/revenuecat", json={"event": {"app_user_id": user_id}}).status_code == 401
+    r = client.post("/api/webhook/revenuecat", headers={"Authorization": "Bearer hook-secret"},
+                    json={"event": {"type": "EXPIRATION", "app_user_id": user_id}})
+    assert r.status_code == 200
+    assert client.get("/api/auth/me", headers=h).json()["is_pro"] is False

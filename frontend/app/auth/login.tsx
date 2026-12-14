@@ -15,6 +15,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
 import { Button, space } from '../../components/ui';
 import { AuthBrand, createAuthStyles } from '../../components/auth';
+import { t } from '../../utils/i18n';
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -30,7 +31,7 @@ export default function LoginScreen() {
 
   const handleLogin = async () => {
     if (!email.trim() || !password) {
-      setError('Wpisz e-mail i hasło.');
+      setError(t('Wpisz e-mail i hasło.'));
       return;
     }
     setError(null);
@@ -52,8 +53,8 @@ export default function LoginScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <AuthBrand colors={colors} />
-        <Text style={styles.title}>Witaj ponownie</Text>
-        <Text style={styles.subtitle}>Zaloguj się, żeby zobaczyć swoje finanse.</Text>
+        <Text style={styles.title}>{t('Witaj ponownie')}</Text>
+        <Text style={styles.subtitle}>{t('Zaloguj się, żeby zobaczyć swoje finanse.')}</Text>
 
         <Text style={styles.label}>E-mail</Text>
         <View style={styles.inputBox}>
@@ -62,8 +63,8 @@ export default function LoginScreen() {
             style={styles.input}
             placeholder="ty@przyklad.pl"
             value={email}
-            onChangeText={(t) => {
-              setEmail(t);
+            onChangeText={(value) => {
+              setEmail(value);
               setError(null);
             }}
             autoCapitalize="none"
@@ -74,15 +75,15 @@ export default function LoginScreen() {
           />
         </View>
 
-        <Text style={styles.label}>Hasło</Text>
+        <Text style={styles.label}>{t('Hasło')}</Text>
         <View style={styles.inputBox}>
           <Ionicons name="lock-closed-outline" size={20} color={colors.textSecondary} />
           <TextInput
             style={styles.input}
-            placeholder="Twoje hasło"
+            placeholder={t('Twoje hasło')}
             value={password}
-            onChangeText={(t) => {
-              setPassword(t);
+            onChangeText={(value) => {
+              setPassword(value);
               setError(null);
             }}
             secureTextEntry={!showPassword}
@@ -94,7 +95,7 @@ export default function LoginScreen() {
           <TouchableOpacity
             onPress={() => setShowPassword(!showPassword)}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            accessibilityLabel={showPassword ? 'Ukryj hasło' : 'Pokaż hasło'}
+            accessibilityLabel={showPassword ? t('Ukryj hasło') : t('Pokaż hasło')}
           >
             <Ionicons name={showPassword ? 'eye-outline' : 'eye-off-outline'} size={20} color={colors.textSecondary} />
           </TouchableOpacity>
@@ -105,17 +106,17 @@ export default function LoginScreen() {
           style={styles.forgot}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
-          <Text style={styles.link}>Nie pamiętasz hasła?</Text>
+          <Text style={styles.link}>{t('Nie pamiętasz hasła?')}</Text>
         </TouchableOpacity>
 
         {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
-        <Button title="Zaloguj się" onPress={handleLogin} loading={loading} style={{ marginTop: space.lg }} />
+        <Button title={t('Zaloguj się')} onPress={handleLogin} loading={loading} style={{ marginTop: space.lg }} />
 
         <View style={styles.footer}>
-          <Text style={styles.footerText}>Nie masz konta? </Text>
+          <Text style={styles.footerText}>{t('Nie masz konta?')}</Text>
           <TouchableOpacity onPress={() => router.push('/auth/register')}>
-            <Text style={styles.link}>Załóż konto</Text>
+            <Text style={styles.link}>{t('Załóż konto')}</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>

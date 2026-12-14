@@ -1,13 +1,13 @@
 import { Alert, Platform } from 'react-native';
 import { format } from 'date-fns';
-import { pl } from 'date-fns/locale';
 import { FREE_CUSTOM_CATEGORY_LIMIT, FREE_GOAL_LIMIT, FREE_IMPORT_LIMIT, FREE_RECURRING_LIMIT, User } from './types';
 import { parseDay } from './format';
+import { t, dateLocale, plural } from './i18n';
 
 /** "31 grudnia" when Pro is on thanks to the free test period, otherwise null. */
 export function betaProUntilLabel(user: User | null | undefined): string | null {
   if (user?.pro_source !== 'beta' || !user.beta_pro_until) return null;
-  return format(parseDay(user.beta_pro_until), 'd MMMM', { locale: pl });
+  return format(parseDay(user.beta_pro_until), 'd MMMM', { locale: dateLocale() });
 }
 
 export interface ProFeature {
@@ -18,48 +18,54 @@ export interface ProFeature {
 }
 
 /** What Pro adds. Every item works today. */
-export const PRO_FEATURES: ProFeature[] = [
+export const proFeatures = (): ProFeature[] => [
   {
     icon: 'cloud-upload',
-    title: 'Import z banku i Excela',
-    free: `${FREE_IMPORT_LIMIT} plik`,
-    pro: 'Bez limitu',
+    title: t('Import z banku i Excela'),
+    free: plural(FREE_IMPORT_LIMIT, ['{n} plik', '{n} pliki', '{n} plików'], ['{n} file', '{n} files']),
+    pro: t('Bez limitu'),
   },
   {
     icon: 'repeat',
-    title: 'Stałe płatności i subskrypcje',
+    title: t('Stałe płatności i subskrypcje'),
     free: `${FREE_RECURRING_LIMIT}`,
-    pro: 'Bez limitu',
+    pro: t('Bez limitu'),
   },
   {
     icon: 'document-text',
-    title: 'Podsumowanie miesiąca',
-    free: 'Skrót',
-    pro: 'Pełne',
+    title: t('Podsumowanie miesiąca'),
+    free: t('Skrót'),
+    pro: t('Pełne'),
   },
   {
     icon: 'speedometer',
-    title: 'Limity dla kategorii',
+    title: t('Limity dla kategorii'),
     free: '–',
-    pro: 'Tak',
+    pro: t('Tak'),
   },
   {
     icon: 'download',
-    title: 'Eksport do Excela',
+    title: t('Eksport do Excela'),
     free: '–',
-    pro: 'Tak',
+    pro: t('Tak'),
   },
   {
     icon: 'flag',
-    title: 'Cele oszczędnościowe',
+    title: t('Cele oszczędnościowe'),
     free: `${FREE_GOAL_LIMIT}`,
-    pro: 'Bez limitu',
+    pro: t('Bez limitu'),
+  },
+  {
+    icon: 'help-circle',
+    title: t('Pytania o wydatki'),
+    free: '1',
+    pro: '3',
   },
   {
     icon: 'pricetags',
-    title: 'Własne kategorie',
+    title: t('Własne kategorie'),
     free: `${FREE_CUSTOM_CATEGORY_LIMIT}`,
-    pro: 'Bez limitu',
+    pro: t('Bez limitu'),
   },
 ];
 
@@ -67,14 +73,14 @@ export const PRO_FEATURES: ProFeature[] = [
  * Explains that something needs Pro and offers to open the Pro screen.
  * `openPro` is usually () => router.push('/pro/upgrade').
  */
-export function promptPro(message: string, openPro: () => void, title = 'Funkcja CashFlo Pro'): void {
+export function promptPro(message: string, openPro: () => void, title = t('Funkcja CashFlo Pro')): void {
   if (Platform.OS === 'web') {
     // eslint-disable-next-line no-alert
-    if (typeof window !== 'undefined' && window.confirm(`${title}\n\n${message}\n\nPokazać, co daje Pro?`)) openPro();
+    if (typeof window !== 'undefined' && window.confirm(`${title}\n\n${message}\n\n${t('Pokazać, co daje Pro?')}`)) openPro();
     return;
   }
   Alert.alert(title, message, [
-    { text: 'Nie teraz', style: 'cancel' },
-    { text: 'Zobacz Pro', onPress: openPro },
+    { text: t('Nie teraz'), style: 'cancel' },
+    { text: t('Zobacz Pro'), onPress: openPro },
   ]);
 }

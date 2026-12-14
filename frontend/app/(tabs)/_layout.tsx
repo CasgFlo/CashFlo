@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../contexts/ThemeContext';
+import { t } from '../../utils/i18n';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -44,23 +45,23 @@ export default function TabLayout() {
     >
       <Tabs.Screen
         name="index"
-        options={{ title: 'Główna', tabBarIcon: tabIcon('home', 'home-outline') }}
+        options={{ title: t('Główna'), tabBarIcon: tabIcon('home', 'home-outline') }}
       />
       <Tabs.Screen
         name="transactions"
-        options={{ title: 'Transakcje', tabBarIcon: tabIcon('list', 'list-outline') }}
+        options={{ title: t('Transakcje'), tabBarIcon: tabIcon('list', 'list-outline') }}
       />
       <Tabs.Screen
         name="stats"
-        options={{ title: 'Statystyki', tabBarIcon: tabIcon('pie-chart', 'pie-chart-outline') }}
+        options={{ title: t('Statystyki'), tabBarIcon: tabIcon('pie-chart', 'pie-chart-outline') }}
       />
       <Tabs.Screen
         name="goals"
-        options={{ title: 'Cele', tabBarIcon: tabIcon('flag', 'flag-outline') }}
+        options={{ title: t('Cele'), tabBarIcon: tabIcon('flag', 'flag-outline') }}
       />
       <Tabs.Screen
         name="more"
-        options={{ title: 'Więcej', tabBarIcon: tabIcon('person-circle', 'person-circle-outline') }}
+        options={{ title: t('Więcej'), tabBarIcon: tabIcon('person-circle', 'person-circle-outline') }}
       />
     </Tabs>
   );

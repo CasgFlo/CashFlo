@@ -15,11 +15,11 @@
 	@pages path / /ankieta /ankieta/ /prywatnosc /prywatnosc/ /usun-konto /usun-konto/ /privacy /privacy/ /delete-account /delete-account/ /legal.css
 	header @pages Cache-Control "no-cache"
 
-	# English addresses (Google Play's declaration points at /privacy)
-	rewrite /privacy /prywatnosc/index.html
-	rewrite /privacy/ /prywatnosc/index.html
-	rewrite /delete-account /usun-konto/index.html
-	rewrite /delete-account/ /usun-konto/index.html
+	# English pages (Google Play's declarations point at /privacy and /delete-account)
+	rewrite /privacy /privacy-en/index.html
+	rewrite /privacy/ /privacy-en/index.html
+	rewrite /delete-account /delete-account-en/index.html
+	rewrite /delete-account/ /delete-account-en/index.html
 
 	# /ankieta and /ankieta/ both open the survey (same for /prywatnosc and /usun-konto)
 	try_files {path} {path}/index.html

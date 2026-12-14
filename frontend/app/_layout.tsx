@@ -4,6 +4,7 @@ import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { AuthProvider, useAuth } from '../contexts/AuthContext';
 import { ThemeProvider, useTheme } from '../contexts/ThemeContext';
+import { PreferencesProvider } from '../contexts/PreferencesContext';
 import { RootSiblingParent } from 'react-native-root-siblings';
 
 // Inject desktop frame CSS once at module load (web only).
@@ -88,7 +89,7 @@ if (Platform.OS === 'web' && typeof document !== 'undefined') {
 }
 
 // Screens anyone can open without signing in
-const PUBLIC_ROUTES = ['auth', 'terms', 'privacy', 'legal', 'home'];
+const PUBLIC_ROUTES = ['auth', 'terms', 'privacy', 'legal'];
 
 /** Sends signed-out users (e.g. after their session expired) back to the login screen. */
 function AuthGate() {
@@ -132,10 +133,12 @@ export default function RootLayout() {
   return (
     <ThemeProvider>
       <AuthProvider>
-        <RootSiblingParent>
-          <AuthGate />
-          <ThemedStack />
-        </RootSiblingParent>
+        <PreferencesProvider>
+          <RootSiblingParent>
+            <AuthGate />
+            <ThemedStack />
+          </RootSiblingParent>
+        </PreferencesProvider>
       </AuthProvider>
     </ThemeProvider>
   );

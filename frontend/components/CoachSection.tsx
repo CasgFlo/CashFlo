@@ -7,6 +7,7 @@ import api from '../utils/api';
 import { apiErrorMessage, formatCurrency } from '../utils/format';
 import { CoachOverview, CoachQuestion } from '../utils/types';
 import { Card, Chip, tabular, space } from './ui';
+import { t } from '../utils/i18n';
 
 /**
  * Questions about the user's spending ("Why so much on fuel?") and the savings counter.
@@ -41,7 +42,7 @@ export function CoachSection({
       });
       return true;
     } catch (error) {
-      Alert.alert('Nie udało się zapisać odpowiedzi', apiErrorMessage(error, 'Spróbuj ponownie za chwilę.'));
+      Alert.alert(t('Nie udało się zapisać odpowiedzi'), apiErrorMessage(error, t('Spróbuj ponownie za chwilę.')));
       return false;
     } finally {
       setBusyKey(null);
@@ -59,13 +60,13 @@ export function CoachSection({
         <Card style={styles.savingsCard}>
           <View style={styles.row}>
             <Ionicons name="leaf" size={18} color={colors.primary} />
-            <Text style={styles.label}>Zaoszczędzone dzięki Cashflo</Text>
+            <Text style={styles.label}>{t('Zaoszczędzone dzięki Cashflo')}</Text>
           </View>
           <Text style={[styles.amount, tabular]}>{formatCurrency(savings.saved_yearly, { hideZeroDecimals: true })} rocznie</Text>
           <Text style={styles.muted}>
             {savings.saved_items.length > 0
               ? `Anulowane: ${savings.saved_items.map((i) => i.name).join(', ')}.`
-              : 'Liczą się tylko subskrypcje, które potwierdzisz jako anulowane.'}
+              : t('Liczą się tylko subskrypcje, które potwierdzisz jako anulowane.')}
           </Text>
           {savings.potential_items.length > 0 ? (
             <View style={styles.potential}>
@@ -83,7 +84,7 @@ export function CoachSection({
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                     accessibilityRole="button"
                   >
-                    <Text style={styles.link}>Anulowano</Text>
+                    <Text style={styles.link}>{t('Anulowano')}</Text>
                   </TouchableOpacity>
                 </View>
               ))}
@@ -111,7 +112,7 @@ export function CoachSection({
               />
             ))}
           </View>
-          {locked_count > 0 ? <Text style={styles.muted}>Kolejne pytania odblokuje Pro.</Text> : null}
+          {locked_count > 0 ? <Text style={styles.muted}>{t('Kolejne pytania odblokuje Pro.')}</Text> : null}
         </Card>
       ) : null}
     </>

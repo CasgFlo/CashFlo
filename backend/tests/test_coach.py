@@ -102,3 +102,15 @@ def test_only_cancelled_subscriptions_count_as_saved():
     assert savings["potential_yearly"] == 240
     assert [i["name"] for i in savings["saved_items"]] == ["Netflix"]
     assert savings["answered_count"] == 4
+
+
+def test_questions_in_english_and_in_the_users_currency():
+    found = subscription_questions([rec("a", "Netflix", 15.49)], lang="en", currency="USD")
+    assert found[0]["title"] == "Netflix: $15 a month"
+    assert found[0]["text"].startswith("That is $186 a year.")
+    assert [a["label"] for a in found[0]["answers"]] == ["I use it", "Not using it", "Already cancelled"]
+    spikes = spike_questions(usual_months("Food & Drinks") + [tx(2026, 12, 5, 500, "Food & Drinks")], TODAY, "en", "EUR")
+    assert spikes[0]["title"].startswith("Food & Drinks: ") and "food and drinks" in spikes[0]["text"]
+    # English bill categories are left alone too
+    bills = usual_months("Home & Bills", 400) + [tx(2026, 12, 5, 1200, "Home & Bills")]
+    assert spike_questions(bills, TODAY, "en") == []

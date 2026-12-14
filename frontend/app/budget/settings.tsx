@@ -7,12 +7,13 @@ import { useTheme, ThemeColors } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
 import api from '../../utils/api';
 import { Budget, Category } from '../../utils/types';
-import { formatCurrency, parseAmount, sanitizeAmountInput, apiErrorMessage } from '../../utils/format';
+import { formatCurrency, parseAmount, sanitizeAmountInput, apiErrorMessage, amountToInput } from '../../utils/format';
 import { ScreenHeader, Card, Button, ProgressBar, LockedCard, ProBadge, space, radius, tabular } from '../../components/ui';
+import { t, currencySymbol } from '../../utils/i18n';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
-const toInput = (value: number) => value.toFixed(2).replace('.', ',').replace(/,00$/, '');
+const toInput = (value: number) => amountToInput(value).replace(/[.,]00$/, '');
 
 export default function BudgetSettingsScreen() {
   const router = useRouter();
@@ -58,7 +59,7 @@ export default function BudgetSettingsScreen() {
   const handleSave = async () => {
     const limit = parseAmount(monthlyLimit);
     if (!Number.isFinite(limit) || limit <= 0) {
-      setError('Wpisz kwotę, np. 3000.');
+      setError(t('Wpisz kwotę, np. 3000.'));
       return;
     }
     const categoryLimits: Record<string, number> = {};
@@ -67,7 +68,7 @@ export default function BudgetSettingsScreen() {
         if (!text.trim()) continue;
         const value = parseAmount(text);
         if (!Number.isFinite(value) || value <= 0) {
-          setError(`Sprawdź limit dla kategorii „${name}”.`);
+          setError(t('Sprawdź limit dla kategorii „{name}”.', { name }));
           return;
         }
         categoryLimits[name] = value;
@@ -79,7 +80,7 @@ export default function BudgetSettingsScreen() {
       await api.post('/budget', { monthly_limit: limit, category_limits: isPro ? categoryLimits : null });
       router.back();
     } catch (e) {
-      setError(apiErrorMessage(e, 'Nie udało się zapisać budżetu. Spróbuj ponownie.'));
+      setError(apiErrorMessage(e, t('Nie udało się zapisać budżetu. Spróbuj ponownie.')));
     } finally {
       setSaving(false);
     }
@@ -98,15 +99,15 @@ export default function BudgetSettingsScreen() {
   return (
     <KeyboardAvoidingView style={[styles.screen, { paddingTop: insets.top }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.xl }]} keyboardShouldPersistTaps="handled">
-        <ScreenHeader title="Budżet miesięczny" onBack={() => router.back()} />
+        <ScreenHeader title={t('Budżet miesięczny')} onBack={() => router.back()} />
 
         <Text style={styles.intro}>
-          Ustal, ile chcesz wydawać miesięcznie. Na ekranie głównym zobaczysz, ile zostało do końca miesiąca.
+          {t('Ustal, ile chcesz wydawać miesięcznie. Na ekranie głównym zobaczysz, ile zostało do końca miesiąca.')}
         </Text>
 
         {budget && budget.monthly_limit > 0 ? (
           <Card>
-            <Text style={styles.cardLabel}>Ten miesiąc</Text>
+            <Text style={styles.cardLabel}>{t('Ten miesiąc')}</Text>
             <Text style={[styles.spent, tabular]}>
               {formatCurrency(budget.current_month_spending)}
               <Text style={styles.of}> z {formatCurrency(budget.monthly_limit)}</Text>
@@ -115,31 +116,31 @@ export default function BudgetSettingsScreen() {
           </Card>
         ) : null}
 
-        <Text style={styles.label}>Miesięczny limit wydatków</Text>
+        <Text style={styles.label}>{t('Miesięczny limit wydatków')}</Text>
         <View style={styles.amountBox}>
           <TextInput
             style={[styles.amountInput, tabular]}
             placeholder="0"
             value={monthlyLimit}
-            onChangeText={(t) => {
-              setMonthlyLimit(sanitizeAmountInput(t));
+            onChangeText={(value) => {
+              setMonthlyLimit(sanitizeAmountInput(value));
               setError(null);
             }}
             keyboardType="decimal-pad"
             autoFocus={!budget}
             placeholderTextColor={colors.textLight}
           />
-          <Text style={styles.currency}>zł</Text>
+          <Text style={styles.currency}>{currencySymbol()}</Text>
         </View>
 
         {/* Limits per category (Pro) */}
         <View style={styles.sectionRow}>
-          <Text style={styles.sectionTitle}>Limity dla kategorii</Text>
+          <Text style={styles.sectionTitle}>{t('Limity dla kategorii')}</Text>
           {!isPro ? <ProBadge /> : null}
         </View>
         {isPro ? (
           <>
-            <Text style={styles.sectionHint}>Zostaw puste, jeśli kategoria nie ma limitu. Zobaczysz ostrzeżenie, gdy zbliżysz się do granicy.</Text>
+            <Text style={styles.sectionHint}>{t('Zostaw puste, jeśli kategoria nie ma limitu. Zobaczysz ostrzeżenie, gdy zbliżysz się do granicy.')}</Text>
             <Card style={{ paddingVertical: space.xs }}>
               {categories.map((c, index) => {
                 const limitValue = parseAmount(limits[c.name] || '');
@@ -156,19 +157,19 @@ export default function BudgetSettingsScreen() {
                         <TextInput
                           style={[styles.limitInput, tabular]}
                           value={limits[c.name] || ''}
-                          onChangeText={(t) => setLimits((current) => ({ ...current, [c.name]: sanitizeAmountInput(t) }))}
+                          onChangeText={(value) => setLimits((current) => ({ ...current, [c.name]: sanitizeAmountInput(value) }))}
                           placeholder="bez limitu"
                           placeholderTextColor={colors.textLight}
                           keyboardType="decimal-pad"
                         />
-                        {limits[c.name] ? <Text style={styles.limitCurrency}>zł</Text> : null}
+                        {limits[c.name] ? <Text style={styles.limitCurrency}>{currencySymbol()}</Text> : null}
                       </View>
                     </View>
                     {share > 0 && budget?.category_limits?.[c.name] ? (
                       <View style={styles.limitProgress}>
                         <ProgressBar value={share} color={share >= 1 ? colors.error : share >= 0.8 ? colors.warning : c.color} />
                         <Text style={[styles.limitSpent, tabular]}>
-                          W tym miesiącu {formatCurrency(spent)} ({Math.round(share * 100)}%)
+                          {t('W tym miesiącu {amount} ({pct}%)', { amount: formatCurrency(spent), pct: Math.round(share * 100) })}
                         </Text>
                       </View>
                     ) : null}
@@ -179,14 +180,14 @@ export default function BudgetSettingsScreen() {
           </>
         ) : (
           <LockedCard
-            title="Pilnuj wydatków w każdej kategorii"
-            text="Ustaw np. 800 zł na jedzenie i 200 zł na rozrywkę. Na ekranie głównym zobaczysz, gdy zbliżysz się do limitu."
+            title={t('Pilnuj wydatków w każdej kategorii')}
+            text={t('Ustaw np. 800 zł na jedzenie i 200 zł na rozrywkę. Na ekranie głównym zobaczysz, gdy zbliżysz się do limitu.')}
             onPress={() => router.push('/pro/upgrade')}
           />
         )}
 
         {error ? <Text style={styles.errorText}>{error}</Text> : null}
-        <Button title="Zapisz budżet" onPress={handleSave} loading={saving} style={{ marginTop: space.xl }} />
+        <Button title={t('Zapisz budżet')} onPress={handleSave} loading={saving} style={{ marginTop: space.xl }} />
       </ScrollView>
     </KeyboardAvoidingView>
   );

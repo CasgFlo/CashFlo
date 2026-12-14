@@ -20,15 +20,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import * as ImagePicker from 'expo-image-picker';
 import { isToday, isYesterday, subDays, format } from 'date-fns';
-import { pl } from 'date-fns/locale';
 import { useTheme, ThemeColors } from '../../contexts/ThemeContext';
 import api from '../../utils/api';
 import { Category, Transaction } from '../../utils/types';
-import { parseAmount, sanitizeAmountInput, apiErrorMessage, parseServerDate, isProLimitError } from '../../utils/format';
+import { parseAmount, sanitizeAmountInput, apiErrorMessage, parseServerDate, isProLimitError, amountToInput } from '../../utils/format';
 import { confirmAction, showMessage } from '../../utils/confirm';
 import { promptPro } from '../../utils/pro';
 import { looksLikeSubscription } from '../../utils/subscriptions';
 import { ScreenHeader, SegmentedControl, Chip, Button, space, radius, tabular } from '../../components/ui';
+import { t, dateLocale, currencySymbol } from '../../utils/i18n';
 
 type TxType = 'expense' | 'income';
 const MAX_RECEIPT_CHARS = 2_400_000; // the server accepts up to 2.5 MB
@@ -67,7 +67,7 @@ export default function AddTransactionScreen() {
   const filteredCategories = useMemo(() => {
     const list = categories.filter((c) => (c.type || 'expense') === type);
     // Put "Wypłata" first for income
-    if (type === 'income') list.sort((a, b) => (a.name === 'Wypłata' ? -1 : b.name === 'Wypłata' ? 1 : 0));
+    if (type === 'income') list.sort((a, b) => (a.name === t('Wypłata') ? -1 : b.name === t('Wypłata') ? 1 : 0));
     return list;
   }, [categories, type]);
 
@@ -85,20 +85,20 @@ export default function AddTransactionScreen() {
       setCategories(cats);
 
       if (txRes) {
-        const t: Transaction = txRes.data;
-        setOriginal(t);
-        setType(t.type);
-        setAmount(t.amount.toFixed(2).replace('.', ','));
-        setCategory(t.category);
-        setDescription(t.description || '');
-        setDate(parseServerDate(t.date));
-        setReceiptImage(t.receipt_image || null);
+        const tx: Transaction = txRes.data;
+        setOriginal(tx);
+        setType(tx.type);
+        setAmount(amountToInput(tx.amount));
+        setCategory(tx.category);
+        setDescription(tx.description || '');
+        setDate(parseServerDate(tx.date));
+        setReceiptImage(tx.receipt_image || null);
       } else {
         const firstExpense = cats.find((c) => (c.type || 'expense') === 'expense');
         if (firstExpense) setCategory(firstExpense.name);
       }
     } catch (e) {
-      setError(apiErrorMessage(e, editId ? 'Nie udało się wczytać transakcji.' : 'Nie udało się wczytać kategorii.'));
+      setError(apiErrorMessage(e, editId ? t('Nie udało się wczytać transakcji.') : t('Nie udało się wczytać kategorii.')));
     } finally {
       setLoading(false);
     }
@@ -107,7 +107,7 @@ export default function AddTransactionScreen() {
   const changeType = (value: TxType) => {
     setType(value);
     const first = categories.filter((c) => (c.type || 'expense') === value);
-    const pick = value === 'income' ? first.find((c) => c.name === 'Wypłata') || first[0] : first[0];
+    const pick = value === 'income' ? first.find((c) => c.name === t('Wypłata')) || first[0] : first[0];
     setCategory(pick ? pick.name : '');
   };
 
@@ -116,7 +116,7 @@ export default function AddTransactionScreen() {
     if (result.canceled || !result.assets[0]?.base64) return;
     const dataUrl = `data:image/jpeg;base64,${result.assets[0].base64}`;
     if (dataUrl.length > MAX_RECEIPT_CHARS) {
-      showMessage('Zdjęcie jest za duże', 'Przytnij zdjęcie do samego paragonu i spróbuj ponownie.');
+      showMessage(t('Zdjęcie jest za duże'), t('Przytnij zdjęcie do samego paragonu i spróbuj ponownie.'));
       return;
     }
     setReceiptImage(dataUrl);
@@ -126,7 +126,7 @@ export default function AddTransactionScreen() {
   const pickImage = async () => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== 'granted') {
-      showMessage('Brak dostępu', 'Pozwól aplikacji na dostęp do zdjęć w ustawieniach telefonu.');
+      showMessage(t('Brak dostępu'), t('Pozwól aplikacji na dostęp do zdjęć w ustawieniach telefonu.'));
       return;
     }
     applyPickedImage(
@@ -137,7 +137,7 @@ export default function AddTransactionScreen() {
   const takePhoto = async () => {
     const { status } = await ImagePicker.requestCameraPermissionsAsync();
     if (status !== 'granted') {
-      showMessage('Brak dostępu', 'Pozwól aplikacji na dostęp do aparatu w ustawieniach telefonu.');
+      showMessage(t('Brak dostępu'), t('Pozwól aplikacji na dostęp do aparatu w ustawieniach telefonu.'));
       return;
     }
     applyPickedImage(await ImagePicker.launchCameraAsync({ allowsEditing: true, quality: 0.4, base64: true }));
@@ -148,10 +148,10 @@ export default function AddTransactionScreen() {
       pickImage();
       return;
     }
-    Alert.alert('Dodaj paragon', undefined, [
-      { text: 'Zrób zdjęcie', onPress: takePhoto },
-      { text: 'Wybierz z galerii', onPress: pickImage },
-      { text: 'Anuluj', style: 'cancel' },
+    Alert.alert(t('Dodaj paragon'), undefined, [
+      { text: t('Zrób zdjęcie'), onPress: takePhoto },
+      { text: t('Wybierz z galerii'), onPress: pickImage },
+      { text: t('Anuluj'), style: 'cancel' },
     ]);
   };
 
@@ -165,11 +165,11 @@ export default function AddTransactionScreen() {
     setError(null);
     const value = parseAmount(amount);
     if (!Number.isFinite(value) || value <= 0) {
-      setError('Wpisz kwotę, np. 25 albo 12,50.');
+      setError(t('Wpisz kwotę, np. 25 albo 12,50.'));
       return;
     }
     if (!category) {
-      setError('Wybierz kategorię.');
+      setError(t('Wybierz kategorię.'));
       return;
     }
     setSaving(true);
@@ -204,11 +204,11 @@ export default function AddTransactionScreen() {
     } catch (e) {
       if (isProLimitError(e)) {
         promptPro(
-          'W wersji darmowej możesz mieć 3 stałe płatności. Wyłącz „Powtarzaj co miesiąc” albo przejdź na CashFlo Pro.',
+          t('W wersji darmowej możesz mieć 3 stałe płatności. Wyłącz „Powtarzaj co miesiąc” albo przejdź na CashFlo Pro.'),
           () => router.push('/pro/upgrade')
         );
       } else {
-        setError(apiErrorMessage(e, 'Nie udało się zapisać transakcji. Spróbuj ponownie.'));
+        setError(apiErrorMessage(e, t('Nie udało się zapisać transakcji. Spróbuj ponownie.')));
       }
     } finally {
       setSaving(false);
@@ -218,15 +218,15 @@ export default function AddTransactionScreen() {
   const handleDelete = () => {
     if (!editId) return;
     const extra = original?.recurring_id || original?.is_recurring
-      ? ' Ta transakcja pochodzi ze stałej płatności. Kolejne nadal będą dodawane; wyłączysz je w Stałych płatnościach.'
+      ? t(' Ta transakcja pochodzi ze stałej płatności. Kolejne nadal będą dodawane; wyłączysz je w Stałych płatnościach.')
       : '';
-    confirmAction('Usuń transakcję', `Tego nie da się cofnąć.${extra}`, 'Usuń', async () => {
+    confirmAction(t('Usuń transakcję'), `${t('Tego nie da się cofnąć.')}${extra}`, t('Usuń'), async () => {
       setDeleting(true);
       try {
         await api.delete(`/transactions/${editId}`);
         router.back();
       } catch (e) {
-        setError(apiErrorMessage(e, 'Nie udało się usunąć transakcji.'));
+        setError(apiErrorMessage(e, t('Nie udało się usunąć transakcji.')));
         setDeleting(false);
       }
     });
@@ -255,12 +255,12 @@ export default function AddTransactionScreen() {
     <KeyboardAvoidingView style={[styles.screen, { paddingTop: insets.top }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.xl }]} keyboardShouldPersistTaps="handled">
         <ScreenHeader
-          title={editId ? 'Edytuj transakcję' : 'Nowa transakcja'}
+          title={editId ? t('Edytuj transakcję') : t('Nowa transakcja')}
           icon="close"
           onBack={() => router.back()}
           right={
             editId ? (
-              <TouchableOpacity onPress={handleDelete} disabled={deleting} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityLabel="Usuń transakcję">
+              <TouchableOpacity onPress={handleDelete} disabled={deleting} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityLabel={t('Usuń transakcję')}>
                 {deleting ? <ActivityIndicator color={colors.error} /> : <Ionicons name="trash-outline" size={22} color={colors.error} />}
               </TouchableOpacity>
             ) : undefined
@@ -271,8 +271,8 @@ export default function AddTransactionScreen() {
           value={type}
           onChange={changeType}
           options={[
-            { value: 'expense', label: 'Wydatek', color: colors.expense },
-            { value: 'income', label: 'Przychód', color: colors.income },
+            { value: 'expense', label: t('Wydatek'), color: colors.expense },
+            { value: 'income', label: t('Przychód'), color: colors.income },
           ]}
         />
 
@@ -283,23 +283,23 @@ export default function AddTransactionScreen() {
             style={[styles.amountInput, tabular, { color: colors.text }]}
             placeholder="0,00"
             value={amount}
-            onChangeText={(t) => {
-              setAmount(sanitizeAmountInput(t));
+            onChangeText={(value) => {
+              setAmount(sanitizeAmountInput(value));
               setError(null);
             }}
             keyboardType="decimal-pad"
             autoFocus={!editId}
             placeholderTextColor={colors.textLight}
-            accessibilityLabel="Kwota"
+            accessibilityLabel={t('Kwota')}
           />
-          <Text style={styles.amountCurrency}>zł</Text>
+          <Text style={styles.amountCurrency}>{currencySymbol()}</Text>
         </View>
 
         {/* Category */}
         <View style={styles.labelRow}>
-          <Text style={styles.label}>Kategoria</Text>
+          <Text style={styles.label}>{t('Kategoria')}</Text>
           <TouchableOpacity onPress={() => router.push('/categories/manage')} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-            <Text style={styles.labelAction}>Zarządzaj</Text>
+            <Text style={styles.labelAction}>{t('Zarządzaj')}</Text>
           </TouchableOpacity>
         </View>
         <View style={styles.chips}>
@@ -317,13 +317,13 @@ export default function AddTransactionScreen() {
         </View>
 
         {/* Date */}
-        <Text style={styles.label}>Data</Text>
+        <Text style={styles.label}>{t('Data')}</Text>
         <View style={styles.chips}>
-          <Chip label="Dziś" selected={dateMode === 'today'} onPress={() => setDate(new Date())} />
-          <Chip label="Wczoraj" selected={dateMode === 'yesterday'} onPress={() => setDate(atNoon(yesterday))} />
+          <Chip label={t('Dziś')} selected={dateMode === 'today'} onPress={() => setDate(new Date())} />
+          <Chip label={t('Wczoraj')} selected={dateMode === 'yesterday'} onPress={() => setDate(atNoon(yesterday))} />
           {Platform.OS !== 'web' ? (
             <Chip
-              label={dateMode === 'other' ? format(date, 'd MMMM yyyy', { locale: pl }) : 'Inny dzień'}
+              label={dateMode === 'other' ? format(date, 'd MMMM yyyy', { locale: dateLocale() }) : t('Inny dzień')}
               icon="calendar-outline"
               selected={dateMode === 'other'}
               onPress={() => setShowDatePicker(true)}
@@ -335,10 +335,10 @@ export default function AddTransactionScreen() {
         ) : null}
 
         {/* Description */}
-        <Text style={styles.label}>Opis (opcjonalnie)</Text>
+        <Text style={styles.label}>{t('Opis (opcjonalnie)')}</Text>
         <TextInput
           style={styles.textInput}
-          placeholder={type === 'income' ? 'np. pensja za październik' : 'np. zakupy w Lidlu'}
+          placeholder={type === 'income' ? t('np. pensja za październik') : 'np. zakupy w Lidlu'}
           value={description}
           onChangeText={setDescription}
           maxLength={500}
@@ -351,11 +351,11 @@ export default function AddTransactionScreen() {
             <View style={styles.optionRow}>
               <Ionicons name="repeat" size={22} color={colors.primary} />
               <View style={styles.optionText}>
-                <Text style={styles.optionTitle}>Powtarzaj co miesiąc</Text>
+                <Text style={styles.optionTitle}>{t('Powtarzaj co miesiąc')}</Text>
                 <Text style={styles.optionSubtitle}>
                   {isRecurring
-                    ? `Kolejne płatności dodamy same, ${date.getDate()}. dnia każdego miesiąca.`
-                    : 'Np. czynsz, abonament, pensja'}
+                    ? t('Kolejne płatności dodamy same, {day}. dnia każdego miesiąca.', { day: date.getDate() })
+                    : t('Np. czynsz, abonament, pensja')}
                 </Text>
               </View>
               <Switch
@@ -369,8 +369,8 @@ export default function AddTransactionScreen() {
               <View style={[styles.optionRow, styles.optionDivider]}>
                 <Ionicons name="play-circle-outline" size={22} color={colors.primary} />
                 <View style={styles.optionText}>
-                  <Text style={styles.optionTitle}>To subskrypcja</Text>
-                  <Text style={styles.optionSubtitle}>Np. Netflix, Spotify, siłownia. Pokażemy, ile kosztują w roku.</Text>
+                  <Text style={styles.optionTitle}>{t('To subskrypcja')}</Text>
+                  <Text style={styles.optionSubtitle}>{t('Np. Netflix, Spotify, siłownia. Pokażemy, ile kosztują w roku.')}</Text>
                 </View>
                 <Switch
                   value={isSubscription}
@@ -385,32 +385,32 @@ export default function AddTransactionScreen() {
           <TouchableOpacity style={[styles.optionCard, styles.optionRow]} onPress={() => router.push('/recurring')} activeOpacity={0.7}>
             <Ionicons name="repeat" size={20} color={colors.textSecondary} />
             <Text style={[styles.optionSubtitle, { flex: 1, marginLeft: space.md }]}>
-              Część stałej płatności. Zmiany dotyczą tylko tego wpisu.
+              {t('Część stałej płatności. Zmiany dotyczą tylko tego wpisu.')}
             </Text>
-            <Text style={styles.manageLink}>Zarządzaj</Text>
+            <Text style={styles.manageLink}>{t('Zarządzaj')}</Text>
           </TouchableOpacity>
         ) : null}
 
         {/* Receipt */}
-        <Text style={styles.label}>Paragon</Text>
+        <Text style={styles.label}>{t('Paragon')}</Text>
         {receiptImage ? (
           <View>
-            <Image source={{ uri: receiptImage }} style={styles.receiptImage} resizeMode="cover" accessibilityLabel="Zdjęcie paragonu" />
-            <TouchableOpacity style={styles.removeReceipt} onPress={removeReceipt} accessibilityLabel="Usuń zdjęcie paragonu">
+            <Image source={{ uri: receiptImage }} style={styles.receiptImage} resizeMode="cover" accessibilityLabel={t('Zdjęcie paragonu')} />
+            <TouchableOpacity style={styles.removeReceipt} onPress={removeReceipt} accessibilityLabel={t('Usuń zdjęcie paragonu')}>
               <Ionicons name="close" size={18} color="#FFFFFF" />
             </TouchableOpacity>
           </View>
         ) : (
           <TouchableOpacity style={styles.addReceipt} onPress={addReceipt}>
             <Ionicons name="camera-outline" size={22} color={colors.primary} />
-            <Text style={styles.addReceiptText}>Dodaj zdjęcie paragonu</Text>
+            <Text style={styles.addReceiptText}>{t('Dodaj zdjęcie paragonu')}</Text>
           </TouchableOpacity>
         )}
 
         {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
         <Button
-          title={editId ? 'Zapisz zmiany' : type === 'income' ? 'Dodaj przychód' : 'Dodaj wydatek'}
+          title={editId ? t('Zapisz zmiany') : type === 'income' ? t('Dodaj przychód') : t('Dodaj wydatek')}
           onPress={handleSubmit}
           loading={saving}
           style={{ marginTop: space.xl }}
@@ -423,9 +423,9 @@ export default function AddTransactionScreen() {
           <View style={styles.overlay}>
             <View style={[styles.sheet, { paddingBottom: insets.bottom + space.lg }]}>
               <View style={styles.sheetHeader}>
-                <Text style={styles.sheetTitle}>Wybierz dzień</Text>
+                <Text style={styles.sheetTitle}>{t('Wybierz dzień')}</Text>
                 <TouchableOpacity onPress={() => setShowDatePicker(false)}>
-                  <Text style={styles.sheetDone}>Gotowe</Text>
+                  <Text style={styles.sheetDone}>{t('Gotowe')}</Text>
                 </TouchableOpacity>
               </View>
               <DateTimePicker value={date} mode="date" display="inline" maximumDate={new Date()} onChange={onPickDate} locale="pl-PL" />

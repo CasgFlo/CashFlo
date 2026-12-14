@@ -15,7 +15,8 @@ from datetime import date
 from typing import Dict, Iterable, List, Optional, Sequence
 
 from importer import fold
-from insights import brand_of, monthly_equivalent, pln
+from insights import brand_of, monthly_equivalent
+from localization import is_essential, money
 
 # Answers the app accepts, per kind of question
 ANSWERS = {
@@ -31,24 +32,18 @@ STREAMING_BRANDS = {
     "skyshowtime", "prime video", "amazon prime", "apple.com", "twitch",
 }
 
-# Categories people can't easily cut down on: no questions about them
-_ESSENTIAL = ("dom i rachunki", "zdrowie", "edukacja", "czynsz", "kredyt", "rachunki", "oplaty")
-
-# Extra wording for categories where a plain "more than usual" misses the point
+# Extra wording for categories where a plain "more than usual" misses the point: (Polish, English)
 _SPIKE_HINTS = {
-    "transport": "Dużo jazdy w tym miesiącu, czy to nowy nawyk?",
-    "jedzenie i picie": "Dużo na jedzenie i picie. Da się to ograniczyć?",
+    "transport": ("Dużo jazdy w tym miesiącu, czy to nowy nawyk?", "A lot of driving this month. Is it a new habit?"),
+    "jedzenie i picie": ("Dużo na jedzenie i picie. Da się to ograniczyć?", "A lot on food and drinks. Could it be less?"),
+    "food & drinks": ("Dużo na jedzenie i picie. Da się to ograniczyć?", "A lot on food and drinks. Could it be less?"),
 }
+_DEFAULT_HINT = ("Czy to jednorazowo, czy nowy nawyk?", "Is it a one-off or a new habit?")
 
 MIN_DAYS_FOR_SPIKE = 10
 MIN_AVERAGE = 100.0   # the category must normally cost at least this much per month
 MIN_EXTRA = 80.0      # and the month must be at least this much above the average
 MIN_RATIO = 1.3
-
-
-def _is_essential(category: str) -> bool:
-    folded = fold(category or "")
-    return any(e in folded for e in _ESSENTIAL)
 
 
 def _month_key(year: int, month: int) -> str:
@@ -66,7 +61,7 @@ def _previous_months(year: int, month: int, count: int) -> List[tuple]:
     return months
 
 
-def spike_questions(transactions: Sequence[dict], today: date) -> List[dict]:
+def spike_questions(transactions: Sequence[dict], today: date, lang: str = "pl", currency: str = "PLN") -> List[dict]:
     """Categories that cost clearly more this month than in the three months before.
 
     `transactions`: expense dicts with date (datetime), amount, category, type.
@@ -99,7 +94,7 @@ def spike_questions(transactions: Sequence[dict], today: date) -> List[dict]:
 
     questions = []
     for category, amount in current.items():
-        if _is_essential(category):
+        if is_essential(category):
             continue
         average = sum(history[category].values()) / len(active_months)
         projected = amount / today.day * days_in_month
@@ -107,17 +102,19 @@ def spike_questions(transactions: Sequence[dict], today: date) -> List[dict]:
             continue
         extra = projected - average
         pct = round((projected / average - 1) * 100)
-        hint = _SPIKE_HINTS.get(fold(category), "Czy to jednorazowo, czy nowy nawyk?")
+        en = lang == "en"
+        hint = _SPIKE_HINTS.get(fold(category), _DEFAULT_HINT)[1 if en else 0]
+        m = lambda a: money(a, currency, lang)  # noqa: E731
         questions.append({
             "key": f"spike:{fold(category)}:{_month_key(today.year, today.month)}",
             "kind": "spike",
-            "title": f"{category}: o {pct}% więcej niż zwykle",
-            "text": (f"Do tej pory {pln(amount)}, co daje ok. {pln(projected)} w tym miesiącu. "
-                     f"Zwykle jest to ok. {pln(average)}. {hint}"),
+            "title": f"{category}: {pct}% more than usual" if en else f"{category}: o {pct}% więcej niż zwykle",
+            "text": (f"{m(amount)} so far, about {m(projected)} this month. It is usually about {m(average)}. {hint}" if en else
+                     f"Do tej pory {m(amount)}, co daje ok. {m(projected)} w tym miesiącu. Zwykle jest to ok. {m(average)}. {hint}"),
             "answers": [
-                {"value": "once", "label": "Jednorazowo"},
-                {"value": "need", "label": "Tak musi być"},
-                {"value": "cut", "label": "Chcę ograniczyć"},
+                {"value": "once", "label": "One-off" if en else "Jednorazowo"},
+                {"value": "need", "label": "It's needed" if en else "Tak musi być"},
+                {"value": "cut", "label": "I want to cut it" if en else "Chcę ograniczyć"},
             ],
             "category": category,
             "yearly_amount": 0,
@@ -127,28 +124,31 @@ def spike_questions(transactions: Sequence[dict], today: date) -> List[dict]:
     return questions
 
 
-def subscription_questions(recurring: Sequence[dict]) -> List[dict]:
+def subscription_questions(recurring: Sequence[dict], lang: str = "pl", currency: str = "PLN") -> List[dict]:
     """One question per active subscription, plus one for several streaming services."""
     subs = [
         r for r in recurring
         if r.get("active", True) and r.get("is_subscription") and r.get("type", "expense") == "expense"
     ]
+    en = lang == "en"
+    m = lambda a: money(a, currency, lang)  # noqa: E731
     questions = []
     for r in subs:
         monthly = monthly_equivalent(r["amount"], r.get("frequency", "monthly"))
         if monthly <= 0:
             continue
-        name = r.get("name") or r.get("category") or "Subskrypcja"
+        name = r.get("name") or r.get("category") or ("Subscription" if en else "Subskrypcja")
         yearly = round(monthly * 12, 2)
         questions.append({
             "key": f"sub:{r['id']}",
             "kind": "sub",
-            "title": f"{name}: {pln(monthly)} miesięcznie",
-            "text": f"To {pln(yearly)} rocznie. Czy z tej subskrypcji nadal ktoś korzysta?",
+            "title": f"{name}: {m(monthly)} a month" if en else f"{name}: {m(monthly)} miesięcznie",
+            "text": (f"That is {m(yearly)} a year. Is anyone still using it?" if en else
+                     f"To {m(yearly)} rocznie. Czy z tej subskrypcji nadal ktoś korzysta?"),
             "answers": [
-                {"value": "uses", "label": "Korzystam"},
-                {"value": "unused", "label": "Nie korzystam"},
-                {"value": "cancelled", "label": "Już anulowano"},
+                {"value": "uses", "label": "I use it" if en else "Korzystam"},
+                {"value": "unused", "label": "Not using it" if en else "Nie korzystam"},
+                {"value": "cancelled", "label": "Already cancelled" if en else "Już anulowano"},
             ],
             "category": r.get("category"),
             "yearly_amount": yearly,
@@ -165,11 +165,13 @@ def subscription_questions(recurring: Sequence[dict]) -> List[dict]:
         questions.append({
             "key": f"streaming:{len(streaming)}",
             "kind": "streaming",
-            "title": f"{len(streaming)} serwisy streamingowe: {pln(total)} miesięcznie",
-            "text": f"To {pln(total * 12)} rocznie. Czy w danym miesiącu korzysta się ze wszystkich?",
+            "title": (f"{len(streaming)} streaming services: {m(total)} a month" if en else
+                      f"{len(streaming)} serwisy streamingowe: {m(total)} miesięcznie"),
+            "text": (f"That is {m(total * 12)} a year. Do you use all of them each month?" if en else
+                     f"To {m(total * 12)} rocznie. Czy w danym miesiącu korzysta się ze wszystkich?"),
             "answers": [
-                {"value": "uses_all", "label": "Ze wszystkich"},
-                {"value": "review", "label": "Przejrzę listę"},
+                {"value": "uses_all", "label": "All of them" if en else "Ze wszystkich"},
+                {"value": "review", "label": "I'll review the list" if en else "Przejrzę listę"},
             ],
             "category": None,
             "yearly_amount": 0,
@@ -185,10 +187,12 @@ def build_questions(
     answered_keys: Iterable[str],
     today: date,
     limit: int = 3,
+    lang: str = "pl",
+    currency: str = "PLN",
 ) -> List[dict]:
     """Open questions, most valuable first, without the ones already answered."""
     answered = set(answered_keys)
-    found = subscription_questions(recurring) + spike_questions(transactions, today)
+    found = subscription_questions(recurring, lang, currency) + spike_questions(transactions, today, lang, currency)
     found = [q for q in found if q["key"] not in answered]
     found.sort(key=lambda q: -q["weight"])
     return found[:limit]

@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useMemo } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, ActivityIndicator } from 'react-native';
+import { AppState, View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, ActivityIndicator } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,10 +8,11 @@ import { useTheme, ThemeColors } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
 import api from '../../utils/api';
 import { Transaction, MonthlyStats, Budget, Category, MonthlyReport, RecurringPayment, CoachOverview } from '../../utils/types';
+import { BudgetPlan } from '../../components/BudgetPlan';
 import { CoachSection } from '../../components/CoachSection';
 import { formatCurrency, formatDayLabel, formatDueDate, parseServerDate } from '../../utils/format';
 import { makeCategoryLookup, categoryColor } from '../../utils/categories';
-import { Card, SectionHeader, ProgressBar, TransactionRow, Fab, EmptyState, Button, IconBubble, tabular, space, radius } from '../../components/ui';
+import { Card, SectionHeader, ProgressBar, TransactionRow, EmptyState, Button, IconBubble, tabular, space, radius } from '../../components/ui';
 import { t, dateLocale } from '../../utils/i18n';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -42,6 +43,23 @@ export default function DashboardScreen() {
   useFocusEffect(
     useCallback(() => {
       loadDashboardData();
+      let day = format(new Date(), 'yyyy-MM-dd');
+      const refreshDay = () => {
+        const current = format(new Date(), 'yyyy-MM-dd');
+        if (current !== day) {
+          day = current;
+          setBudget(null);
+          loadDashboardData();
+        }
+      };
+      const timer = setInterval(refreshDay, 60000);
+      const listener = AppState.addEventListener('change', state => {
+        if (state === 'active') refreshDay();
+      });
+      return () => {
+        clearInterval(timer);
+        listener.remove();
+      };
     }, [])
   );
 
@@ -284,6 +302,7 @@ export default function DashboardScreen() {
         )}
 
         {/* Questions about spending and the savings counter */}
+        {!loadError && !refreshing && user?.is_pro && budget?.plan && <BudgetPlan key={budget.plan.as_of} plan={budget.plan} />}
         <CoachSection coach={coach} onChange={setCoach} />
 
         {/* Recurring payments due soon */}
@@ -391,7 +410,8 @@ export default function DashboardScreen() {
         )}
       </ScrollView>
 
-      <Fab onPress={() => router.push('/transaction/add')} label={t('Dodaj transakcję')} />
+      <Button icon="add" title={t('Dodaj transakcję')} onPress={() => router.push('/transaction/add')}
+        style={{ marginHorizontal: space.lg, marginVertical: space.sm }} />
     </View>
   );
 }
@@ -400,7 +420,7 @@ const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: colors.background },
     center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.background },
-    content: { paddingHorizontal: space.lg, paddingBottom: 120 },
+    content: { paddingHorizontal: space.lg, paddingBottom: space.lg },
     greetingRow: { flexDirection: 'row', alignItems: 'center', marginBottom: space.lg },
     date: { fontSize: 13, color: colors.textSecondary, textTransform: 'capitalize' },
     greeting: { fontSize: 26, fontWeight: '800', color: colors.text, letterSpacing: -0.4, marginTop: 2 },

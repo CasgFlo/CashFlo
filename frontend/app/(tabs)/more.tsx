@@ -34,7 +34,7 @@ export default function MoreScreen() {
   useFocusEffect(
     useCallback(() => {
       refreshUser();
-    }, [])
+    }, [refreshUser])
   );
 
   const handleLogout = () => {
@@ -248,7 +248,11 @@ export default function MoreScreen() {
             divider={i > 0}
             onPress={() => {
               setPicker(null);
-              if (c.code !== currency) setCurrency(c.code);
+              if (c.code !== currency) confirmAction(
+                t('Zmienić walutę na {code}?', { code: c.code }),
+                t('Dotychczasowe kwoty pozostaną takie same. Zmieni się ich waluta, bez przeliczenia po kursie.'),
+                t('Zmień walutę'), () => setCurrency(c.code)
+              );
             }}
           />
         ))}

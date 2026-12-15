@@ -664,7 +664,7 @@ export default function ImportScreen() {
 
         <View style={styles.privacyRow}>
           <Ionicons name="lock-closed-outline" size={14} color={colors.textLight} />
-          <Text style={styles.privacyText}>{t('Plik służy tylko do odczytania transakcji i jest usuwany z serwera najpóźniej po 2 godzinach.')}</Text>
+          <Text style={styles.privacyText}>{t('Podgląd wygasa po 2 godzinach. Dane tymczasowe usuwamy po imporcie lub automatycznie po wygaśnięciu podglądu.')}</Text>
         </View>
       </ScrollView>
     </View>

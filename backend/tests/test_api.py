@@ -432,3 +432,73 @@ def test_store_purchase_turns_pro_on_and_off(client, monkeypatch):
                     json={"event": {"type": "EXPIRATION", "app_user_id": user_id}})
     assert r.status_code == 200
     assert client.get("/api/auth/me", headers=h).json()["is_pro"] is False
+
+
+def test_budget_plan_entitlement(client):
+    for pro in (False, True):
+        h = make_user(client, pro=pro)
+        assert client.post("/api/budget", headers=h, json={"monthly_limit": 3000}).status_code == 200
+        plan = client.get("/api/budget", headers=h).json()["plan"]
+        if pro:
+            assert plan["left"] == 300000
+        else:
+            assert plan is None
+
+
+def test_import_expires_before_ttl_sweep(client):
+    h = make_user(client)
+    sid = client.post("/api/import/preview", headers=h, files=mbank_file()).json()["session_id"]
+    client.portal.call(server.db.import_sessions.update_one, {"_id": server.ObjectId(sid)},
+                       {"$set": {"created_at": datetime.utcnow() - timedelta(hours=3)}})
+    assert client.post("/api/import/commit", headers=h, json={"session_id": sid}).status_code == 404
+
+
+def test_import_currency_changed(client):
+    h = make_user(client)
+    sid = client.post("/api/import/preview", headers=h, files=mbank_file()).json()["session_id"]
+    client.put("/api/auth/preferences", headers=h, json={"currency": "EUR"})
+    assert client.post("/api/import/commit", headers=h, json={"session_id": sid}).status_code == 409
+
+
+def test_delete_clears_user_budget_and_import_preview(client):
+    h = make_user(client)
+    uid = client.get("/api/auth/me", headers=h).json()["id"]
+    assert client.post("/api/budget", headers=h, json={"monthly_limit": 1500}).status_code == 200
+    assert client.post("/api/import/preview", headers=h, files=mbank_file()).status_code == 200
+    assert client.post("/api/auth/delete-account", headers=h, json={"password": "haslo123"}).json()["status"] == "deleted"
+    for name in server.USER_DATA_COLLECTIONS:
+        assert client.portal.call(server.db[name].count_documents, {"user_id": uid}) == 0
+    assert client.portal.call(server.db.users.find_one, {"_id": server.ObjectId(uid)}) is None
+
+
+def test_password_reset_flow(client, monkeypatch):
+    import re
+    h = make_user(client)
+    email = client.get("/api/auth/me", headers=h).json()["email"]
+    mail = []
+    monkeypatch.setattr(server, "smtp_ready", lambda: True)
+    monkeypatch.setattr(server, "send_email", lambda address, subject, body: mail.append(body))
+    assert client.post("/api/auth/forgot-password", json={"email": email}).status_code == 200
+    code = re.search(r"\b\d{6}\b", mail[0]).group()
+    payload = {"email": email, "code": code, "new_password": "updated-password-75"}
+    assert client.post("/api/auth/reset-password", json=payload).status_code == 200
+    assert client.post("/api/auth/reset-password", json=payload).status_code == 400
+    assert client.post("/api/auth/login", json={"email": email, "password": payload["new_password"]}).status_code == 200
+
+
+def test_daily_plan_reserves_remaining_weekly_bills_once(client, monkeypatch):
+    monkeypatch.setattr(server, "budget_today", lambda: datetime(2026, 12, 14).date())
+    h = make_user(client, pro=True)
+    assert client.post("/api/budget", headers=h, json={"monthly_limit": 4500}).status_code == 200
+    for name, kind, day in [("Bus", "expense", 14), ("Income", "income", 15)]:
+        result = client.post("/api/recurring", headers=h, json={
+            "name": name, "type": kind, "category": "Inne", "amount": 20.25,
+            "frequency": "weekly", "next_date": f"2026-12-{day}T12:00:00Z",
+        })
+        assert result.status_code == 200, result.text
+    for _ in range(2):
+        data = client.get("/api/budget", headers=h).json()
+        assert data["current_month_spending"] == 20.25
+        assert data["plan"]["count"] == 2
+        assert data["plan"]["reserved"] == 4050
+        assert data["plan"]["left"] == 443925

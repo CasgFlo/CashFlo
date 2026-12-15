@@ -19,6 +19,7 @@ export interface ProFeature {
 
 /** What Pro adds. Every item works today. */
 export const proFeatures = (): ProFeature[] => [
+  { icon: 'calculator', title: t('Plan dzienny i symulator zakupu'), free: '–', pro: t('Tak') },
   {
     icon: 'cloud-upload',
     title: t('Import z banku i Excela'),
@@ -75,7 +76,6 @@ export const proFeatures = (): ProFeature[] => [
  */
 export function promptPro(message: string, openPro: () => void, title = t('Funkcja CashFlo Pro')): void {
   if (Platform.OS === 'web') {
-    // eslint-disable-next-line no-alert
     if (typeof window !== 'undefined' && window.confirm(`${title}\n\n${message}\n\n${t('Pokazać, co daje Pro?')}`)) openPro();
     return;
   }

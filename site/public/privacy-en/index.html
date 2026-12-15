@@ -52,7 +52,7 @@
       <li><strong>Account:</strong> e-mail address, name and password. We don't know your password; we only store an encrypted hash (bcrypt). We also save your chosen language and currency.</li>
       <li><strong>Your finances in the app:</strong> transactions (amount, date, category, description), budgets and limits, savings goals, your own categories, regular payments and your answers to the app's questions about spending (e.g. whether you still use a subscription).</li>
       <li><strong>Receipt photos</strong>, if you add them to an expense.</li>
-      <li><strong>Import files</strong> (a bank statement or spreadsheet), if you upload them. We only read the date, amount, description and category of each transaction. The file is deleted from the server after the import, at the latest after 2 hours.</li>
+      <li><strong>Import files</strong> (a bank statement or spreadsheet), if you upload them. We only read the date, amount, description and category of each transaction. The preview expires after 2 hours. We delete temporary data after import or automatically after expiry.</li>
       <li><strong>Messages</strong> you send us, for example asking for help.</li>
     </ul>
     <h3>Data saved automatically</h3>
@@ -98,7 +98,7 @@
     <h2 id="retention">6. How long we keep data</h2>
     <ul>
       <li>Account data and your finances: as long as you have an account. When you delete it, they are deleted right away.</li>
-      <li>Import files: 2 hours at most.</li>
+      <li>Import previews expire after 2 hours. Automatic deletion runs periodically.</li>
       <li>Server logs: up to 30 days.</li>
       <li>Database backups, if any: overwritten within 30 days.</li>
       <li>Payment records: 5 years from the end of the year of the payment (tax law). After you delete your account we remove your e-mail address and the link to your account from them.</li>

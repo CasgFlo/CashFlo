@@ -54,7 +54,7 @@
       <li><strong>Konto:</strong> adres e-mail, imię lub nazwa oraz hasło. Hasła nie znamy, przechowujemy tylko jego zaszyfrowany skrót (bcrypt). Zapisujemy też wybrany język i walutę.</li>
       <li><strong>Twoje finanse w aplikacji:</strong> transakcje (kwota, data, kategoria, opis), budżety i limity, cele oszczędnościowe, własne kategorie, stałe płatności oraz Twoje odpowiedzi na pytania aplikacji o wydatki (np. czy korzystasz z danej subskrypcji).</li>
       <li><strong>Zdjęcia paragonów</strong>, jeśli sam je dodasz do wydatku.</li>
-      <li><strong>Pliki do importu</strong> (historia rachunku z banku albo arkusz Excel), jeśli sam je wgrasz. Odczytujemy z nich tylko datę, kwotę, opis i kategorię transakcji. Sam plik usuwamy z serwera po imporcie, a najpóźniej po 2 godzinach.</li>
+      <li><strong>Pliki do importu</strong> (historia rachunku z banku albo arkusz Excel), jeśli sam je wgrasz. Odczytujemy z nich tylko datę, kwotę, opis i kategorię transakcji. Podgląd wygasa po 2 godzinach. Dane tymczasowe usuwamy po imporcie lub automatycznie po wygaśnięciu podglądu.</li>
       <li><strong>Wiadomości</strong>, które do nas wyślesz, na przykład z prośbą o pomoc.</li>
     </ul>
     <h3>Dane zapisywane automatycznie</h3>
@@ -100,7 +100,7 @@
     <h2 id="okres">6. Jak długo trzymamy dane</h2>
     <ul>
       <li>Dane konta i Twoje finanse: dopóki masz konto. Po usunięciu konta kasujemy je od razu.</li>
-      <li>Pliki do importu: najpóźniej 2 godziny.</li>
+      <li>Podgląd importu wygasa po 2 godzinach. Automatyczne usuwanie odbywa się cyklicznie.</li>
       <li>Logi serwera: do 30 dni.</li>
       <li>Kopie zapasowe bazy, jeśli istnieją: nadpisują się w ciągu 30 dni.</li>
       <li>Zapisy płatności: 5 lat od końca roku, w którym nastąpiła płatność (przepisy podatkowe). Po usunięciu konta usuwamy z nich adres e-mail i powiązanie z kontem.</li>

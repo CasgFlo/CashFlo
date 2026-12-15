@@ -1,3 +1,5 @@
+> Dla testów w Polsce obowiązuje [checklista wersji 1.1.1](BETA-PL.md). Poniżej informacje o konfiguracji. Ceny poza miesięczną ceną w Polsce to propozycje.
+
 # Wydanie Cashflo dla wszystkich (Polska + świat)
 
 Co jest gotowe w kodzie, a co trzeba kliknąć w panelach. Kolejność ma znaczenie.
@@ -23,10 +25,10 @@ Co jest gotowe w kodzie, a co trzeba kliknąć w panelach. Kolejność ma znacze
 4. **Entitlements** → dodaj `pro`.
 5. **Integrations → Webhooks** → dodaj:
    - URL: `https://api-production-affb.up.railway.app/api/webhook/revenuecat`
-   - Authorization header value: wartość podana w czacie (jest już ustawiona na Railway jako `REVENUECAT_WEBHOOK_AUTH`).
+   - Authorization header value: wartość zgodna z `REVENUECAT_WEBHOOK_AUTH` w Railway.
 6. Skopiuj dwa klucze z **Project settings → API keys**:
-   - publiczny klucz Google Play (`goog_…`): wklej w czacie, Claude wpisze go do `eas.json`,
-   - klucz tajny (`sk_…`): wpisz sam na Railway w serwisie **api** jako `REVENUECAT_SECRET_KEY` (albo daj Claude'owi do ustawienia, tylko tam).
+   - publiczny klucz Google Play (`goog_…`): ustaw w środowisku EAS production jako `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY`,
+   - klucz tajny (`sk_…`): wpisz sam na Railway w serwisie **api** jako `REVENUECAT_SECRET_KEY`.
 
 ### 2. Produkty w Play Console
 
@@ -37,7 +39,7 @@ Najpierw musi być wgrana wersja aplikacji z RevenueCat (versionCode 5 albo nows
    - `monthly`, okres 1 miesiąc,
    - `yearly`, okres 1 rok, z ofertą: bezpłatny okres próbny 7 dni dla nowych klientów.
 3. Ceny (Play przeliczy resztę krajów, potem można poprawić):
-   - Polska: 19,99 zł miesięcznie, 129 zł rocznie,
+   - Polska: 19,99 zł miesięcznie, cena roczna do decyzji,
    - strefa euro: 7,99 € / 59,99 €,
    - USA: 7,99 $ / 59,99 $, Wielka Brytania: 6,99 £ / 49,99 £,
    - kraje o niższych zarobkach: ok. 50–60% tych kwot.
@@ -56,7 +58,7 @@ Najpierw musi być wgrana wersja aplikacji z RevenueCat (versionCode 5 albo nows
 
 ### 5. Nowa wersja do Play
 
-Po kroku 1 Claude zbuduje AAB (versionCode 5) z kluczem RevenueCat. Wgrywasz go do testu zamkniętego, a po teście do produkcji.
+Zbuduj podpisany AAB zgodnie z BETA-PL.md i sprawdź go na wewnętrznej ścieżce Play.
 
 ### 6. Test zakupu
 

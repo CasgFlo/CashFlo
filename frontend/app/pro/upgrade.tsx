@@ -37,20 +37,25 @@ interface PlanOption {
 
 // Why people upgrade, in their words
 const highlights = (): { icon: IconName; text: string }[] => [
-  { icon: 'cloud-upload-outline', text: t('Wgrywasz historię z banku i masz wszystko w minutę, bez przepisywania.') },
+  { icon: 'calculator-outline', text: t('Ustaw budżet i sprawdź, ile zostanie Ci dziennie po rachunkach i planowanym zakupie.') },
+  { icon: 'cloud-upload-outline', text: t('Importuj kolejne wyciągi bez limitu i sprawdzaj możliwe duplikaty.') },
   { icon: 'repeat', text: t('Widzisz, ile naprawdę kosztują Cię subskrypcje i stałe opłaty w roku.') },
   { icon: 'leaf-outline', text: t('Aplikacja pyta o nietypowe wydatki i liczy, ile udało się zaoszczędzić.') },
   { icon: 'bulb-outline', text: t('Co miesiąc dostajesz konkretne wnioski: co wzrosło i gdzie możesz odłożyć.') },
 ];
 
 function storeOptions(plans: StorePlan[]): PlanOption[] {
-  return plans.map((p) => ({
+  const month = plans.find(p => p.id === 'monthly')?.pkg.product;
+  const year = plans.find(p => p.id === 'yearly')?.pkg.product;
+  const discount = month && year && month.price > 0 && year.price > 0 && month.currencyCode === year.currencyCode
+    ? Math.floor(100 * (1 - year.price / (month.price * 12))) : 0;
+  return [...plans].sort((a, b) => Number(a.id === 'yearly') - Number(b.id === 'yearly')).map((p) => ({
     id: p.id,
     name: p.id === 'yearly' ? t('Roczny') : t('Miesięczny'),
     price: p.price,
     period: p.id === 'yearly' ? t('na rok') : t('na miesiąc'),
     note: p.id === 'yearly' && p.perMonth ? t('tylko {amount} miesięcznie', { amount: p.perMonth }) : t('Anulujesz w każdej chwili'),
-    badge: p.id === 'yearly' ? t('Najlepsza cena') : null,
+    badge: p.id === 'yearly' && discount > 0 ? t('−{n}%', { n: discount }) : null,
     trial: p.trial,
     store: p,
   }));
@@ -63,7 +68,7 @@ export default function ProUpgradeScreen() {
   const { user, refreshUser } = useAuth();
   const [plans, setPlans] = useState<PlanOption[]>(STRIPE_PURCHASES_ENABLED ? webPlans() : []);
   const [plansLoading, setPlansLoading] = useState(STORE_PURCHASES_ENABLED);
-  const [selectedId, setSelectedId] = useState<string>('yearly');
+  const [selectedId, setSelectedId] = useState<string>('monthly');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -76,7 +81,7 @@ export default function ProUpgradeScreen() {
     loadStorePlans()
       .then((found) => {
         setPlans(storeOptions(found));
-        if (found[0]) setSelectedId(found[0].id);
+        if (found[0]) setSelectedId(found.find(p => p.id === 'monthly')?.id ?? found[0].id);
       })
       .catch((e) => {
         console.log('Loading store plans failed:', e);

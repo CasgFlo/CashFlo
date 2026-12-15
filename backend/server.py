@@ -17,6 +17,8 @@ from typing import Literal
 from fastapi.responses import HTMLResponse, Response
 from starlette.concurrency import run_in_threadpool
 import calendar
+from zoneinfo import ZoneInfo
+from planner import build_plan
 import base64
 import hashlib
 import hmac
@@ -287,6 +289,7 @@ class BudgetCreate(BaseModel):
     category_limits: Optional[Dict[str, float]] = None
 
 class BudgetResponse(BaseModel):
+    plan: Optional[dict] = None
     id: str
     user_id: str
     monthly_limit: float
@@ -870,8 +873,16 @@ async def create_transaction(
 RECURRING_MAX_CATCHUP = 60
 
 
+# Shared calendar for Polish launch. Keep storage timestamps in UTC.
+BUDGET_ZONE = ZoneInfo(os.getenv("BUDGET_TIMEZONE", "Europe/Warsaw"))
+
+
+def budget_today():
+    return datetime.now(BUDGET_ZONE).date()
+
+
 def _end_of_today() -> datetime:
-    now = datetime.utcnow()
+    now = budget_today()
     return datetime(now.year, now.month, now.day, 23, 59, 59)
 
 
@@ -1083,7 +1094,7 @@ async def get_monthly_stats(
     await process_due_recurring_safely(user_id)
 
     if not year or not month:
-        now = datetime.utcnow()
+        now = budget_today()
         year, month = now.year, now.month
     start_date, end_date = month_range(year, month)
 
@@ -1351,7 +1362,7 @@ async def delete_goal(
 
 async def budget_to_response(budget: dict, current_user: dict) -> BudgetResponse:
     user_id = str(current_user["_id"])
-    now = datetime.utcnow()
+    now = budget_today()
     start, end = month_range(now.year, now.month)
     groups = await sums_by_type_and_category({"user_id": user_id, "type": "expense", "date": {"$gte": start, "$lt": end}})
     spent_by_category: Dict[str, float] = {}
@@ -1359,7 +1370,14 @@ async def budget_to_response(budget: dict, current_user: dict) -> BudgetResponse
         name = g["_id"].get("category") or "Inne"
         spent_by_category[name] = spent_by_category.get(name, 0) + g["total"]
     limits = budget.get("category_limits") or {}
+    plan = None
+    if is_pro_user(current_user) and budget.get("monthly_limit", 0) > 0:
+        bills = await db.recurring_payments.find({
+            "user_id": user_id, "active": True, "type": "expense", "next_date": {"$lt": end},
+        }).to_list(None)
+        plan = build_plan(now, budget["monthly_limit"], round(sum(spent_by_category.values()), 2), bills)
     return BudgetResponse(
+        plan=plan,
         id=str(budget["_id"]),
         user_id=user_id,
         monthly_limit=budget.get("monthly_limit", 0),
@@ -1406,6 +1424,7 @@ async def get_budget(current_user: dict = Depends(get_current_user)):
     budget = await db.budgets.find_one({"user_id": str(current_user["_id"])})
     if not budget:
         raise HTTPException(status_code=404, detail="Budget not found")
+    await process_due_recurring_safely(str(current_user["_id"]))
     return await budget_to_response(budget, current_user)
 
 
@@ -1596,7 +1615,7 @@ async def recurring_suggestions(current_user: dict = Depends(get_current_user)):
     known = {insights.merchant_key(r.get("name") or "") for r in existing} | {r["suggestion_key"] for r in existing if r.get("suggestion_key")}
     dismissed = {d["key"] for d in await db.recurring_dismissed.find({"user_id": user_id}).to_list(500)}
 
-    found = insights.detect_recurring(transactions, datetime.utcnow().date(), known, dismissed)
+    found = insights.detect_recurring(transactions, budget_today(), known, dismissed)
     return {"suggestions": found}
 
 
@@ -1623,7 +1642,7 @@ COACH_MAX_QUESTIONS = 3
 
 async def coach_state(current_user: dict, limit: int):
     user_id = str(current_user["_id"])
-    today = datetime.utcnow().date()
+    today = budget_today()
     first = today.replace(day=1)
     since = datetime(first.year - 1, 12 + first.month - 3, 1) if first.month <= 3 else datetime(first.year, first.month - 3, 1)
     transactions = await db.transactions.find(
@@ -1724,6 +1743,9 @@ async def can_import(current_user: dict) -> bool:
 
 async def load_import_session(session_id: str, user_id: str) -> dict:
     session = await db.import_sessions.find_one({"_id": to_object_id(session_id, "Import session expired"), "user_id": user_id})
+    if session and session["created_at"] <= datetime.utcnow() - timedelta(hours=2):
+        await db.import_sessions.delete_one({"_id": session["_id"], "user_id": user_id})
+        session = None
     if not session:
         raise HTTPException(status_code=404, detail="Import session expired")
     return session
@@ -1871,6 +1893,8 @@ async def import_remap(body: ImportRemapRequest, current_user: dict = Depends(ge
 async def import_commit(body: ImportCommitRequest, current_user: dict = Depends(get_current_user)):
     user_id = str(current_user["_id"])
     session = await load_import_session(body.session_id, user_id)
+    if session.get("currency", "PLN") != localization.currency_of(current_user):
+        raise HTTPException(status_code=409, detail="Currency changed. Preview the file again.")
     if not await can_import(current_user):
         raise HTTPException(status_code=403, detail=f"Free users can import {FREE_IMPORT_LIMIT} file. Upgrade to Pro for unlimited imports.")
 
@@ -1990,7 +2014,7 @@ async def monthly_report(
     """
     user_id = str(current_user["_id"])
     await process_due_recurring_safely(user_id)
-    today = datetime.utcnow().date()
+    today = budget_today()
     if not year or not month:
         year, month = today.year, today.month
     start, end = month_range(year, month)

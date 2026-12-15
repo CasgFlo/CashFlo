@@ -1,5 +1,7 @@
 # CashFlo
 
+[Android 1.1.1 — plan testów w Polsce, ceny i instrukcja wydania](docs/BETA-PL.md)
+
 Aplikacja mobilna do śledzenia wydatków, budżetu i celów oszczędnościowych.
 
 - `frontend/` – aplikacja na telefon (Expo / React Native, Expo Router)
@@ -31,6 +33,7 @@ npx expo start
 
 | Funkcja | Darmowy | Pro |
 | --- | --- | --- |
+| Plan dzienny po opłatach i symulacja zakupu | – | tak |
 | Import historii z banku (CSV) i arkuszy Excel (.xlsx) | 1 import (podgląd zawsze) | bez limitu |
 | Stałe płatności i wykrywanie subskrypcji | 3 aktywne | bez limitu |
 | Podsumowanie miesiąca | sumy, kategorie, 1 wniosek | porównania, wszystkie wnioski, porada |
@@ -42,7 +45,7 @@ Limity są sprawdzane na serwerze (`FREE_*` w `backend/server.py`).
 
 - **Import** (`backend/importer.py`): rozpoznaje kolumny po nagłówkach (mBank, ING, PKO BP, Pekao, Millennium,
   Revolut i własne arkusze), a bez nagłówków po zawartości. Kategorie dobiera z nazw sklepów, duplikaty
-  pomija. Plik jest trzymany w bazie maks. 2 godziny (`import_sessions`, indeks TTL). Import można cofnąć.
+  pomija. Podgląd wygasa po 2 godzinach, a usuwanie przebiega asynchronicznie (`import_sessions`, indeks TTL). Import można cofnąć.
 - **Stałe płatności** (`recurring_payments`): należne płatności dodają się jako transakcje przy każdym
   pobraniu danych przez aplikację (bez zadań w tle). Wykrywanie subskrypcji: `backend/insights.py`.
 - **Podsumowanie miesiąca**: `GET /api/reports/monthly?year=&month=`, teksty w `backend/insights.py`.

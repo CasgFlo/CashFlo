@@ -45,7 +45,7 @@ const pickSample = async (page) => {
 
 const report = `/report?year=${t.report_year}&month=${t.report_month}`;
 const screens = [
-  { name: '01-start', path: '/', title: 'Zobacz, <mark>dokąd</mark> idą Twoje pieniądze', sub: 'Saldo, budżet i najbliższe płatności na jednym ekranie' },
+  { name: '01-start', path: '/', title: 'Ile możesz <mark>dziś</mark> wydać?', sub: 'Po rachunkach i oszczędnościach. Jedna kwota na każdy dzień' },
   { name: '02-import', path: '/import', action: pickSample, title: 'Historia z banku <mark>w minutę</mark>', sub: 'Wgraj plik CSV lub Excel, kategorie dobiorą się same' },
   { name: '03-stale', path: '/recurring', title: 'Wszystkie <mark>subskrypcje</mark> w jednym miejscu', sub: 'Wiesz, ile naprawdę kosztują Cię w roku' },
   { name: '04-raport', path: report, title: 'Co miesiąc <mark>konkretne</mark> wnioski', sub: 'Co wzrosło, co spadło i gdzie możesz odłożyć' },

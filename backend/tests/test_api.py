@@ -432,3 +432,38 @@ def test_store_purchase_turns_pro_on_and_off(client, monkeypatch):
                     json={"event": {"type": "EXPIRATION", "app_user_id": user_id}})
     assert r.status_code == 200
     assert client.get("/api/auth/me", headers=h).json()["is_pro"] is False
+
+
+def test_plan_for_today(client):
+    h = make_user(client)
+    empty = client.get("/api/plan", headers=h).json()
+    assert empty["configured"] is False and empty["plan"] is None
+    assert client.put("/api/plan", headers=h, json={"balance": 1000}).status_code == 400  # no payday yet
+
+    client.post("/api/transactions", headers=h, json={
+        "amount": 300, "type": "expense", "category": "Zakupy", "date": noon(),
+    })
+    payday = (datetime.utcnow() + timedelta(days=10)).date()
+    saved = client.put("/api/plan", headers=h, json={"balance": 1000, "payday": payday.isoformat()})
+    assert saved.status_code == 200, saved.text
+    # The earlier expense is already in the balance
+    assert saved.json()["plan"]["left_today"] == 100
+
+    client.post("/api/transactions", headers=h, json={
+        "amount": 40, "type": "expense", "category": "Zakupy", "date": noon(),
+    })
+    client.post("/api/recurring", headers=h, json={
+        "name": "Telefon", "amount": 200, "category": "Dom i Rachunki", "next_date": noon(-3),
+    })
+    plan = client.get("/api/plan", headers=h).json()["plan"]
+    assert (plan["current"], plan["bills_total"], plan["per_day"], plan["left_today"]) == (960, 200, 80, 40)
+
+
+def test_plan_takes_payday_from_regular_income(client):
+    h = make_user(client)
+    client.post("/api/recurring", headers=h, json={
+        "name": "Pensja", "amount": 5000, "type": "income", "category": "Wypłata", "next_date": noon(-5),
+    })
+    assert client.get("/api/plan", headers=h).json()["settings"]["payday_from"] == "Pensja"
+    body = client.put("/api/plan?offset=0", headers=h, json={"balance": 1500, "set_aside": 500}).json()
+    assert (body["plan"]["days_left"], body["plan"]["left_today"]) == (5, 200)

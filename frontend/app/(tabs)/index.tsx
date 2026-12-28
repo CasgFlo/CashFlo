@@ -7,8 +7,10 @@ import { format } from 'date-fns';
 import { useTheme, ThemeColors } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
 import api from '../../utils/api';
-import { Transaction, MonthlyStats, Budget, Category, MonthlyReport, RecurringPayment, CoachOverview } from '../../utils/types';
+import { Transaction, MonthlyStats, Budget, Category, MonthlyReport, RecurringPayment, CoachOverview, PlanOverview } from '../../utils/types';
 import { CoachSection } from '../../components/CoachSection';
+import { PlanCards, PlanHero } from '../../components/PlanSection';
+import { planUrl } from '../../utils/plan';
 import { formatCurrency, formatDayLabel, formatDueDate, parseServerDate } from '../../utils/format';
 import { makeCategoryLookup, categoryColor } from '../../utils/categories';
 import { Card, SectionHeader, ProgressBar, TransactionRow, Fab, EmptyState, Button, IconBubble, tabular, space, radius } from '../../components/ui';
@@ -34,6 +36,7 @@ export default function DashboardScreen() {
   const [lastMonth, setLastMonth] = useState<MonthlyReport | null>(null);
   const [upcoming, setUpcoming] = useState<RecurringPayment[]>([]);
   const [coach, setCoach] = useState<CoachOverview | null>(null);
+  const [plan, setPlan] = useState<PlanOverview | null>(null);
 
   const styles = createStyles(colors);
   const lookup = useMemo(() => makeCategoryLookup(categories), [categories]);
@@ -67,13 +70,15 @@ export default function DashboardScreen() {
       // Extras: never block the home screen
       const today = new Date();
       const prev = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-      const [recurringRes, reportRes, coachRes] = await Promise.allSettled([
+      const [recurringRes, reportRes, coachRes, planRes] = await Promise.allSettled([
         api.get('/recurring'),
         today.getDate() <= SUMMARY_DAYS
           ? api.get(`/reports/monthly?year=${prev.getFullYear()}&month=${prev.getMonth() + 1}`)
           : Promise.resolve(null),
         api.get('/coach'),
+        api.get(planUrl()),
       ]);
+      setPlan(planRes.status === 'fulfilled' ? planRes.value.data : null);
       setCoach(coachRes.status === 'fulfilled' ? coachRes.value.data : null);
       if (recurringRes.status === 'fulfilled') {
         const weekAhead = Date.now() + 7 * 86400000;
@@ -196,31 +201,36 @@ export default function DashboardScreen() {
           </Card>
         ) : null}
 
-        {/* Balance */}
-        <View style={styles.hero}>
-          <Text style={styles.heroLabel}>{t('Twoje saldo')}</Text>
-          <Text style={[styles.heroAmount, tabular]} adjustsFontSizeToFit numberOfLines={1}>
-            {formatCurrency(stats?.balance || 0)}
-          </Text>
-          <View style={styles.heroDivider} />
-          <Text style={styles.heroMonth}>{t('W tym miesiącu ({month})', { month: monthName })}</Text>
-          <View style={styles.heroRow}>
-            <View style={styles.heroCol}>
-              <View style={styles.heroColLabelRow}>
-                <Ionicons name="arrow-down" size={14} color={colors.onPrimary} />
-                <Text style={styles.heroColLabel}>{t('Przychody')}</Text>
+        {/* How much can be spent today; the all-time balance until that is set up */}
+        {plan?.plan ? (
+          <PlanHero plan={plan.plan} />
+        ) : (
+          <View style={styles.hero}>
+            <Text style={styles.heroLabel}>{t('Twoje saldo')}</Text>
+            <Text style={[styles.heroAmount, tabular]} adjustsFontSizeToFit numberOfLines={1}>
+              {formatCurrency(stats?.balance || 0)}
+            </Text>
+            <View style={styles.heroDivider} />
+            <Text style={styles.heroMonth}>{t('W tym miesiącu ({month})', { month: monthName })}</Text>
+            <View style={styles.heroRow}>
+              <View style={styles.heroCol}>
+                <View style={styles.heroColLabelRow}>
+                  <Ionicons name="arrow-down" size={14} color={colors.onPrimary} />
+                  <Text style={styles.heroColLabel}>{t('Przychody')}</Text>
+                </View>
+                <Text style={[styles.heroColValue, tabular]} numberOfLines={1}>{formatCurrency(income)}</Text>
               </View>
-              <Text style={[styles.heroColValue, tabular]} numberOfLines={1}>{formatCurrency(income)}</Text>
-            </View>
-            <View style={styles.heroCol}>
-              <View style={styles.heroColLabelRow}>
-                <Ionicons name="arrow-up" size={14} color={colors.onPrimary} />
-                <Text style={styles.heroColLabel}>{t('Wydatki')}</Text>
+              <View style={styles.heroCol}>
+                <View style={styles.heroColLabelRow}>
+                  <Ionicons name="arrow-up" size={14} color={colors.onPrimary} />
+                  <Text style={styles.heroColLabel}>{t('Wydatki')}</Text>
+                </View>
+                <Text style={[styles.heroColValue, tabular]} numberOfLines={1}>{formatCurrency(expenses)}</Text>
               </View>
-              <Text style={[styles.heroColValue, tabular]} numberOfLines={1}>{formatCurrency(expenses)}</Text>
             </View>
           </View>
-        </View>
+        )}
+        {plan ? <PlanCards overview={plan} /> : null}
 
         {/* Last month's summary, in the first days of a new month */}
         {lastMonth ? (
@@ -268,7 +278,7 @@ export default function DashboardScreen() {
               ))}
             </Card>
           </TouchableOpacity>
-        ) : (
+        ) : plan?.plan ? null : (
           <TouchableOpacity activeOpacity={0.8} onPress={() => router.push('/budget/settings')}>
             <Card style={styles.promptCard}>
               <View style={styles.promptIcon}>

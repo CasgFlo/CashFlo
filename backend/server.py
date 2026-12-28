@@ -32,6 +32,7 @@ import stripe
 import importer
 import insights
 import coach
+import planner
 import exporter
 import localization
 
@@ -1689,6 +1690,88 @@ async def coach_answer(body: CoachAnswerRequest, current_user: dict = Depends(ge
 
     answers = await db.coach_answers.find({"user_id": user_id}).to_list(1000)
     return {"status": "ok", "savings": coach.build_savings(answers)}
+
+
+# ============= PLAN (how much can be spent today) =============
+#
+# The user types in the account balance once; transactions added later move it.
+# The payday comes from the biggest regular income, or from the date the user gives.
+
+PLAN_HISTORY_DAYS = 50  # enough for last week, the four before it and the usual pace
+
+# Minutes the phone's clock is ahead of UTC (Poland in winter: 60)
+UtcOffset = Query(default=0, ge=-720, le=840)
+
+
+class PlanUpdate(BaseModel):
+    balance: float = Field(gt=-100_000_000, lt=100_000_000)
+    set_aside: float = Field(default=0, ge=0, lt=100_000_000)
+    # Only needed when there is no regular income
+    payday: Optional[date] = None
+
+
+async def plan_response(current_user: dict, offset: int) -> dict:
+    user_id = str(current_user["_id"])
+    now = datetime.utcnow()
+    today = planner.to_local(now, offset).date()
+    recurring = await db.recurring_payments.find({"user_id": user_id, "active": True}).to_list(500)
+    settings = current_user.get("money_plan")
+
+    since = today - timedelta(days=PLAN_HISTORY_DAYS)
+    if settings:
+        since = min(since, date.fromisoformat(settings["balance_day"]))
+    transactions = await db.transactions.find(
+        {"user_id": user_id, "date": {"$gte": insights.at_noon(since) - timedelta(days=1)}},
+        {"date": 1, "created_at": 1, "amount": 1, "type": 1, "category": 1, "description": 1, "recurring_id": 1, "import_id": 1},
+    ).to_list(None)
+    for t in transactions:
+        t["date"] = planner.to_local(t["date"], offset)
+        t["created_at"] = t.get("created_at") or t["date"]
+
+    plan = planner.build_plan(settings, transactions, recurring, today) if settings else None
+    payday = planner.find_payday(recurring, (settings or {}).get("payday"), today)
+    goals = await db.goals.find({"user_id": user_id}).to_list(200)
+    return {
+        "configured": plan is not None,
+        "plan": plan,
+        "week": planner.build_week(transactions, today, is_pro=is_pro_user(current_user)),
+        # What the settings screen fills in
+        "settings": {
+            "set_aside": (settings or {}).get("set_aside"),
+            "suggested_set_aside": planner.suggested_set_aside(goals, today),
+            "payday": payday["date"].isoformat() if payday else None,
+            "payday_day": payday["anchor"] if payday else None,
+            "payday_from": payday["name"] if payday else None,
+        },
+    }
+
+
+@api_router.get("/plan")
+async def get_plan(offset: int = UtcOffset, current_user: dict = Depends(get_current_user)):
+    await process_due_recurring_safely(str(current_user["_id"]))
+    return await plan_response(current_user, offset)
+
+
+@api_router.put("/plan")
+async def save_plan(body: PlanUpdate, offset: int = UtcOffset, current_user: dict = Depends(get_current_user)):
+    """Start counting from this account balance."""
+    user_id = str(current_user["_id"])
+    # Payments due today are added first: the balance typed in now already includes them
+    await process_due_recurring_safely(user_id)
+    recurring = await db.recurring_payments.find({"user_id": user_id, "active": True}).to_list(500)
+    if body.payday is None and planner.main_income(recurring) is None:
+        raise HTTPException(status_code=400, detail="Payday is required")
+    now = datetime.utcnow()
+    settings = {
+        "balance": round(body.balance, 2),
+        "balance_at": now,
+        "balance_day": planner.to_local(now, offset).date().isoformat(),
+        "set_aside": round(body.set_aside, 2),
+        "payday": body.payday.isoformat() if body.payday else None,
+    }
+    await db.users.update_one({"_id": current_user["_id"]}, {"$set": {"money_plan": settings}})
+    current_user["money_plan"] = settings
+    return await plan_response(current_user, offset)
 
 
 # ============= IMPORT (bank statements and spreadsheets) =============

@@ -80,7 +80,11 @@ await shoot(t.pro, '14-add-subscription', '/transaction/add', {
   },
 });
 
+await shoot(t.pro, '15-plan-settings', '/plan/settings', { height: 1000 });
+
 // Free user
+await shoot(t.free, '16-home-warning', '/', { height: 1100 });
+await shoot(t.free, '17-plan-settings-payday', '/plan/settings', { height: 1100 });
 await shoot(t.free, '20-report-free', report, { height: 1700 });
 await shoot(t.free, '21-pro-upgrade', '/pro/upgrade', { height: 1900 });
 await shoot(t.free, '22-budget-free', '/budget/settings', { height: 1100 });
@@ -103,6 +107,9 @@ await shoot(t.en, '38-en-goals', '/goals', { ...en, height: 900 });
 await shoot(t.en_free, '39-en-pro-upgrade', '/pro/upgrade', { ...en, height: 2000 });
 await shoot(t.en, '40-en-privacy', '/privacy', { ...en, height: 1600 });
 await shoot(t.en, '41-en-home-dark', '/', { ...en, dark: true });
+
+await shoot(t.en, '42-en-plan-settings', '/plan/settings', { ...en, height: 1000 });
+await shoot(t.en_free, '43-en-home-start', '/', { ...en, height: 1100 });
 
 await browser.close();
 fs.writeFileSync('shots/problems.txt', problems.join('\n') || 'none');

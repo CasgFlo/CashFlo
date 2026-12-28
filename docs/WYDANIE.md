@@ -13,6 +13,18 @@ Co jest gotowe w kodzie, a co trzeba kliknąć w panelach. Kolejność ma znacze
 - Regulamin i polityka prywatności w aplikacji i na stronie, po polsku i angielsku. `cashflo.cash/privacy` i `cashflo.cash/delete-account` są teraz po angielsku.
 - Bez klucza RevenueCat ekran Pro pokazuje „Zakup Pro pojawi się wkrótce”, więc aplikacja działa także przed konfiguracją sklepu.
 
+- „Ile możesz dziś wydać”: stan konta minus rachunki i oszczędności, podzielone na dni do wypłaty; ostrzeżenie, gdy w tym tempie zabraknie pieniędzy, i porównanie tygodnia. Obliczenia: `backend/planner.py`, API: `GET/PUT /api/plan`.
+
+## Hasło i opis po polsku
+
+Reklamujemy Cashflo jako **asystenta budżetu**. Nie piszemy „doradca” ani „porady finansowe”: w deklaracji funkcji finansowych Google Play jest osobna pozycja „Financial advice”, a Cashflo tylko liczy na danych użytkownika.
+
+**Nazwa (30 znaków):** Cashflo: asystent budżetu
+
+**Krótki opis (80 znaków):** Zobacz, ile możesz dziś wydać, żeby starczyło na rachunki i oszczędności.
+
+**Pierwszy akapit pełnego opisu (reszta bez zmian):** Cashflo mówi Ci, ile możesz dziś wydać. Podajesz stan konta, a aplikacja odejmuje rachunki i to, co chcesz odłożyć. Gdy wydajesz za szybko, ostrzega, że zabraknie Ci do wypłaty. Bez logowania do banku.
+
 ## Do zrobienia przez Dawida
 
 ### 1. RevenueCat (ok. 20 minut)
@@ -64,14 +76,16 @@ W Play Console → **Ustawienia → Testowanie licencji** dodaj swój adres Gmai
 
 ## Opis sklepu po angielsku
 
-**Nazwa (30 znaków):** Cashflo: Budget & Subscriptions
+**Nazwa (30 znaków):** Cashflo: Budget Assistant
 
-**Krótki opis (80 znaków):** See where your money goes and what your subscriptions really cost you a year.
+**Krótki opis (80 znaków):** See how much you can spend today and still cover your bills and savings.
 
 **Pełny opis:**
 
-Cashflo shows you where your money goes, without bank logins or spreadsheets.
+Cashflo tells you how much you can spend today, without bank logins or spreadsheets.
 
+• One number a day. Enter your balance, and Cashflo takes off your bills and savings and splits the rest until payday.
+• A warning in time. If you spend too fast, you'll know you're going to run short before it happens.
 • Import your bank history in a minute. Upload a CSV or Excel file from your bank and Cashflo sorts it into categories for you.
 • See what subscriptions really cost. Netflix, Spotify, the gym, your phone plan: Cashflo adds them up for the whole year and spots payments that repeat.
 • Answer a few smart questions. When a category suddenly costs more, or you pay for four streaming services, Cashflo asks about it. Cancel what you don't use and watch the "Saved with Cashflo" counter grow.

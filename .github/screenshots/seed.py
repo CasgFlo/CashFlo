@@ -122,6 +122,17 @@ httpx.post(f"{API}/recurring", headers=emma, json={
 }).raise_for_status()
 httpx.post(f"{API}/budget", headers=emma, json={"monthly_limit": 2200, "category_limits": {"Food & Drinks": 400}}).raise_for_status()
 
+# Amount for today: salary on the 1st; the free account has a payday typed in and spends too fast
+for h, name, amount, category, balance, aside in (
+    (pro, "Pensja", 5200, "Wypłata", 1380, 300), (emma, "ACME Ltd salary", 2650, "Salary", 640, 150),
+):
+    httpx.post(f"{API}/recurring", headers=h, json={
+        "name": name, "amount": amount, "type": "income", "category": category, "next_date": at(month_start(-1)),
+    }).raise_for_status()
+    httpx.put(f"{API}/plan", headers=h, json={"balance": balance, "set_aside": aside}).raise_for_status()
+in_12_days = today + timedelta(days=12)
+httpx.put(f"{API}/plan", headers=free, json={"balance": 560, "payday": in_12_days.isoformat()}).raise_for_status()
+
 prev = month_start(1)
 json.dump({
     "pro": pro["Authorization"][7:],

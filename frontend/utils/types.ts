@@ -259,3 +259,47 @@ export interface CoachOverview {
   locked_count: number;
   savings: CoachSavings;
 }
+
+/** How much can be spent today (GET /plan). Days are "YYYY-MM-DD". */
+export interface SpendingPlan {
+  today: string;
+  status: 'ok' | 'over' | 'short';
+  left_today: number;
+  over_today: number;
+  per_day: number;
+  tomorrow_per_day: number | null; // null when payday is tomorrow
+  spent_today: number;
+  days_left: number;
+  payday: string;
+  current: number;
+  bills_total: number;
+  bills: { name: string; amount: number; date: string }[];
+  reserved: number;
+  free: number;
+  covers_bills: boolean;
+  balance_stale: boolean;
+  forecast: { pace: number; left_at_payday: number; runs_out: string | null } | null;
+}
+
+export interface WeekSummary {
+  from: string;
+  to: string;
+  spent: number;
+  usual: number;
+  difference: number;
+  top: { category: string; extra: number } | null;
+  locked: boolean;
+}
+
+export interface PlanOverview {
+  configured: boolean;
+  plan: SpendingPlan | null;
+  week: WeekSummary | null;
+  settings: {
+    set_aside: number | null;
+    suggested_set_aside: number;
+    payday: string | null;
+    payday_day: number | null;
+    payday_from: string | null; // name of the regular income the payday comes from
+  };
+}

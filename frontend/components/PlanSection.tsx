@@ -98,7 +98,8 @@ export function PlanNotice({ plan }: { plan: SpendingPlan }) {
   const router = useRouter();
   const styles = createStyles(colors);
   const { forecast } = plan;
-  const enough = plan.tomorrow_per_day ?? plan.per_day;
+  // The same amount as in the hero, unless today's is already spent
+  const enough = plan.status === 'over' ? plan.tomorrow_per_day ?? 0 : plan.per_day;
 
   if (forecast?.runs_out) {
     return (

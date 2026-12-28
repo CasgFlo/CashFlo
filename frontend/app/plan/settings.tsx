@@ -162,7 +162,7 @@ export default function PlanSettingsScreen() {
             <View style={styles.box}>
               <Text style={styles.boxLabel}>{t('Dzień miesiąca, w którym dostajesz wypłatę')}</Text>
               <TextInput
-                style={[styles.input, styles.dayInput, tabular]}
+                style={[styles.dayInput, tabular]}
                 value={paydayDay}
                 onChangeText={(value) => {
                   setPaydayDay(value.replace(/\D/g, '').slice(0, 2));
@@ -212,7 +212,7 @@ const createStyles = (colors: ThemeColors) =>
     boxLabel: { flex: 1, fontSize: 15, color: colors.text, paddingVertical: space.md },
     input: { flex: 1, minWidth: 0, fontSize: 20, fontWeight: '700', color: colors.text, paddingVertical: 12 },
     big: { fontSize: 28, fontWeight: '800' },
-    dayInput: { flex: 0, width: 56, textAlign: 'right' },
+    dayInput: { width: 56, fontSize: 20, fontWeight: '700', color: colors.text, paddingVertical: 12, textAlign: 'right' },
     currency: { fontSize: 18, fontWeight: '700', color: colors.textSecondary },
     hint: { fontSize: 13, color: colors.textSecondary, lineHeight: 18, marginTop: space.sm },
     errorText: { color: colors.error, fontSize: 14, marginTop: space.md },

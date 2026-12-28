@@ -122,6 +122,11 @@ httpx.post(f"{API}/recurring", headers=emma, json={
 }).raise_for_status()
 httpx.post(f"{API}/budget", headers=emma, json={"monthly_limit": 2200, "category_limits": {"Food & Drinks": 400}}).raise_for_status()
 
+# The last four weeks always have everyday spending, whatever the day of the month
+for h, food, shops in ((pro, "Jedzenie i Picie", ("Biedronka", "Lidl")), (free, "Jedzenie i Picie", ("Żabka", "Lidl")), (emma, "Food & Drinks", ("Tesco", "Aldi"))):
+    for n in range(1, 29, 2):
+        add(h, random.uniform(20, 45) * (1.6 if n < 8 else 1), food, random.choice(shops), today - timedelta(days=n))
+
 # Amount for today: salary on the 1st; the free account has a payday typed in and spends too fast
 for h, name, amount, category, balance, aside in (
     (pro, "Pensja", 5200, "Wypłata", 1380, 300), (emma, "ACME Ltd salary", 2650, "Salary", 640, 150),
@@ -131,7 +136,7 @@ for h, name, amount, category, balance, aside in (
     }).raise_for_status()
     httpx.put(f"{API}/plan", headers=h, json={"balance": balance, "set_aside": aside}).raise_for_status()
 in_12_days = today + timedelta(days=12)
-httpx.put(f"{API}/plan", headers=free, json={"balance": 560, "payday": in_12_days.isoformat()}).raise_for_status()
+httpx.put(f"{API}/plan", headers=free, json={"balance": 2350, "payday": in_12_days.isoformat()}).raise_for_status()
 
 prev = month_start(1)
 json.dump({

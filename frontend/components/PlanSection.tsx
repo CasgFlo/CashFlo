@@ -1,18 +1,12 @@
-import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, TextInput, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useTheme, ThemeColors } from '../contexts/ThemeContext';
 import { PlanOverview, SpendingPlan, WeekSummary } from '../utils/types';
-import { formatCurrency, formatShortDate } from '../utils/format';
-import { t, plural } from '../utils/i18n';
-import { Card, tabular, space, radius } from './ui';
-
-/** "2026-12-31" as a day in the phone's calendar (no time zone shifts). */
-const parseDay = (value: string) => {
-  const [y, m, d] = value.split('-').map(Number);
-  return new Date(y, m - 1, d, 12);
-};
+import { formatCurrency, formatShortDate, parseAmount, parseDay, sanitizeAmountInput } from '../utils/format';
+import { t, plural, currencySymbol } from '../utils/i18n';
+import { Card, ProBadge, tabular, space, radius } from './ui';
 
 /** Rounded down, so the app never promises more than there is. */
 const spendable = (amount: number) => formatCurrency(amount >= 10 ? Math.floor(amount) : amount, { hideZeroDecimals: true });
@@ -191,11 +185,66 @@ export function WeekCard({ week }: { week: WeekSummary }) {
   );
 }
 
+/** "Can I buy this?": what a purchase would do to the daily amount. Nothing is saved. */
+export function PurchaseCheck({ plan, isPro }: { plan: SpendingPlan; isPro: boolean }) {
+  const { colors } = useTheme();
+  const router = useRouter();
+  const styles = createStyles(colors);
+  const [open, setOpen] = useState(false);
+  const [price, setPrice] = useState('');
+  if (plan.status === 'short') return null;
+
+  const amount = parseAmount(price);
+  const left = plan.free - amount;
+  const daysAfter = Math.max(plan.days_left - 1, 1);
+  let answer: string | null = null;
+  if (Number.isFinite(amount) && amount > 0) {
+    if (left < 0) answer = t('Lepiej poczekać do wypłaty: zabraknie {amount}.', { amount: rounded(-left) });
+    else if (plan.days_left === 1) answer = t('Zmieści się. Do wypłaty zostanie {amount}.', { amount: spendable(left) });
+    else answer = t('Zmieści się. Od jutra zostanie {amount} dziennie.', { amount: spendable(left / daysAfter) });
+  }
+
+  return (
+    <Card>
+      <TouchableOpacity
+        style={styles.row}
+        onPress={() => (isPro ? setOpen(!open) : router.push('/pro/upgrade'))}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+      >
+        <Ionicons name="cart-outline" size={20} color={colors.primary} />
+        <Text style={styles.noticeTitle}>{t('Czy mogę to kupić?')}</Text>
+        {isPro ? <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textLight} /> : <ProBadge />}
+      </TouchableOpacity>
+      {open ? (
+        <>
+          <View style={styles.priceBox}>
+            <TextInput
+              style={[styles.priceInput, tabular]}
+              value={price}
+              onChangeText={(value) => setPrice(sanitizeAmountInput(value))}
+              placeholder="0"
+              placeholderTextColor={colors.textLight}
+              keyboardType="decimal-pad"
+              accessibilityLabel={t('Cena')}
+            />
+            <Text style={styles.muted}>{currencySymbol()}</Text>
+          </View>
+          <Text accessibilityLiveRegion="polite" style={[styles.text, answer !== null && left < 0 && { color: colors.error }]}>
+            {answer ?? t('Wpisz cenę. Niczego nie zapiszemy.')}
+          </Text>
+        </>
+      ) : null}
+    </Card>
+  );
+}
+
 /** Everything on the home screen that comes from GET /plan, apart from the hero. */
-export function PlanCards({ overview }: { overview: PlanOverview }) {
+export function PlanCards({ overview, isPro }: { overview: PlanOverview; isPro: boolean }) {
   return (
     <>
       {overview.plan ? <PlanNotice plan={overview.plan} /> : <PlanPrompt />}
+      {overview.plan ? <PurchaseCheck plan={overview.plan} isPro={isPro} /> : null}
       {overview.week ? <WeekCard week={overview.week} /> : null}
     </>
   );
@@ -228,6 +277,15 @@ const createStyles = (colors: ThemeColors) =>
     noticeTitle: { flex: 1, fontSize: 15, fontWeight: '700', color: colors.text, marginLeft: 6 },
     text: { fontSize: 14, color: colors.text, lineHeight: 20, marginTop: space.sm },
     muted: { fontSize: 13, color: colors.textSecondary, lineHeight: 18 },
+    priceBox: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: colors.surfaceAlt,
+      borderRadius: radius.md,
+      paddingHorizontal: space.lg,
+      marginTop: space.md,
+    },
+    priceInput: { flex: 1, minWidth: 0, fontSize: 22, fontWeight: '800', color: colors.text, paddingVertical: 10 },
     weekAmount: { fontSize: 24, fontWeight: '800', color: colors.text, marginTop: space.sm },
     link: { fontSize: 14, fontWeight: '600', color: colors.primary, marginTop: space.sm },
   });

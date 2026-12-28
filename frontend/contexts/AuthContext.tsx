@@ -123,7 +123,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
-  const refreshUser = async () => {
+  const refreshUser = React.useCallback(async () => {
     try {
       const token = await AsyncStorage.getItem('authToken');
       if (token) {
@@ -133,7 +133,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     } catch (error) {
       console.log('Refresh user failed:', error);
     }
-  };
+  }, []);
 
   return (
     <AuthContext.Provider

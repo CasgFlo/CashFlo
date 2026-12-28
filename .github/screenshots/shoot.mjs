@@ -80,6 +80,14 @@ await shoot(t.pro, '14-add-subscription', '/transaction/add', {
   },
 });
 
+await shoot(t.pro, '18-purchase-check', '/', {
+  height: 1100,
+  action: async (page) => {
+    await page.getByText('Czy mogę to kupić?').click();
+    await page.getByPlaceholder('0').fill('400');
+    await page.waitForTimeout(500);
+  },
+});
 await shoot(t.pro, '15-plan-settings', '/plan/settings', { height: 1000 });
 
 // Free user

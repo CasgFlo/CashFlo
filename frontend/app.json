@@ -3,7 +3,7 @@
     "name": "CashFlo",
     "slug": "cashflo-mobile",
     "owner": "cashflodawid",
-    "version": "1.1.0",
+    "version": "1.1.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "cashflo",
@@ -39,7 +39,7 @@
         "CAMERA"
       ],
       "package": "cash.cashflo.mobile",
-      "versionCode": 5,
+      "versionCode": 6,
       "edgeToEdgeEnabled": true,
       "intentFilters": [
         {

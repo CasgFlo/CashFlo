@@ -57,6 +57,8 @@ export interface Goal {
 }
 
 export interface Budget {
+  // All money fields inside plan are integer minor units.
+  plan?: { as_of: string; days: number; left: number; daily: number; reserved: number; count: number } | null;
   id: string;
   user_id: string;
   monthly_limit: number;

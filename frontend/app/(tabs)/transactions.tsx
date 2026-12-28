@@ -9,7 +9,7 @@ import api from '../../utils/api';
 import { Transaction, Category } from '../../utils/types';
 import { formatCurrency, formatDayLabel, parseServerDate } from '../../utils/format';
 import { makeCategoryLookup } from '../../utils/categories';
-import { LargeTitle, SegmentedControl, TransactionRow, Fab, EmptyState, tabular, space, radius } from '../../components/ui';
+import { LargeTitle, SegmentedControl, TransactionRow, Button, EmptyState, tabular, space, radius } from '../../components/ui';
 import { t } from '../../utils/i18n';
 
 const PAGE_SIZE = 50;
@@ -38,13 +38,13 @@ export default function TransactionsScreen() {
   const styles = createStyles(colors);
   const lookup = useMemo(() => makeCategoryLookup(categories), [categories]);
 
-  const fetchPage = async (activeFilter: Filter, skip: number) => {
+  const fetchPage = useCallback(async (activeFilter: Filter, skip: number) => {
     const typeParam = activeFilter === 'all' ? '' : `&type=${activeFilter}`;
     const response = await api.get(`/transactions?limit=${PAGE_SIZE}&skip=${skip}${typeParam}`);
     return response.data as Transaction[];
-  };
+  }, []);
 
-  const loadFirstPage = async (activeFilter: Filter) => {
+  const loadFirstPage = useCallback(async (activeFilter: Filter) => {
     try {
       const [page, categoriesRes] = await Promise.all([fetchPage(activeFilter, 0), api.get('/categories')]);
       setTransactions(page);
@@ -58,13 +58,13 @@ export default function TransactionsScreen() {
       setLoading(false);
       setRefreshing(false);
     }
-  };
+  }, [fetchPage]);
 
   // Refresh when the screen comes into focus or the filter changes
   useFocusEffect(
     useCallback(() => {
       loadFirstPage(filter);
-    }, [filter])
+    }, [filter, loadFirstPage])
   );
 
   const loadMore = async () => {
@@ -210,7 +210,8 @@ export default function TransactionsScreen() {
         }
       />
 
-      <Fab onPress={() => router.push('/transaction/add')} label={t('Dodaj transakcję')} />
+      <Button icon="add" title={t('Dodaj transakcję')} onPress={() => router.push('/transaction/add')}
+        style={{ marginHorizontal: space.lg, marginVertical: space.sm }} />
     </View>
   );
 }
@@ -218,7 +219,7 @@ export default function TransactionsScreen() {
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: colors.background },
-    content: { paddingHorizontal: space.lg, paddingBottom: 120 },
+    content: { paddingHorizontal: space.lg, paddingBottom: space.lg },
     errorText: { color: colors.error, fontSize: 14, marginTop: space.md },
     importButton: {
       flexDirection: 'row',

@@ -9,9 +9,11 @@ import { t } from '../../utils/i18n';
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
 function tabIcon(active: IconName, inactive: IconName) {
-  return ({ color, focused }: { color: string; focused: boolean }) => (
-    <Ionicons name={focused ? active : inactive} size={24} color={color} />
-  );
+  return function TabIcon({ color, focused }: { color: string; focused: boolean }) {
+    return (
+      <Ionicons name={focused ? active : inactive} size={24} color={color} />
+    );
+  };
 }
 
 export default function TabLayout() {
@@ -49,11 +51,11 @@ export default function TabLayout() {
       />
       <Tabs.Screen
         name="transactions"
-        options={{ title: t('Transakcje'), tabBarIcon: tabIcon('list', 'list-outline') }}
+        options={{ title: t('Transakcje'), tabBarLabel: t('Historia'), tabBarIcon: tabIcon('list', 'list-outline') }}
       />
       <Tabs.Screen
         name="stats"
-        options={{ title: t('Statystyki'), tabBarIcon: tabIcon('pie-chart', 'pie-chart-outline') }}
+        options={{ title: t('Statystyki'), tabBarLabel: t('Analizy'), tabBarIcon: tabIcon('pie-chart', 'pie-chart-outline') }}
       />
       <Tabs.Screen
         name="goals"

@@ -13,7 +13,7 @@ Co jest gotowe w kodzie, a co trzeba kliknąć w panelach. Kolejność ma znacze
 - Regulamin i polityka prywatności w aplikacji i na stronie, po polsku i angielsku. `cashflo.cash/privacy` i `cashflo.cash/delete-account` są teraz po angielsku.
 - Bez klucza RevenueCat ekran Pro pokazuje „Zakup Pro pojawi się wkrótce”, więc aplikacja działa także przed konfiguracją sklepu.
 
-- „Ile możesz dziś wydać”: stan konta minus rachunki i oszczędności, podzielone na dni do wypłaty; ostrzeżenie, gdy w tym tempie zabraknie pieniędzy, i porównanie tygodnia. Obliczenia: `backend/planner.py`, API: `GET/PUT /api/plan`.
+- „Ile możesz dziś wydać”: stan konta minus rachunki i oszczędności, podzielone na dni do wypłaty; ostrzeżenie, gdy w tym tempie zabraknie pieniędzy, i porównanie tygodnia. Obliczenia: `backend/spending.py`, API: `GET/PUT /api/plan`.
 
 ## Hasło i opis po polsku
 

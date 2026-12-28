@@ -6,7 +6,7 @@ from datetime import date, datetime, timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from planner import (  # noqa: E402
+from spending import (  # noqa: E402
     bills_before,
     build_plan,
     build_week,

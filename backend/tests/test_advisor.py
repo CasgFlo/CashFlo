@@ -142,6 +142,24 @@ def test_checking_a_purchase_needs_pro():
     assert answer(questions[0], f)["intent"] == "answer"
 
 
+def test_running_out_before_payday_comes_first():
+    plan = {**PLAN, "payday": "2026-12-30", "forecast": {"pace": 130, "left_at_payday": -400, "runs_out": "2026-12-27"}}
+    steps = build_steps(facts(plan=plan))
+    assert steps[0]["key"] == "pace:2026-12-30"
+    assert steps[0]["title"].replace(NBSP, " ") == "Zwolnij do 90 zł dziennie"
+    assert "27.12" in steps[0]["text"]
+    assert "save" not in keys(steps)
+    # Put off, it stays away until the next pay period
+    assert "pace:2026-12-30" not in keys(build_steps(facts(plan=plan), ["pace:2026-12-30"]))
+
+
+def test_when_the_bills_do_not_fit():
+    plan = {**PLAN, "free": -250, "status": "short", "payday": "2026-12-30", "forecast": None, "covers_bills": False}
+    assert build_steps(facts(plan=plan))[0]["action"]["to"] == "/recurring"
+    step = build_steps(facts(plan={**plan, "covers_bills": True}, set_aside=300))[0]
+    assert step["title"].replace(NBSP, " ") == "Odłóż w tym miesiącu o 250 zł mniej"
+
+
 def test_a_category_with_a_limit_is_not_suggested_again():
     rows = history(income=2500) + [tx(m, 12, 300, "Transport", "Orlen") for m in (9, 10, 11)]
     f = facts(rows, budget={"monthly_limit": 3000, "category_limits": {"Jedzenie i Picie": 900}})

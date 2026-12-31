@@ -361,6 +361,32 @@ def build_steps(facts: dict, dismissed: Sequence[str] = (), lang: str = "pl", cu
               "The fastest start: a file from your bank instead of typing. After that you will see where the money goes."),
             _route(T("Wybierz plik", "Choose file"), "/import"))
 
+    # Money may run out before payday: that comes before any long-term plan. The key holds the payday,
+    # so a tip put off now comes back with the next pay period.
+    plan = facts["plan"] or {}
+    forecast = plan.get("forecast") or {}
+    in_trouble = plan.get("status") == "short" or bool(forecast.get("runs_out"))
+    if plan.get("status") == "short":
+        missing = m(-plan["free"])
+        if plan.get("covers_bills") and facts["set_aside"]:
+            add(f"short:{plan['payday']}", "alert-circle", T(f"Odłóż w tym miesiącu o {missing} mniej", f"Save {missing} less this month"),
+                T("Na rachunki wystarczy, ale nie na całe oszczędności. Lepiej odłożyć mniej, niż pożyczać przed wypłatą.",
+                  "There is enough for the bills but not for all the savings. Saving less beats borrowing before payday."),
+                _route(T("Zmień kwotę", "Change the amount"), "/plan/settings"))
+        else:
+            add(f"short:{plan['payday']}", "alert-circle", T(f"Do wypłaty brakuje {missing}", f"{missing} short until payday"),
+                T("Rachunki są większe niż stan konta. Sprawdź, którą płatność da się przesunąć, i zadzwoń przed terminem.",
+                  "The bills are bigger than your balance. See which payment can wait and call before it is due."),
+                _route(T("Zobacz rachunki", "See the bills"), "/recurring"))
+    elif forecast.get("runs_out"):
+        # The same amount as on the home screen, unless today's is already spent
+        enough = (plan.get("tomorrow_per_day") or 0) if plan["status"] == "over" else plan["per_day"]
+        day = date.fromisoformat(forecast["runs_out"])
+        add(f"pace:{plan['payday']}", "speedometer", T(f"Zwolnij do {m(math.floor(enough))} dziennie", f"Slow down to {m(math.floor(enough))} a day"),
+            T(f"Zwykle wydajesz ok. {m(forecast['pace'])} dziennie. W tym tempie pieniądze skończą się {day:%d.%m}, przed wypłatą.",
+              f"You usually spend about {m(forecast['pace'])} a day. At this pace the money runs out on {day:%d/%m}, before payday."),
+            _route(T("Zobacz wydatki", "See spending"), "/stats"))
+
     # Spending more than comes in: nothing else matters as much
     if surplus is not None and surplus < 0 and cut:
         add("deficit", "alert-circle", T(f"Zetnij wydatki o {m(-surplus)} miesięcznie", f"Cut spending by {m(-surplus)} a month"),
@@ -400,7 +426,7 @@ def build_steps(facts: dict, dismissed: Sequence[str] = (), lang: str = "pl", cu
             _route(T("Utwórz cel", "Create goal"), "/goal/add", name=T("Poduszka finansowa", "Emergency fund"), target=_plain(facts["cushion_target"])))
 
     saving = safe_saving(facts)
-    if saving >= 50 and facts["set_aside"] < saving * 0.8 and facts["plan"] is not None:
+    if saving >= 50 and facts["set_aside"] < saving * 0.8 and facts["plan"] is not None and not in_trouble:
         text = (T(f"Zwykle zostaje {m(surplus)}. Teraz odkładasz {m(facts['set_aside'])}. Pieniądze odłożone od razu po wypłacie nie znikają po drodze.",
                   f"You usually have {m(surplus)} left and put away {m(facts['set_aside'])}. Money saved right after payday doesn't slip away.") if facts["set_aside"] else
                 T(f"Zwykle zostaje {m(surplus)}. Pieniądze odłożone od razu po wypłacie nie znikają po drodze.",

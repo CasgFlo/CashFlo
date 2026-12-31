@@ -140,7 +140,7 @@ export default function MoreScreen() {
       disabled={!onPress}
       activeOpacity={0.7}
       accessibilityRole={on === undefined ? 'button' : 'switch'}
-      accessibilityState={on === undefined ? undefined : { checked: on }}
+      aria-checked={on}
       accessibilityLabel={on === undefined ? undefined : title}
     >
       <View style={[styles.rowIcon, { backgroundColor: (tint || colors.primaryText) + '1A' }]}>

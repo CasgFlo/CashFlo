@@ -16,6 +16,8 @@ import {
   Modal,
   ScrollView,
   Pressable,
+  Platform,
+  Switch,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { BRAND_FONT } from './brand';
@@ -238,6 +240,23 @@ export function Chip({
       {icon ? <Ionicons name={icon} size={16} color={selected ? '#FFFFFF' : tint} style={{ marginRight: 6 }} /> : null}
       <Text style={[styles.chipText, { color: selected ? '#FFFFFF' : colors.text }]}>{label}</Text>
     </TouchableOpacity>
+  );
+}
+
+/** An on/off switch in the app's colours. `label` is read aloud by screen readers. */
+export function Toggle({ value, onChange, label, danger }: { value: boolean; onChange?: (value: boolean) => void; label: string; danger?: boolean }) {
+  const { colors } = useTheme();
+  // The browser version has its own name for the colour of a switched-on knob
+  const web = Platform.OS === 'web' ? ({ activeThumbColor: '#FFFFFF' } as object) : null;
+  return (
+    <Switch
+      value={value}
+      onValueChange={onChange}
+      trackColor={{ false: colors.border, true: danger ? colors.error : colors.primary }}
+      thumbColor="#FFFFFF"
+      accessibilityLabel={label}
+      {...web}
+    />
   );
 }
 

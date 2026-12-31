@@ -1,12 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Switch, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Constants from 'expo-constants';
 import { useTheme, ThemeColors } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
-import { LargeTitle, Card, ProBadge, Sheet, ListRow, space, radius } from '../../components/ui';
+import { LargeTitle, Card, ProBadge, Sheet, ListRow, Toggle, space, radius } from '../../components/ui';
 import { confirmAction, showMessage } from '../../utils/confirm';
 import { openSubscriptionPortal, planName, ProPlan, STRIPE_PURCHASES_ENABLED } from '../../utils/payments';
 import { apiErrorMessage, isProLimitError } from '../../utils/format';
@@ -74,16 +74,6 @@ export default function MoreScreen() {
     }
   };
 
-  const toggle = (value: boolean, onChange: () => void, label: string) => (
-    <Switch
-      value={value}
-      onValueChange={onChange}
-      trackColor={{ false: colors.border, true: colors.primary }}
-      thumbColor="#FFFFFF"
-      accessibilityLabel={label}
-    />
-  );
-
   const handleLogout = () => {
     confirmAction(t('Wyloguj się'), t('Czy na pewno chcesz się wylogować?'), t('Wyloguj'), async () => {
       await logout();
@@ -133,6 +123,7 @@ export default function MoreScreen() {
     right,
     first,
     tint,
+    on,
   }: {
     icon: IconName;
     title: string;
@@ -141,12 +132,16 @@ export default function MoreScreen() {
     right?: React.ReactNode;
     first?: boolean;
     tint?: string;
+    on?: boolean; // makes the whole row a switch
   }) => (
     <TouchableOpacity
       style={[styles.row, !first && styles.rowDivider]}
       onPress={onPress}
       disabled={!onPress}
       activeOpacity={0.7}
+      accessibilityRole={on === undefined ? 'button' : 'switch'}
+      accessibilityState={on === undefined ? undefined : { checked: on }}
+      accessibilityLabel={on === undefined ? undefined : title}
     >
       <View style={[styles.rowIcon, { backgroundColor: (tint || colors.primaryText) + '1A' }]}>
         <Ionicons name={icon} size={18} color={tint || colors.primaryText} />
@@ -155,7 +150,12 @@ export default function MoreScreen() {
         <Text style={styles.rowTitle}>{title}</Text>
         {subtitle ? <Text style={styles.rowSubtitle}>{subtitle}</Text> : null}
       </View>
-      {right !== undefined ? right : onPress ? <Ionicons name="chevron-forward" size={18} color={colors.textLight} /> : null}
+      {on !== undefined ? (
+        // The row takes the tap, so it isn't counted twice
+        <View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+          <Toggle value={on} label={title} />
+        </View>
+      ) : right !== undefined ? right : onPress ? <Ionicons name="chevron-forward" size={18} color={colors.textLight} /> : null}
     </TouchableOpacity>
   );
 
@@ -248,7 +248,7 @@ export default function MoreScreen() {
           subtitle={t('Kropki zamiast kwot, gdy ktoś patrzy na ekran')}
           first
           onPress={() => setAmountsHidden(!amountsHidden)}
-          right={toggle(amountsHidden, () => setAmountsHidden(!amountsHidden), t('Ukryj kwoty'))}
+          on={amountsHidden}
         />
         {LOCK_AVAILABLE ? (
           <Row
@@ -256,7 +256,7 @@ export default function MoreScreen() {
             title={t('Blokada aplikacji')}
             subtitle={t('Odcisk palca, twarz albo PIN telefonu')}
             onPress={toggleLock}
-            right={toggle(lock, toggleLock, t('Blokada aplikacji'))}
+            on={lock}
           />
         ) : null}
       </Card>
@@ -271,14 +271,14 @@ export default function MoreScreen() {
               subtitle={t('O 20:00, jeśli danego dnia nic nie dodasz')}
               first
               onPress={() => toggleReminder('daily')}
-              right={toggle(reminders.daily, () => toggleReminder('daily'), t('Dopisz wydatki'))}
+              on={reminders.daily}
             />
             <Row
               icon="notifications-outline"
               title={t('Nadchodzące rachunki')}
               subtitle={t('Dzień wcześniej o 18:00')}
               onPress={() => toggleReminder('bills')}
-              right={toggle(reminders.bills, () => toggleReminder('bills'), t('Nadchodzące rachunki'))}
+              on={reminders.bills}
             />
           </Card>
         </>
@@ -291,7 +291,7 @@ export default function MoreScreen() {
           title={t('Tryb ciemny')}
           first
           onPress={toggleTheme}
-          right={toggle(isDark, toggleTheme, t('Tryb ciemny'))}
+          on={isDark}
         />
         <Row
           icon="language-outline"

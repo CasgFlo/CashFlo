@@ -10,7 +10,7 @@ import { advisorUrl } from '../../utils/plan';
 import { AdvisorOverview, Goal } from '../../utils/types';
 import { formatCurrency } from '../../utils/format';
 import { AskBar, ChecksCard, MainStep, StepRow } from '../../components/Advisor';
-import { Card, EmptyState, LargeTitle, LockedCard, ProgressBar, SectionHeader, tabular, radius, space } from '../../components/ui';
+import { Card, EmptyState, LargeTitle, LockedCard, ProgressBar, SectionHeader, tabular, space } from '../../components/ui';
 import { t, plural } from '../../utils/i18n';
 
 export default function AdvisorScreen() {

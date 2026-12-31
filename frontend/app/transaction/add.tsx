@@ -10,7 +10,6 @@ import {
   Platform,
   Alert,
   ActivityIndicator,
-  Switch,
   Image,
   Modal,
 } from 'react-native';
@@ -29,7 +28,7 @@ import { promptPro } from '../../utils/pro';
 import { looksLikeSubscription } from '../../utils/subscriptions';
 import { frequentTransactions, usualCategory, Frequent } from '../../utils/frequent';
 import { brandText } from '../../components/brand';
-import { ScreenHeader, SegmentedControl, Chip, Button, space, radius, tabular } from '../../components/ui';
+import { ScreenHeader, SegmentedControl, Chip, Button, space, radius, tabular, Toggle } from '../../components/ui';
 import { t, dateLocale, currencySymbol } from '../../utils/i18n';
 
 type TxType = 'expense' | 'income';
@@ -403,12 +402,7 @@ export default function AddTransactionScreen() {
                     : t('Np. czynsz, abonament, pensja')}
                 </Text>
               </View>
-              <Switch
-                value={isRecurring}
-                onValueChange={setIsRecurring}
-                trackColor={{ false: colors.border, true: colors.primary }}
-                thumbColor="#FFFFFF"
-              />
+              <Toggle value={isRecurring} onChange={setIsRecurring} label={t('Powtarzaj co miesiąc')} />
             </View>
             {isRecurring && type === 'expense' ? (
               <View style={[styles.optionRow, styles.optionDivider]}>
@@ -417,12 +411,7 @@ export default function AddTransactionScreen() {
                   <Text style={styles.optionTitle}>{t('To subskrypcja')}</Text>
                   <Text style={styles.optionSubtitle}>{t('Np. Netflix, Spotify, siłownia. Pokażemy, ile kosztują w roku.')}</Text>
                 </View>
-                <Switch
-                  value={isSubscription}
-                  onValueChange={setSubscriptionChoice}
-                  trackColor={{ false: colors.border, true: colors.primary }}
-                  thumbColor="#FFFFFF"
-                />
+                <Toggle value={isSubscription} onChange={setSubscriptionChoice} label={t('To subskrypcja')} />
               </View>
             ) : null}
           </View>

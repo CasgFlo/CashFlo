@@ -9,7 +9,6 @@ import {
   Platform,
   ActivityIndicator,
   TouchableOpacity,
-  Switch,
   Modal,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
@@ -23,7 +22,7 @@ import { Category, Frequency, RecurringPayment } from '../../utils/types';
 import { apiErrorMessage, isProLimitError, parseAmount, parseServerDate, sanitizeAmountInput, formatCurrency, amountToInput } from '../../utils/format';
 import { confirmAction } from '../../utils/confirm';
 import { promptPro } from '../../utils/pro';
-import { ScreenHeader, SegmentedControl, Chip, Button, space, radius, tabular } from '../../components/ui';
+import { ScreenHeader, SegmentedControl, Chip, Button, space, radius, tabular, Toggle } from '../../components/ui';
 import { t, dateLocale, currencySymbol } from '../../utils/i18n';
 
 type TxType = 'expense' | 'income';
@@ -273,7 +272,7 @@ export default function RecurringEditScreen() {
               <Text style={styles.optionTitle}>{t('To subskrypcja')}</Text>
               <Text style={styles.optionSubtitle}>{t('Np. Netflix, Spotify, siłownia. Pokażemy, ile kosztują razem.')}</Text>
             </View>
-            <Switch value={isSubscription} onValueChange={setIsSubscription} trackColor={{ false: colors.border, true: colors.primary }} thumbColor="#FFFFFF" />
+            <Toggle value={isSubscription} onChange={setIsSubscription} label={t('To subskrypcja')} />
           </View>
         ) : null}
 
@@ -284,7 +283,7 @@ export default function RecurringEditScreen() {
               <Text style={styles.optionTitle}>{t('Aktywna')}</Text>
               <Text style={styles.optionSubtitle}>{t('Wyłącz, aby wstrzymać dodawanie płatności.')}</Text>
             </View>
-            <Switch value={active} onValueChange={setActive} trackColor={{ false: colors.border, true: colors.primary }} thumbColor="#FFFFFF" />
+            <Toggle value={active} onChange={setActive} label={t('Aktywna')} />
           </View>
         ) : null}
 

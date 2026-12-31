@@ -8,7 +8,6 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Platform,
-  Switch,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -23,7 +22,7 @@ import { apiErrorMessage, formatCurrency, formatSignedCurrency, isProLimitError,
 import { confirmAction } from '../../utils/confirm';
 import { promptPro } from '../../utils/pro';
 import { brandText } from '../../components/brand';
-import { ScreenHeader, Card, Button, Chip, SegmentedControl, Sheet, IconBubble, tabular, space, radius } from '../../components/ui';
+import { ScreenHeader, Card, Button, Chip, SegmentedControl, Sheet, IconBubble, tabular, space, radius, Toggle } from '../../components/ui';
 import { t, plural, dateLocale, getCurrency } from '../../utils/i18n';
 
 type Step = 'start' | 'loading' | 'preview' | 'columns' | 'saving' | 'done';
@@ -371,12 +370,7 @@ export default function ImportScreen() {
 
           <View style={styles.switchRow}>
             <Text style={[styles.rowText, { flex: 1 }]}>{t('Pierwszy wiersz to nazwy kolumn')}</Text>
-            <Switch
-              value={firstRowHeader}
-              onValueChange={setFirstRowHeader}
-              trackColor={{ false: colors.border, true: colors.primary }}
-              thumbColor="#FFFFFF"
-            />
+            <Toggle value={firstRowHeader} onChange={setFirstRowHeader} label={t('Pierwszy wiersz to nazwy kolumn')} />
           </View>
 
           {error ? <Text style={styles.errorText}>{error}</Text> : null}
@@ -574,12 +568,7 @@ export default function ImportScreen() {
               <Text style={[styles.rowText, { flex: 1 }]}>
                 {plural(similar.length, ['Zmień też {n} podobną', 'Zmień też {n} podobne', 'Zmień też {n} podobnych'], ['Also change {n} similar one', 'Also change {n} similar ones'])} („{editing?.description}”)
               </Text>
-              <Switch
-                value={applyToSimilar}
-                onValueChange={setApplyToSimilar}
-                trackColor={{ false: colors.border, true: colors.primary }}
-                thumbColor="#FFFFFF"
-              />
+              <Toggle value={applyToSimilar} onChange={setApplyToSimilar} label={plural(similar.length, ['Zmień też {n} podobną', 'Zmień też {n} podobne', 'Zmień też {n} podobnych'], ['Also change {n} similar one', 'Also change {n} similar ones'])} />
             </View>
           ) : null}
         </Sheet>

@@ -186,7 +186,6 @@ export default function DashboardScreen() {
 
   const income = stats?.total_income || 0;
   const expenses = stats?.total_expenses || 0;
-  const monthBalance = stats?.month_balance ?? income - expenses;
   const monthName = format(new Date(), 'LLLL', { locale: dateLocale() });
 
   // Categories close to their limit (Pro)

@@ -9,14 +9,13 @@ import {
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
-  Switch,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
-import { ScreenHeader } from '../../components/ui';
+import { ScreenHeader, Toggle } from '../../components/ui';
 import { t } from '../../utils/i18n';
 
 export default function DeleteAccountScreen() {
@@ -98,12 +97,7 @@ export default function DeleteAccountScreen() {
 
         <View style={styles.confirmRow}>
           <Text style={styles.confirmText}>{t('Rozumiem, że moje dane zostaną trwale usunięte')}</Text>
-          <Switch
-            value={understood}
-            onValueChange={setUnderstood}
-            trackColor={{ false: colors.border, true: colors.error }}
-            thumbColor="#fff"
-          />
+          <Toggle value={understood} onChange={setUnderstood} label={t('Rozumiem, że moje dane zostaną trwale usunięte')} danger />
         </View>
 
         {error && <Text style={styles.errorText}>{error}</Text>}

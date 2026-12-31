@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { format } from 'date-fns';
 import { useTheme, ThemeColors } from '../../contexts/ThemeContext';
+import { usePreferences } from '../../contexts/PreferencesContext';
 import api from '../../utils/api';
 import { Transaction, Category } from '../../utils/types';
 import { formatCurrency, formatDayLabel, parseServerDate } from '../../utils/format';
@@ -26,6 +27,7 @@ export default function TransactionsScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  usePreferences(); // redraw when amounts are hidden or shown
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -115,7 +117,7 @@ export default function TransactionsScreen() {
             accessibilityRole="button"
             accessibilityLabel={t('Importuj z banku lub Excela')}
           >
-            <Ionicons name="cloud-upload-outline" size={18} color={colors.primary} />
+            <Ionicons name="cloud-upload-outline" size={18} color={colors.primaryText} />
             <Text style={styles.importButtonText}>{t('Importuj')}</Text>
           </TouchableOpacity>
         }
@@ -186,7 +188,7 @@ export default function TransactionsScreen() {
         }}
         ListEmptyComponent={
           loading ? (
-            <ActivityIndicator style={{ marginTop: space.xxl }} color={colors.primary} />
+            <ActivityIndicator style={{ marginTop: space.xxl }} color={colors.primaryText} />
           ) : (
             <EmptyState
               icon="receipt-outline"
@@ -201,7 +203,7 @@ export default function TransactionsScreen() {
           hasMore && !loading ? (
             <TouchableOpacity style={styles.moreButton} onPress={loadMore} disabled={loadingMore}>
               {loadingMore ? (
-                <ActivityIndicator color={colors.primary} />
+                <ActivityIndicator color={colors.primaryText} />
               ) : (
                 <Text style={styles.moreText}>{t('Pokaż starsze transakcje')}</Text>
               )}
@@ -230,7 +232,7 @@ const createStyles = (colors: ThemeColors) =>
       backgroundColor: colors.primarySoft,
       marginBottom: 4,
     },
-    importButtonText: { fontSize: 14, fontWeight: '700', color: colors.primary, marginLeft: 6 },
+    importButtonText: { fontSize: 14, fontWeight: '700', color: colors.primaryText, marginLeft: 6 },
     dayHeader: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -261,5 +263,5 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    moreText: { fontSize: 15, fontWeight: '600', color: colors.primary },
+    moreText: { fontSize: 15, fontWeight: '600', color: colors.primaryText },
   });

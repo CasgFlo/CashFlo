@@ -175,7 +175,7 @@ export function PlanNotice({ plan }: { plan: SpendingPlan }) {
     return (
       <TouchableOpacity activeOpacity={0.8} onPress={() => router.push('/plan/settings')} accessibilityRole="button">
         <Card style={styles.promptCard}>
-          <Ionicons name="refresh" size={20} color={colors.primary} style={{ marginRight: space.md }} />
+          <Ionicons name="refresh" size={20} color={colors.primaryText} style={{ marginRight: space.md }} />
           <View style={{ flex: 1 }}>
             <Text style={styles.title}>{t('Czy stan konta się zgadza?')}</Text>
             <Text style={styles.muted}>{t('Według Cashflo masz {amount}. Popraw, jeśli w banku jest inaczej.', { amount: rounded(plan.current) })}</Text>
@@ -209,7 +209,7 @@ export function WeekCard({ week }: { week: WeekSummary }) {
   return (
     <Card>
       <View style={styles.row}>
-        <Ionicons name="calendar-outline" size={18} color={colors.primary} />
+        <Ionicons name="calendar-outline" size={18} color={colors.primaryText} />
         <Text style={styles.noticeTitle}>{t('Twój tydzień')}</Text>
         <Text style={styles.muted}>{`${formatShortDate(parseDay(week.from))} – ${formatShortDate(parseDay(week.to))}`}</Text>
       </View>
@@ -271,7 +271,7 @@ export function PurchaseCheck({ plan, isPro }: { plan: SpendingPlan; isPro: bool
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
       >
-        <Ionicons name="cart-outline" size={20} color={colors.primary} />
+        <Ionicons name="cart-outline" size={20} color={colors.primaryText} />
         <Text style={styles.noticeTitle}>{t('Czy mogę to kupić?')}</Text>
         {isPro ? <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textLight} /> : <ProBadge />}
       </TouchableOpacity>
@@ -336,5 +336,5 @@ const createStyles = (colors: ThemeColors) =>
     },
     priceInput: { flex: 1, minWidth: 0, fontSize: 22, fontWeight: '800', color: colors.text, paddingVertical: 10 },
     weekAmount: { fontSize: 24, fontWeight: '800', color: colors.text, marginTop: space.sm },
-    link: { fontSize: 14, fontWeight: '600', color: colors.primary, marginTop: space.sm },
+    link: { fontSize: 14, fontWeight: '600', color: colors.primaryText, marginTop: space.sm },
   });

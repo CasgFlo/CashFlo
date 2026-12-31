@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import api, { setUnauthorizedHandler } from '../utils/api';
 import { User } from '../utils/types';
 import { apiErrorMessage } from '../utils/format';
+import { clearReminders } from '../utils/reminders';
 import { setupPurchases } from '../utils/purchases';
 import { t, getLanguage, getCurrency } from '../utils/i18n';
 
@@ -81,6 +82,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const logout = async () => {
+    await clearReminders();
     await AsyncStorage.removeItem('authToken');
     setUser(null);
   };

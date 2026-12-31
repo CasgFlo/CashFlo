@@ -10,7 +10,7 @@ import { formatChange, formatCurrency, formatMonthLabel, parseDay, formatShortDa
 import { makeCategoryLookup, categoryColor } from '../../utils/categories';
 import { brandText } from '../../components/brand';
 import { ScreenHeader, Card, EmptyState, InsightRow, LockedCard, ProgressBar, tabular, space, radius } from '../../components/ui';
-import { t, plural } from '../../utils/i18n';
+import { t, plural, maskAmounts } from '../../utils/i18n';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -108,7 +108,7 @@ export default function MonthlyReportScreen() {
         </View>
 
         {loading ? (
-          <ActivityIndicator style={{ marginTop: space.xxl }} color={colors.primary} />
+          <ActivityIndicator style={{ marginTop: space.xxl }} color={colors.primaryText} />
         ) : loadError || !r ? (
           <EmptyState icon="cloud-offline-outline" title={t('Nie udało się pobrać podsumowania')} text={t('Przeciągnij w dół, aby spróbować ponownie.')} />
         ) : !r.has_data ? (
@@ -156,7 +156,7 @@ export default function MonthlyReportScreen() {
                   <Text style={styles.cardTitle}>{t('Najważniejsze wnioski')}</Text>
                 </View>
                 {r.insights.map((i, index) => (
-                  <InsightRow key={index} icon={i.icon} text={i.text} tone={i.tone} divider={index > 0} />
+                  <InsightRow key={index} icon={i.icon} text={maskAmounts(i.text)} tone={i.tone} divider={index > 0} />
                 ))}
               </Card>
             ) : null}
@@ -164,10 +164,10 @@ export default function MonthlyReportScreen() {
             {r.tip ? (
               <Card style={styles.tipCard}>
                 <View style={styles.cardHeader}>
-                  <Ionicons name="sparkles" size={18} color={colors.primary} />
+                  <Ionicons name="sparkles" size={18} color={colors.primaryText} />
                   <Text style={styles.cardTitle}>{t('Gdzie można zaoszczędzić')}</Text>
                 </View>
-                <Text style={styles.tipText}>{r.tip.text}</Text>
+                <Text style={styles.tipText}>{maskAmounts(r.tip.text)}</Text>
               </Card>
             ) : null}
 

@@ -19,6 +19,7 @@ export interface ProFeature {
 
 /** What Pro adds. Every item works today. */
 export const proFeatures = (): ProFeature[] => [
+  { icon: 'compass', title: t('Prywatny doradca'), free: t('1 krok, 5 pytań dziennie'), pro: t('Bez limitu') },
   { icon: 'calculator', title: t('„Czy mogę to kupić?”'), free: '–', pro: t('Tak') },
   {
     icon: 'cloud-upload',

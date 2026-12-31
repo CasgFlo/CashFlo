@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Switch, ActivityIndicator } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -15,6 +15,9 @@ import { promptPro, betaProUntilLabel } from '../../utils/pro';
 import { t, LANGUAGES, currencies } from '../../utils/i18n';
 import { usePreferences } from '../../contexts/PreferencesContext';
 import { openStoreSubscriptions } from '../../utils/purchases';
+import api from '../../utils/api';
+import { isLockOn, LOCK_AVAILABLE, setLockOn, unlockWithPhone } from '../../utils/lock';
+import { getReminders, hasEntryToday, REMINDERS_AVAILABLE, ReminderSettings, saveReminders } from '../../utils/reminders';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -26,7 +29,9 @@ export default function MoreScreen() {
   const [portalBusy, setPortalBusy] = useState(false);
   const [exportBusy, setExportBusy] = useState(false);
   const [picker, setPicker] = useState<'language' | 'currency' | null>(null);
-  const { language, currency, setLanguage, setCurrency } = usePreferences();
+  const { language, currency, setLanguage, setCurrency, amountsHidden, setAmountsHidden } = usePreferences();
+  const [lock, setLock] = useState(false);
+  const [reminders, setReminders] = useState<ReminderSettings>({ daily: false, bills: false });
   const styles = createStyles(colors);
   const version = Constants.expoConfig?.version || '1.0.0';
 
@@ -35,6 +40,48 @@ export default function MoreScreen() {
     useCallback(() => {
       refreshUser();
     }, [refreshUser])
+  );
+
+  useEffect(() => {
+    if (LOCK_AVAILABLE) isLockOn().then(setLock);
+    if (REMINDERS_AVAILABLE) getReminders().then(setReminders);
+  }, []);
+
+  const toggleLock = async () => {
+    if (!lock) {
+      // Proves that the phone can unlock the app before anything is locked
+      const result = await unlockWithPhone();
+      if (result === 'unavailable') {
+        showMessage(t('Telefon nie ma blokady ekranu'), t('Ustaw w telefonie PIN, odcisk palca albo rozpoznawanie twarzy, a potem włącz blokadę tutaj.'));
+      }
+      if (result !== 'ok') return;
+    }
+    await setLockOn(!lock);
+    setLock(!lock);
+  };
+
+  const toggleReminder = async (key: keyof ReminderSettings) => {
+    const next = { ...reminders, [key]: !reminders[key] };
+    setReminders(next);
+    try {
+      const [recurring, recent] = await Promise.all([api.get('/recurring'), api.get('/transactions?limit=5')]);
+      if (await saveReminders(next, recurring.data.items, hasEntryToday(recent.data))) return;
+      setReminders(reminders);
+      showMessage(t('Powiadomienia są wyłączone'), t('Włącz powiadomienia dla Cashflo w ustawieniach telefonu i spróbuj ponownie.'));
+    } catch (error) {
+      setReminders(reminders);
+      showMessage(t('Błąd'), apiErrorMessage(error, t('Nie udało się zapisać przypomnień.')));
+    }
+  };
+
+  const toggle = (value: boolean, onChange: () => void, label: string) => (
+    <Switch
+      value={value}
+      onValueChange={onChange}
+      trackColor={{ false: colors.border, true: colors.primary }}
+      thumbColor="#FFFFFF"
+      accessibilityLabel={label}
+    />
   );
 
   const handleLogout = () => {
@@ -101,8 +148,8 @@ export default function MoreScreen() {
       disabled={!onPress}
       activeOpacity={0.7}
     >
-      <View style={[styles.rowIcon, { backgroundColor: (tint || colors.primary) + '1A' }]}>
-        <Ionicons name={icon} size={18} color={tint || colors.primary} />
+      <View style={[styles.rowIcon, { backgroundColor: (tint || colors.primaryText) + '1A' }]}>
+        <Ionicons name={icon} size={18} color={tint || colors.primaryText} />
       </View>
       <View style={{ flex: 1 }}>
         <Text style={styles.rowTitle}>{title}</Text>
@@ -155,7 +202,7 @@ export default function MoreScreen() {
             title={t('Zarządzaj subskrypcją')}
             subtitle={user?.pro_source === 'store' ? t('Zmień plan albo anuluj w sklepie') : t('Zmień kartę albo anuluj')}
             onPress={manageSubscription}
-            right={portalBusy ? <ActivityIndicator color={colors.primary} /> : undefined}
+            right={portalBusy ? <ActivityIndicator color={colors.primaryText} /> : undefined}
           />
         ) : null}
       </Card>
@@ -164,6 +211,7 @@ export default function MoreScreen() {
       <Card style={styles.group}>
         <Row icon="wallet-outline" title={t('Budżet miesięczny')} onPress={() => router.push('/budget/settings')} first />
         <Row icon="repeat" title={t('Stałe płatności')} subtitle={t('Rachunki i subskrypcje')} onPress={() => router.push('/recurring')} />
+        <Row icon="flag-outline" title={t('Cele')} subtitle={t('Na co odkładasz i ile brakuje')} onPress={() => router.push('/(tabs)/goals')} />
         <Row icon="today-outline" title={t('Kwota na dziś')} subtitle={t('Stan konta, wypłata i oszczędności')} onPress={() => router.push('/plan/settings')} />
         <Row icon="pricetags-outline" title={t('Kategorie')} onPress={() => router.push('/categories/manage')} />
       </Card>
@@ -184,13 +232,57 @@ export default function MoreScreen() {
           onPress={exportToExcel}
           right={
             exportBusy ? (
-              <ActivityIndicator color={colors.primary} />
+              <ActivityIndicator color={colors.primaryText} />
             ) : !user?.is_pro ? (
               <ProBadge />
             ) : undefined
           }
         />
       </Card>
+
+      <Text style={styles.groupLabel}>{t('Prywatność')}</Text>
+      <Card style={styles.group}>
+        <Row
+          icon={amountsHidden ? 'eye-off-outline' : 'eye-outline'}
+          title={t('Ukryj kwoty')}
+          subtitle={t('Kropki zamiast kwot, gdy ktoś patrzy na ekran')}
+          first
+          onPress={() => setAmountsHidden(!amountsHidden)}
+          right={toggle(amountsHidden, () => setAmountsHidden(!amountsHidden), t('Ukryj kwoty'))}
+        />
+        {LOCK_AVAILABLE ? (
+          <Row
+            icon="finger-print-outline"
+            title={t('Blokada aplikacji')}
+            subtitle={t('Odcisk palca, twarz albo PIN telefonu')}
+            onPress={toggleLock}
+            right={toggle(lock, toggleLock, t('Blokada aplikacji'))}
+          />
+        ) : null}
+      </Card>
+
+      {REMINDERS_AVAILABLE ? (
+        <>
+          <Text style={styles.groupLabel}>{t('Przypomnienia')}</Text>
+          <Card style={styles.group}>
+            <Row
+              icon="create-outline"
+              title={t('Dopisz wydatki')}
+              subtitle={t('O 20:00, jeśli danego dnia nic nie dodasz')}
+              first
+              onPress={() => toggleReminder('daily')}
+              right={toggle(reminders.daily, () => toggleReminder('daily'), t('Dopisz wydatki'))}
+            />
+            <Row
+              icon="notifications-outline"
+              title={t('Nadchodzące rachunki')}
+              subtitle={t('Dzień wcześniej o 18:00')}
+              onPress={() => toggleReminder('bills')}
+              right={toggle(reminders.bills, () => toggleReminder('bills'), t('Nadchodzące rachunki'))}
+            />
+          </Card>
+        </>
+      ) : null}
 
       <Text style={styles.groupLabel}>{t('Wygląd')}</Text>
       <Card style={styles.group}>
@@ -199,14 +291,7 @@ export default function MoreScreen() {
           title={t('Tryb ciemny')}
           first
           onPress={toggleTheme}
-          right={
-            <Switch
-              value={isDark}
-              onValueChange={toggleTheme}
-              trackColor={{ false: colors.border, true: colors.primary }}
-              thumbColor="#FFFFFF"
-            />
-          }
+          right={toggle(isDark, toggleTheme, t('Tryb ciemny'))}
         />
         <Row
           icon="language-outline"

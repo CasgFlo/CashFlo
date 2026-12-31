@@ -130,7 +130,7 @@ ${message}
           {faqItems.map((item, index) => (
             <View key={index} style={styles.faqItem}>
               <View style={styles.faqQuestion}>
-                <Ionicons name="help-circle" size={22} color={colors.primary} />
+                <Ionicons name="help-circle" size={22} color={colors.primaryText} />
                 <Text style={styles.faqQuestionText}>{item.question}</Text>
               </View>
               <Text style={styles.faqAnswer}>{item.answer}</Text>

@@ -222,7 +222,7 @@ export default function AdminUsersScreen() {
 
       {loading ? (
         <View style={{ flex: 1, justifyContent: 'center' }}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" color={colors.primaryText} />
         </View>
       ) : (
         <ScrollView
@@ -300,7 +300,7 @@ export default function AdminUsersScreen() {
           <View style={[styles.modalContent, { paddingBottom: insets.bottom + 20 }]}>
             <View style={styles.modalHandle} />
             {detailLoading ? (
-              <ActivityIndicator size="large" color={colors.primary} style={{ marginVertical: 40 }} />
+              <ActivityIndicator size="large" color={colors.primaryText} style={{ marginVertical: 40 }} />
             ) : detail ? (
               <ScrollView showsVerticalScrollIndicator={false}>
                 <View style={styles.modalHeader}>

@@ -162,7 +162,7 @@ export default function RecurringEditScreen() {
   if (loading) {
     return (
       <View style={[styles.screen, styles.center]}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <ActivityIndicator size="large" color={colors.primaryText} />
       </View>
     );
   }
@@ -268,7 +268,7 @@ export default function RecurringEditScreen() {
 
         {type === 'expense' ? (
           <View style={styles.optionCard}>
-            <Ionicons name="play-circle-outline" size={22} color={colors.primary} />
+            <Ionicons name="play-circle-outline" size={22} color={colors.primaryText} />
             <View style={styles.optionText}>
               <Text style={styles.optionTitle}>{t('To subskrypcja')}</Text>
               <Text style={styles.optionSubtitle}>{t('Np. Netflix, Spotify, siłownia. Pokażemy, ile kosztują razem.')}</Text>
@@ -279,7 +279,7 @@ export default function RecurringEditScreen() {
 
         {editId ? (
           <View style={styles.optionCard}>
-            <Ionicons name="pause-circle-outline" size={22} color={colors.primary} />
+            <Ionicons name="pause-circle-outline" size={22} color={colors.primaryText} />
             <View style={styles.optionText}>
               <Text style={styles.optionTitle}>{t('Aktywna')}</Text>
               <Text style={styles.optionSubtitle}>{t('Wyłącz, aby wstrzymać dodawanie płatności.')}</Text>
@@ -364,5 +364,5 @@ const createStyles = (colors: ThemeColors) =>
     },
     sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space.md },
     sheetTitle: { fontSize: 18, fontWeight: '800', color: colors.text },
-    sheetDone: { fontSize: 16, fontWeight: '700', color: colors.primary },
+    sheetDone: { fontSize: 16, fontWeight: '700', color: colors.primaryText },
   });

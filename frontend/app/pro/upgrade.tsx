@@ -147,12 +147,12 @@ export default function ProUpgradeScreen() {
       <View style={styles.tableHeader}>
         <Text style={[styles.tableHeadText, { flex: 1 }]}>{t('Funkcja')}</Text>
         <Text style={[styles.tableHeadText, styles.colFree]}>{t('Darmowy')}</Text>
-        <Text style={[styles.tableHeadText, styles.colPro, { color: colors.primary }]}>Pro</Text>
+        <Text style={[styles.tableHeadText, styles.colPro, { color: colors.primaryText }]}>Pro</Text>
       </View>
       {proFeatures().map((f) => (
         <View key={f.title} style={[styles.featureRow, styles.featureDivider]}>
           <View style={styles.featureIcon}>
-            <Ionicons name={f.icon as IconName} size={16} color={colors.primary} />
+            <Ionicons name={f.icon as IconName} size={16} color={colors.primaryText} />
           </View>
           <Text style={[styles.featureTitle, { flex: 1 }]}>{f.title}</Text>
           <Text style={[styles.colFree, styles.freeValue]}>{f.free}</Text>
@@ -218,7 +218,7 @@ export default function ProUpgradeScreen() {
         <Card>
           {highlights().map((h, i) => (
             <View key={h.text} style={[styles.highlightRow, i > 0 && styles.featureDivider]}>
-              <Ionicons name={h.icon} size={20} color={colors.primary} style={{ marginTop: 1 }} />
+              <Ionicons name={h.icon} size={20} color={colors.primaryText} style={{ marginTop: 1 }} />
               <Text style={styles.highlightText}>{h.text}</Text>
             </View>
           ))}
@@ -228,7 +228,7 @@ export default function ProUpgradeScreen() {
 
         {!canBuy || (!plansLoading && plans.length === 0 && !error) ? (
           <Card style={styles.guarantee}>
-            <Ionicons name="time-outline" size={22} color={colors.primary} />
+            <Ionicons name="time-outline" size={22} color={colors.primaryText} />
             <Text style={styles.guaranteeText}>
               {t('Zakup Pro w aplikacji pojawi się wkrótce. Dopóki go nie ma, korzystasz z wersji darmowej bez żadnych opłat.')}
             </Text>
@@ -238,7 +238,7 @@ export default function ProUpgradeScreen() {
             <Text style={styles.sectionLabel}>{t('Wybierz plan')}</Text>
             {plansLoading ? (
               <View style={styles.loadingBox}>
-                <ActivityIndicator color={colors.primary} />
+                <ActivityIndicator color={colors.primaryText} />
               </View>
             ) : null}
             {plans.map((p) => {
@@ -264,7 +264,7 @@ export default function ProUpgradeScreen() {
                         </View>
                       ) : null}
                     </View>
-                    {p.trial ? <Text style={[styles.planNote, { color: colors.primary, fontWeight: '700' }]}>{p.trial}</Text> : null}
+                    {p.trial ? <Text style={[styles.planNote, { color: colors.primaryText, fontWeight: '700' }]}>{p.trial}</Text> : null}
                     {p.note ? <Text style={styles.planNote}>{p.note}</Text> : null}
                   </View>
                   <View style={{ alignItems: 'flex-end' }}>
@@ -338,7 +338,7 @@ const createStyles = (colors: ThemeColors) =>
     colFree: { width: 72, textAlign: 'center' },
     colPro: { width: 84, textAlign: 'center' },
     freeValue: { fontSize: 13, color: colors.textSecondary },
-    proValue: { fontSize: 13, fontWeight: '800', color: colors.primary },
+    proValue: { fontSize: 13, fontWeight: '800', color: colors.primaryText },
     featureRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: space.md },
     featureDivider: { borderTopWidth: 1, borderTopColor: colors.divider },
     featureIcon: {
@@ -390,8 +390,8 @@ const createStyles = (colors: ThemeColors) =>
     guaranteeText: { flex: 1, fontSize: 13, color: colors.text, marginLeft: space.md, lineHeight: 19 },
     legalRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', marginTop: space.md },
     legalText: { fontSize: 12, color: colors.textSecondary },
-    legalLink: { fontSize: 12, color: colors.primary, fontWeight: '600', textDecorationLine: 'underline' },
+    legalLink: { fontSize: 12, color: colors.primaryText, fontWeight: '600', textDecorationLine: 'underline' },
     restore: { alignSelf: 'center', paddingVertical: space.md, marginTop: space.sm },
-    restoreText: { fontSize: 14, fontWeight: '600', color: colors.primary },
+    restoreText: { fontSize: 14, fontWeight: '600', color: colors.primaryText },
     loadingBox: { paddingVertical: space.xl, alignItems: 'center' },
   });

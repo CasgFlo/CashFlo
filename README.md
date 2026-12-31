@@ -34,6 +34,7 @@ npx expo start
 | Funkcja | Darmowy | Pro |
 | --- | --- | --- |
 | Kwota na dziś i ostrzeżenie przed brakiem pieniędzy | tak | tak |
+| Doradca: kolejne kroki i pytania o własne finanse | 1 krok, 5 pytań dziennie | bez limitu |
 | Symulacja zakupu, powód wzrostu wydatków w tygodniu | – | tak |
 | Import historii z banku (CSV) i arkuszy Excel (.xlsx) | 1 import (podgląd zawsze) | bez limitu |
 | Stałe płatności i wykrywanie subskrypcji | 3 aktywne | bez limitu |
@@ -44,6 +45,9 @@ npx expo start
 
 Limity są sprawdzane na serwerze (`FREE_*` w `backend/server.py`).
 
+- **Doradca** (`backend/advisor.py`): `GET /api/advisor`, `POST /api/advisor/ask` i `/dismiss`. Stałe reguły liczone na wpisach
+  użytkownika, bez zewnętrznej AI i bez porad inwestycyjnych. Treść pytań nie jest zapisywana.
+- **Przypomnienia i blokada** (`frontend/utils/reminders.ts`, `lock.ts`): działają tylko w telefonie, domyślnie wyłączone.
 - **Import** (`backend/importer.py`): rozpoznaje kolumny po nagłówkach (mBank, ING, PKO BP, Pekao, Millennium,
   Revolut i własne arkusze), a bez nagłówków po zawartości. Kategorie dobiera z nazw sklepów, duplikaty
   pomija. Podgląd wygasa po 2 godzinach, a usuwanie przebiega asynchronicznie (`import_sessions`, indeks TTL). Import można cofnąć.

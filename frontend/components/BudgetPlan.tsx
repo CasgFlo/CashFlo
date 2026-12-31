@@ -16,7 +16,7 @@ export function BudgetPlan({ plan }: { plan: NonNullable<Budget['plan']> }) {
   const valid = /^\d{1,8}([.,]\d{0,2})?$/.test(raw);
   const left = plan.left - Math.round(Number(raw.replace(',', '.')) * 100);
   const short = (n: number) => t('Brakuje {amount} do pokrycia wydatków w budżecie.', { amount: money(-n) });
-  const primary = { color: colors.primary, fontWeight: '700' as const };
+  const primary = { color: colors.primaryText, fontWeight: '700' as const };
   const sub = { color: colors.textSecondary, lineHeight: 20 };
   return (
     <Card style={{ marginBottom: space.md }}>

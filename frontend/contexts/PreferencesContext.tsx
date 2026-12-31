@@ -2,17 +2,21 @@ import React, { createContext, useContext, useEffect, useState, ReactNode } from
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import api from '../utils/api';
 import { useAuth } from './AuthContext';
-import { applyPreferences, getCurrency, getLanguage, Language } from '../utils/i18n';
+import { applyAmountsHidden, applyPreferences, areAmountsHidden, getCurrency, getLanguage, Language } from '../utils/i18n';
 
 interface PreferencesContextType {
   language: Language;
   currency: string;
   setLanguage: (language: Language) => Promise<void>;
   setCurrency: (currency: string) => Promise<void>;
+  /** Amounts shown as dots. A screen that shows amounts calls usePreferences() so it redraws when this changes. */
+  amountsHidden: boolean;
+  setAmountsHidden: (hidden: boolean) => void;
 }
 
 const PreferencesContext = createContext<PreferencesContextType | undefined>(undefined);
 const STORAGE_KEY = 'preferences';
+const HIDDEN_KEY = 'amountsHidden';
 
 /**
  * Language and currency. Kept on the phone (so the login screen is in the right language)
@@ -23,6 +27,13 @@ export const PreferencesProvider = ({ children }: { children: ReactNode }) => {
   const { user } = useAuth();
   const [ready, setReady] = useState(false);
   const [state, setState] = useState({ language: getLanguage(), currency: getCurrency() });
+  const [amountsHidden, setHidden] = useState(areAmountsHidden());
+
+  const setAmountsHidden = (hidden: boolean) => {
+    applyAmountsHidden(hidden);
+    setHidden(hidden);
+    AsyncStorage.setItem(HIDDEN_KEY, hidden ? '1' : '0').catch(() => {});
+  };
 
   const update = (next: { language?: Language | null; currency?: string | null }) => {
     applyPreferences(next);
@@ -32,8 +43,9 @@ export const PreferencesProvider = ({ children }: { children: ReactNode }) => {
   };
 
   useEffect(() => {
-    AsyncStorage.getItem(STORAGE_KEY)
-      .then((saved) => {
+    Promise.all([AsyncStorage.getItem(STORAGE_KEY), AsyncStorage.getItem(HIDDEN_KEY)])
+      .then(([saved, hidden]) => {
+        if (hidden === '1') setAmountsHidden(true);
         if (saved) update(JSON.parse(saved));
       })
       .catch(() => {})
@@ -65,6 +77,8 @@ export const PreferencesProvider = ({ children }: { children: ReactNode }) => {
         ...state,
         setLanguage: (language) => save({ language }),
         setCurrency: (currency) => save({ currency }),
+        amountsHidden,
+        setAmountsHidden,
       }}
     >
       {/* A new key redraws every screen in the new language or currency */}

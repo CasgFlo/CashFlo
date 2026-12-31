@@ -17,11 +17,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { format, differenceInCalendarDays } from 'date-fns';
 import { useTheme, ThemeColors } from '../../contexts/ThemeContext';
+import { usePreferences } from '../../contexts/PreferencesContext';
 import api from '../../utils/api';
 import { Goal } from '../../utils/types';
 import { formatCurrency, parseAmount, sanitizeAmountInput, apiErrorMessage, parseServerDate } from '../../utils/format';
 import { confirmAction, showMessage } from '../../utils/confirm';
-import { LargeTitle, Card, ProgressBar, Fab, Button, IconBubble, tabular, space, radius } from '../../components/ui';
+import { ScreenHeader, Card, ProgressBar, Fab, Button, IconBubble, tabular, space, radius } from '../../components/ui';
 import { Rise } from '../../components/motion';
 import { brandText } from '../../components/brand';
 import * as Haptics from 'expo-haptics';
@@ -41,6 +42,7 @@ export default function GoalsScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  usePreferences(); // redraw when amounts are hidden or shown
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [goals, setGoals] = useState<Goal[]>([]);
@@ -127,7 +129,7 @@ export default function GoalsScreen() {
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <ActivityIndicator size="large" color={colors.primaryText} />
       </View>
     );
   }
@@ -150,10 +152,10 @@ export default function GoalsScreen() {
           />
         }
       >
-        <LargeTitle
-          title={t('Cele')}
-          subtitle={goals.length > 0 ? t('Odłożone łącznie: {amount}', { amount: formatCurrency(totalSaved) }) : t('Na co odkładasz?')}
-        />
+        <ScreenHeader title={t('Cele')} onBack={() => router.navigate('/(tabs)/advisor')} />
+        <Text style={styles.subtitle}>
+          {goals.length > 0 ? t('Odłożone łącznie: {amount}', { amount: formatCurrency(totalSaved) }) : t('Na co odkładasz?')}
+        </Text>
 
         {!canAddMore ? (
           <TouchableOpacity activeOpacity={0.85} onPress={() => router.push('/pro/upgrade')}>
@@ -177,7 +179,7 @@ export default function GoalsScreen() {
                   activeOpacity={0.7}
                   accessibilityRole="button"
                 >
-                  <IconBubble name={e.icon} color={colors.primary} size={44} />
+                  <IconBubble name={e.icon} color={colors.primaryText} size={44} />
                   <View style={{ flex: 1, marginLeft: space.md }}>
                     <Text style={styles.goalName}>{e.name}</Text>
                     <Text style={styles.goalMeta}>{e.hint}</Text>
@@ -199,7 +201,7 @@ export default function GoalsScreen() {
             return (
               <Card key={goal.id}>
                 <View style={styles.goalHeader}>
-                  <IconBubble name={done ? 'checkmark' : 'flag'} color={done ? colors.success : colors.primary} size={40} />
+                  <IconBubble name={done ? 'checkmark' : 'flag'} color={done ? colors.success : colors.primaryText} size={40} />
                   <View style={styles.goalTitleBox}>
                     <Text style={styles.goalName} numberOfLines={2}>{goal.name}</Text>
                     {deadline ? (
@@ -222,7 +224,7 @@ export default function GoalsScreen() {
                   <Text style={[styles.currentAmount, tabular]}>{formatCurrency(goal.current_amount)}</Text>
                   <Text style={[styles.targetAmount, tabular]}> {t('z {amount}', { amount: formatCurrency(goal.target_amount) })}</Text>
                 </View>
-                <ProgressBar value={goal.progress / 100} color={done ? colors.success : colors.primary} />
+                <ProgressBar value={goal.progress / 100} color={done ? colors.success : colors.primaryText} />
                 <View style={styles.goalFooter}>
                   <Text style={[styles.goalMeta, tabular]}>{Math.min(goal.progress, 100).toFixed(0)}%</Text>
                   <Text style={[styles.goalMeta, tabular]}>{done ? t('Cel osiągnięty') : t('Brakuje {amount}', { amount: formatCurrency(left) })}</Text>
@@ -322,6 +324,7 @@ export default function GoalsScreen() {
 
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
+    subtitle: { fontSize: 15, color: colors.textSecondary, marginTop: space.xs, marginBottom: space.md },
     screen: { flex: 1, backgroundColor: colors.background },
     center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.background },
     content: { paddingHorizontal: space.lg, paddingBottom: 120 },

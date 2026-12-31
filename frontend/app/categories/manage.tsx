@@ -160,7 +160,7 @@ export default function ManageCategoriesScreen() {
         ) : null}
 
         {loading ? (
-          <ActivityIndicator style={{ marginTop: space.xxl }} color={colors.primary} />
+          <ActivityIndicator style={{ marginTop: space.xxl }} color={colors.primaryText} />
         ) : (
           <Card style={styles.listCard}>
             {visible.map((category, index) => (
@@ -182,9 +182,9 @@ export default function ManageCategoriesScreen() {
             ))}
             <TouchableOpacity style={[styles.row, styles.rowDivider]} onPress={openForm}>
               <View style={styles.addIcon}>
-                <Ionicons name={atLimit ? 'star' : 'add'} size={18} color={atLimit ? colors.warning : colors.primary} />
+                <Ionicons name={atLimit ? 'star' : 'add'} size={18} color={atLimit ? colors.warning : colors.primaryText} />
               </View>
-              <Text style={[styles.rowName, { color: colors.primary }]}>
+              <Text style={[styles.rowName, { color: colors.primaryText }]}>
                 {atLimit ? t('Więcej kategorii w Pro') : t('Dodaj własną kategorię')}
               </Text>
             </TouchableOpacity>

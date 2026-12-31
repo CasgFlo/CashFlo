@@ -123,7 +123,7 @@ export default function AddGoalScreen() {
           <>
             <Text style={styles.label}>{t('Do kiedy? (opcjonalnie)')}</Text>
             <TouchableOpacity style={styles.dateButton} onPress={() => setShowDatePicker(true)}>
-              <Ionicons name="calendar-outline" size={20} color={colors.primary} />
+              <Ionicons name="calendar-outline" size={20} color={colors.primaryText} />
               <Text style={styles.dateText}>{deadline ? format(deadline, 'd MMMM yyyy', { locale: dateLocale() }) : t('Wybierz termin')}</Text>
               {deadline ? (
                 <TouchableOpacity onPress={() => setDeadline(null)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityLabel={t('Usuń termin')}>
@@ -213,5 +213,5 @@ const createStyles = (colors: ThemeColors) =>
     },
     sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space.md },
     sheetTitle: { fontSize: 18, fontWeight: '800', color: colors.text },
-    sheetDone: { fontSize: 16, fontWeight: '700', color: colors.primary },
+    sheetDone: { fontSize: 16, fontWeight: '700', color: colors.primaryText },
   });

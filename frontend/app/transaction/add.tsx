@@ -27,6 +27,8 @@ import { parseAmount, sanitizeAmountInput, apiErrorMessage, parseServerDate, isP
 import { confirmAction, showMessage } from '../../utils/confirm';
 import { promptPro } from '../../utils/pro';
 import { looksLikeSubscription } from '../../utils/subscriptions';
+import { frequentTransactions, usualCategory, Frequent } from '../../utils/frequent';
+import { brandText } from '../../components/brand';
 import { ScreenHeader, SegmentedControl, Chip, Button, space, radius, tabular } from '../../components/ui';
 import { t, dateLocale, currencySymbol } from '../../utils/i18n';
 
@@ -63,6 +65,9 @@ export default function AddTransactionScreen() {
   const [receiptChanged, setReceiptChanged] = useState(false);
   const [original, setOriginal] = useState<Transaction | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [history, setHistory] = useState<Transaction[]>([]);
+  // Once a category is tapped, the app stops guessing it from the description
+  const [categoryChosen, setCategoryChosen] = useState(!!editId);
 
   const filteredCategories = useMemo(() => {
     const list = categories.filter((c) => (c.type || 'expense') === type);
@@ -71,9 +76,27 @@ export default function AddTransactionScreen() {
     return list;
   }, [categories, type]);
 
+  const frequent = useMemo(() => frequentTransactions(history, type), [history, type]);
+
   useEffect(() => {
     load();
+    // For the one-tap suggestions; the form works without them
+    if (!editId) api.get('/transactions?limit=100').then((res) => setHistory(res.data)).catch(() => {});
   }, []);
+
+  const changeDescription = (value: string) => {
+    setDescription(value);
+    if (categoryChosen) return;
+    const usual = usualCategory(history, value, type);
+    if (usual && filteredCategories.some((c) => c.name === usual)) setCategory(usual);
+  };
+
+  const fillFrequent = (item: Frequent) => {
+    setDescription(item.description);
+    setCategory(item.category);
+    if (item.amount !== null && !amount) setAmount(amountToInput(item.amount));
+    setError(null);
+  };
 
   const load = async () => {
     try {
@@ -243,7 +266,7 @@ export default function AddTransactionScreen() {
   if (loading) {
     return (
       <View style={[styles.screen, styles.center]}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <ActivityIndicator size="large" color={colors.primaryText} />
       </View>
     );
   }
@@ -295,6 +318,25 @@ export default function AddTransactionScreen() {
           <Text style={styles.amountCurrency}>{currencySymbol()}</Text>
         </View>
 
+        {/* What is added most often, in one tap */}
+        {frequent.length > 0 ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.frequent} contentContainerStyle={styles.frequentRow} keyboardShouldPersistTaps="handled">
+            {frequent.map((item) => {
+              const known = categories.find((c) => c.name === item.category);
+              return (
+                <Chip
+                  key={item.description}
+                  label={item.description}
+                  icon={(known?.icon as any) || 'repeat'}
+                  color={known?.color}
+                  selected={description.trim().toLowerCase() === item.description.toLowerCase()}
+                  onPress={() => fillFrequent(item)}
+                />
+              );
+            })}
+          </ScrollView>
+        ) : null}
+
         {/* Category */}
         <View style={styles.labelRow}>
           <Text style={styles.label}>{t('Kategoria')}</Text>
@@ -311,7 +353,10 @@ export default function AddTransactionScreen() {
               icon={c.icon as any}
               color={c.color}
               selected={category === c.name}
-              onPress={() => setCategory(c.name)}
+              onPress={() => {
+                setCategory(c.name);
+                setCategoryChosen(true);
+              }}
             />
           ))}
         </View>
@@ -340,7 +385,7 @@ export default function AddTransactionScreen() {
           style={styles.textInput}
           placeholder={type === 'income' ? t('np. pensja za październik') : t('np. zakupy w Lidlu')}
           value={description}
-          onChangeText={setDescription}
+          onChangeText={changeDescription}
           maxLength={500}
           placeholderTextColor={colors.textLight}
         />
@@ -349,7 +394,7 @@ export default function AddTransactionScreen() {
         {!editId ? (
           <View style={styles.optionCard}>
             <View style={styles.optionRow}>
-              <Ionicons name="repeat" size={22} color={colors.primary} />
+              <Ionicons name="repeat" size={22} color={colors.primaryText} />
               <View style={styles.optionText}>
                 <Text style={styles.optionTitle}>{t('Powtarzaj co miesiąc')}</Text>
                 <Text style={styles.optionSubtitle}>
@@ -367,7 +412,7 @@ export default function AddTransactionScreen() {
             </View>
             {isRecurring && type === 'expense' ? (
               <View style={[styles.optionRow, styles.optionDivider]}>
-                <Ionicons name="play-circle-outline" size={22} color={colors.primary} />
+                <Ionicons name="play-circle-outline" size={22} color={colors.primaryText} />
                 <View style={styles.optionText}>
                   <Text style={styles.optionTitle}>{t('To subskrypcja')}</Text>
                   <Text style={styles.optionSubtitle}>{t('Np. Netflix, Spotify, siłownia. Pokażemy, ile kosztują w roku.')}</Text>
@@ -402,7 +447,7 @@ export default function AddTransactionScreen() {
           </View>
         ) : (
           <TouchableOpacity style={styles.addReceipt} onPress={addReceipt}>
-            <Ionicons name="camera-outline" size={22} color={colors.primary} />
+            <Ionicons name="camera-outline" size={22} color={colors.primaryText} />
             <Text style={styles.addReceiptText}>{t('Dodaj zdjęcie paragonu')}</Text>
           </TouchableOpacity>
         )}
@@ -451,11 +496,13 @@ const createStyles = (colors: ThemeColors) =>
       paddingVertical: space.xl,
     },
     amountSign: { fontSize: 34, fontWeight: '700', marginRight: 4 },
-    amountInput: { fontSize: 46, fontWeight: '800', flexShrink: 1, textAlign: 'center', paddingVertical: 0, paddingHorizontal: 0 },
+    frequent: { marginHorizontal: -space.lg, flexGrow: 0 },
+    frequentRow: { paddingHorizontal: space.lg },
+    amountInput: { ...brandText, fontSize: 48, flexShrink: 1, textAlign: 'center', paddingVertical: 0, paddingHorizontal: 0 },
     amountCurrency: { fontSize: 24, fontWeight: '700', color: colors.textSecondary, marginLeft: 6 },
     labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     label: { fontSize: 14, fontWeight: '700', color: colors.textSecondary, marginTop: space.lg, marginBottom: space.sm },
-    labelAction: { fontSize: 14, fontWeight: '600', color: colors.primary, marginTop: space.lg, marginBottom: space.sm },
+    labelAction: { fontSize: 14, fontWeight: '600', color: colors.primaryText, marginTop: space.lg, marginBottom: space.sm },
     chips: { flexDirection: 'row', flexWrap: 'wrap' },
     textInput: {
       backgroundColor: colors.surface,
@@ -480,7 +527,7 @@ const createStyles = (colors: ThemeColors) =>
     optionText: { flex: 1, marginHorizontal: space.md },
     optionTitle: { fontSize: 15, fontWeight: '600', color: colors.text },
     optionSubtitle: { fontSize: 13, color: colors.textSecondary, marginTop: 2 },
-    manageLink: { fontSize: 14, fontWeight: '700', color: colors.primary, marginLeft: space.sm },
+    manageLink: { fontSize: 14, fontWeight: '700', color: colors.primaryText, marginLeft: space.sm },
     receiptImage: { width: '100%', height: 200, borderRadius: radius.md, backgroundColor: colors.surfaceAlt },
     removeReceipt: {
       position: 'absolute',
@@ -504,7 +551,7 @@ const createStyles = (colors: ThemeColors) =>
       borderColor: colors.border,
       backgroundColor: colors.surface,
     },
-    addReceiptText: { fontSize: 15, fontWeight: '600', color: colors.primary, marginLeft: space.sm },
+    addReceiptText: { fontSize: 15, fontWeight: '600', color: colors.primaryText, marginLeft: space.sm },
     footer: { paddingHorizontal: space.lg, paddingTop: space.md, backgroundColor: colors.background, borderTopWidth: 1, borderTopColor: colors.divider },
     errorText: { color: colors.error, fontSize: 14, marginBottom: space.md },
     overlay: { flex: 1, backgroundColor: colors.overlay, justifyContent: 'flex-end' },
@@ -517,5 +564,5 @@ const createStyles = (colors: ThemeColors) =>
     },
     sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space.md },
     sheetTitle: { fontSize: 18, fontWeight: '800', color: colors.text },
-    sheetDone: { fontSize: 16, fontWeight: '700', color: colors.primary },
+    sheetDone: { fontSize: 16, fontWeight: '700', color: colors.primaryText },
   });

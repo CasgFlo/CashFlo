@@ -33,7 +33,7 @@ export function LegalScreen({ doc }: { doc: LegalDocument }) {
           if ('box' in b)
             return (
               <View key={i} style={styles.box}>
-                <Ionicons name="shield-checkmark" size={22} color={colors.primary} />
+                <Ionicons name="shield-checkmark" size={22} color={colors.primaryText} />
                 <Text style={styles.boxText}>{b.box}</Text>
               </View>
             );
@@ -75,7 +75,7 @@ const createStyles = (colors: ThemeColors) =>
     headerTitle: { fontSize: 18, fontWeight: '600', color: colors.text },
     content: { padding: 20 },
     updated: { fontSize: 12, color: colors.textSecondary, marginBottom: space.lg },
-    heading: { fontSize: 18, fontWeight: '700', color: colors.primary, marginTop: space.xl, marginBottom: space.md },
+    heading: { fontSize: 18, fontWeight: '700', color: colors.primaryText, marginTop: space.xl, marginBottom: space.md },
     paragraph: { fontSize: 15, color: colors.text, lineHeight: 23, marginBottom: space.md },
     listItem: { fontSize: 15, color: colors.text, lineHeight: 23, marginBottom: space.sm, paddingLeft: space.sm },
     bold: { fontWeight: '700' },

@@ -7,6 +7,7 @@ import { AuthProvider, useAuth } from '../contexts/AuthContext';
 import { ThemeProvider, useTheme } from '../contexts/ThemeContext';
 import { PreferencesProvider } from '../contexts/PreferencesContext';
 import { BRAND_FONT } from '../components/brand';
+import { AppLock } from '../components/AppLock';
 import { RootSiblingParent } from 'react-native-root-siblings';
 
 // Inject desktop frame CSS once at module load (web only).
@@ -128,6 +129,7 @@ function ThemedStack() {
         <Stack.Screen name="auth/register" options={{ animation: 'fade' }} />
         <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
       </Stack>
+      <AppLock />
     </>
   );
 }

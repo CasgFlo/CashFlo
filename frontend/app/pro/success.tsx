@@ -65,7 +65,7 @@ export default function PaymentSuccessScreen() {
     <View style={styles.screen}>
       {status === 'checking' ? (
         <View style={styles.content}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" color={colors.primaryText} />
           <Text style={styles.title}>{t('Sprawdzamy płatność')}</Text>
           <Text style={styles.text}>{t('To potrwa tylko chwilę.')}</Text>
         </View>

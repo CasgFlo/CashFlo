@@ -33,6 +33,7 @@ import stripe
 
 import importer
 import insights
+import advisor
 import coach
 import spending
 import exporter
@@ -739,6 +740,7 @@ class DeleteAccountRequest(BaseModel):
 USER_DATA_COLLECTIONS = (
     "transactions", "goals", "budgets", "categories",
     "recurring_payments", "recurring_dismissed", "imports", "import_sessions", "coach_answers",
+    "advisor_dismissed",
 )
 
 
@@ -1145,6 +1147,38 @@ async def get_monthly_stats(
         expenses_by_category=expenses_by_category,
         top_categories=top_categories,
     )
+
+
+class TrendMonth(BaseModel):
+    year: int
+    month: int
+    income: float
+    expenses: float
+
+
+@api_router.get("/transactions/stats/trend", response_model=List[TrendMonth])
+async def get_trend(
+    current_user: dict = Depends(get_current_user),
+    year: Optional[int] = Query(default=None, ge=2000, le=2100),
+    month: Optional[int] = Query(default=None, ge=1, le=12),
+    months: int = Query(default=6, ge=2, le=12),
+):
+    """Income and spending of the last months, oldest first, up to the given month."""
+    if not year or not month:
+        now = budget_today()
+        year, month = now.year, now.month
+    last = date(year, month, 1)
+    first = insights.add_months(last, -(months - 1))
+    rows = await db.transactions.find(
+        {"user_id": str(current_user["_id"]), "date": {"$gte": month_range(first.year, first.month)[0], "$lt": month_range(year, month)[1]}},
+        {"date": 1, "amount": 1, "type": 1},
+    ).to_list(None)
+    totals = {(d.year, d.month): [0.0, 0.0] for d in (insights.add_months(first, n) for n in range(months))}
+    for t in rows:
+        slot = totals.get((t["date"].year, t["date"].month))
+        if slot:
+            slot[0 if t["type"] == "income" else 1] += t["amount"]
+    return [TrendMonth(year=y, month=m, income=round(v[0], 2), expenses=round(v[1], 2)) for (y, m), v in totals.items()]
 
 
 # ============= CATEGORY ENDPOINTS =============
@@ -1816,6 +1850,104 @@ async def save_plan(body: PlanUpdate, offset: int = UtcOffset, current_user: dic
     await db.users.update_one({"_id": current_user["_id"]}, {"$set": {"money_plan": settings}})
     current_user["money_plan"] = settings
     return await plan_response(current_user, offset)
+
+
+# ============= ADVISOR (checks, next steps, questions about one's own money) =============
+#
+# Everything is worked out here from the user's entries; nothing goes to an outside AI
+# and the questions are not stored.
+
+FREE_ADVISOR_STEPS = 1
+FREE_ADVISOR_QUESTIONS = 5   # a day
+ADVISOR_SNOOZE_DAYS = 30
+
+
+class AdvisorQuestion(BaseModel):
+    question: str = Field(min_length=1, max_length=advisor.MAX_QUESTION)
+
+
+class AdvisorDismiss(BaseModel):
+    key: str = Field(min_length=1, max_length=160)
+
+
+async def advisor_facts(current_user: dict, offset: int) -> dict:
+    user_id = str(current_user["_id"])
+    await process_due_recurring_safely(user_id)
+    today = spending.to_local(datetime.utcnow(), offset).date()
+    # One month more than the averages need, to see whether the first one is complete
+    since = insights.add_months(today.replace(day=1), -(advisor.HISTORY_MONTHS + 1))
+    transactions = await db.transactions.find(
+        {"user_id": user_id, "date": {"$gte": insights.at_noon(since) - timedelta(days=1)}},
+        {"date": 1, "amount": 1, "type": 1, "category": 1, "description": 1, "recurring_id": 1},
+    ).to_list(None)
+    for t in transactions:
+        t["date"] = spending.to_local(t["date"], offset)
+    recurring = await db.recurring_payments.find({"user_id": user_id, "active": True}).to_list(500)
+    for r in recurring:
+        r["id"] = str(r["_id"])
+    goals = await db.goals.find({"user_id": user_id}).to_list(200)
+    budget = await db.budgets.find_one({"user_id": user_id})
+    answers = await db.coach_answers.find({"user_id": user_id}).to_list(1000)
+    active_keys = {f"sub:{r['id']}" for r in recurring}
+    unused = [i for i in coach.build_savings(answers)["potential_items"] if i["key"] in active_keys]
+    plan = (await plan_response(current_user, offset))["plan"]
+    return advisor.build_facts(
+        transactions, recurring, goals, budget, plan, (current_user.get("money_plan") or {}).get("set_aside"),
+        unused, [a["key"] for a in answers], today, pro=is_pro_user(current_user),
+    )
+
+
+def advisor_questions_left(current_user: dict, today: str) -> Optional[int]:
+    """None means no limit (Pro)."""
+    if is_pro_user(current_user):
+        return None
+    usage = current_user.get("advisor_usage") or {}
+    return max(FREE_ADVISOR_QUESTIONS - (usage.get("count", 0) if usage.get("day") == today else 0), 0)
+
+
+@api_router.get("/advisor")
+async def advisor_overview(offset: int = UtcOffset, current_user: dict = Depends(get_current_user)):
+    """The four checks, the next steps and questions worth asking."""
+    user_id = str(current_user["_id"])
+    lang, currency = localization.language_of(current_user), localization.currency_of(current_user)
+    facts = await advisor_facts(current_user, offset)
+    dismissed = await db.advisor_dismissed.find({"user_id": user_id, "until": {"$gt": datetime.utcnow()}}).to_list(200)
+    steps = advisor.build_steps(facts, [d["key"] for d in dismissed], lang, currency)
+    shown = steps if is_pro_user(current_user) else steps[:FREE_ADVISOR_STEPS]
+    return {
+        "checks": advisor.build_checks(facts, lang, currency),
+        "steps": shown,
+        "locked_count": len(steps) - len(shown),
+        "questions": advisor.suggested_questions(facts, lang, currency),
+        "questions_left": advisor_questions_left(current_user, facts["today"].isoformat()),
+    }
+
+
+@api_router.post("/advisor/dismiss")
+async def advisor_dismiss(body: AdvisorDismiss, current_user: dict = Depends(get_current_user)):
+    """"Not now": the step comes back in a month if it still makes sense."""
+    await db.advisor_dismissed.update_one(
+        {"user_id": str(current_user["_id"]), "key": body.key},
+        {"$set": {"until": datetime.utcnow() + timedelta(days=ADVISOR_SNOOZE_DAYS)}},
+        upsert=True,
+    )
+    return {"status": "ok"}
+
+
+@api_router.post("/advisor/ask")
+async def advisor_ask(body: AdvisorQuestion, offset: int = UtcOffset, current_user: dict = Depends(get_current_user)):
+    today = spending.to_local(datetime.utcnow(), offset).date().isoformat()
+    left = advisor_questions_left(current_user, today)
+    if left == 0:
+        raise HTTPException(status_code=403, detail="Daily advisor questions are used up")
+    facts = await advisor_facts(current_user, offset)
+    reply = advisor.answer(body.question, facts, localization.language_of(current_user), localization.currency_of(current_user))
+    # A question the advisor couldn't answer, or one that needs Pro, doesn't count
+    if left is not None and reply["intent"] not in ("unknown", "pro"):
+        used = FREE_ADVISOR_QUESTIONS - left + 1
+        await db.users.update_one({"_id": current_user["_id"]}, {"$set": {"advisor_usage": {"day": today, "count": used}}})
+        left -= 1
+    return {**reply, "questions_left": left}
 
 
 # ============= IMPORT (bank statements and spreadsheets) =============
@@ -2973,6 +3105,7 @@ async def create_indexes():
         await db.import_sessions.create_index("created_at", expireAfterSeconds=2 * 3600)
         await db.recurring_dismissed.create_index([("user_id", 1), ("key", 1)])
         await db.coach_answers.create_index([("user_id", 1), ("key", 1)], unique=True)
+        await db.advisor_dismissed.create_index([("user_id", 1), ("key", 1)], unique=True)
         await db.categories.create_index("user_id")
         await db.goals.create_index("user_id")
     except Exception as e:

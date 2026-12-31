@@ -548,3 +548,45 @@ def test_amount_for_today_stays_within_the_budget(client):
     plan = client.get("/api/plan", headers=h).json()["plan"]
     assert plan["budget"]["limits_today"] is True
     assert plan["left_today"] <= 310 < plan["budget"]["by_balance"]
+
+
+def test_advisor_steps_questions_and_limits(client):
+    h = make_user(client)
+    first = client.get("/api/advisor", headers=h).json()
+    assert [c["key"] for c in first["checks"]] == ["surplus", "cushion", "fixed", "budget"]
+    assert [s["key"] for s in first["steps"]] == ["import"]
+    assert first["questions_left"] == 5
+
+    assert client.post("/api/advisor/dismiss", headers=h, json={"key": "import"}).status_code == 200
+    assert client.get("/api/advisor", headers=h).json()["steps"] == []
+
+    # A question that can't be answered is free; the sixth answered one needs Pro
+    assert client.post("/api/advisor/ask", headers=h, json={"question": "Jaka pogoda?"}).json()["questions_left"] == 5
+    buying = client.post("/api/advisor/ask", headers=h, json={"question": "Czy stać mnie na 400 zł?"}).json()
+    assert (buying["intent"], buying["action"]["to"], buying["questions_left"]) == ("pro", "/pro/upgrade", 5)
+    for left in (4, 3, 2, 1, 0):
+        assert client.post("/api/advisor/ask", headers=h, json={"question": "Ile kosztują subskrypcje?"}).json()["questions_left"] == left
+    assert client.post("/api/advisor/ask", headers=h, json={"question": "Ile kosztują subskrypcje?"}).status_code == 403
+
+
+def test_advisor_suggests_cancelling_an_unused_subscription(client):
+    h = make_user(client, pro=True)
+    next_week = (datetime.utcnow() + timedelta(days=7)).isoformat() + "Z"
+    client.post("/api/transactions", headers=h, json={"amount": 10, "type": "expense", "category": "Inne", "date": datetime.utcnow().isoformat() + "Z"})
+    sub = client.post("/api/recurring", headers=h, json={
+        "name": "HBO Max", "amount": 30, "category": "Rozrywka", "next_date": next_week, "is_subscription": True}).json()
+    key = f"sub:{sub['id']}"
+    client.post("/api/coach/answer", headers=h, json={"key": key, "answer": "unused"})
+    step = client.get("/api/advisor", headers=h).json()["steps"][0]
+    assert (step["key"], step["yearly"]) == (f"cancel:{key}", 360)
+    client.post("/api/coach/answer", headers=h, json={"key": step["action"]["key"], "answer": step["action"]["answer"]})
+    assert all(not s["key"].startswith("cancel:") for s in client.get("/api/advisor", headers=h).json()["steps"])
+    assert client.post("/api/advisor/ask", headers=h, json={"question": "Ile kosztują subskrypcje?"}).json()["questions_left"] is None
+
+
+def test_trend_covers_the_asked_months(client):
+    h = make_user(client)
+    for day, kind, amount in (("2026-09-30", "expense", 10), ("2026-10-02", "expense", 40), ("2026-10-05", "income", 100), ("2026-12-01", "expense", 7)):
+        client.post("/api/transactions", headers=h, json={"amount": amount, "type": kind, "category": "Inne", "date": f"{day}T12:00:00Z"})
+    rows = client.get("/api/transactions/stats/trend?year=2026&month=12&months=3", headers=h).json()
+    assert [(r["month"], r["income"], r["expenses"]) for r in rows] == [(10, 100, 40), (11, 0, 0), (12, 0, 7)]

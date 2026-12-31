@@ -35,7 +35,7 @@ export const createAuthStyles = (colors: ThemeColors) =>
     },
     input: { flex: 1, fontSize: 16, color: colors.text, paddingVertical: 12, marginLeft: space.md },
     forgot: { alignSelf: 'flex-end', marginTop: space.md },
-    link: { fontSize: 14, fontWeight: '700', color: colors.primary },
+    link: { fontSize: 14, fontWeight: '700', color: colors.primaryText },
     errorText: { color: colors.error, fontSize: 14, marginTop: space.md, lineHeight: 20 },
     footer: { flexDirection: 'row', justifyContent: 'center', gap: space.xs, marginTop: space.xl },
     footerText: { fontSize: 14, color: colors.textSecondary },

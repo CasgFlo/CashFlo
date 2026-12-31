@@ -73,6 +73,14 @@ export function applyPreferences(next: { language?: Language | null; currency?: 
   if (next.currency && /^[A-Z]{3}$/.test(next.currency)) currency = next.currency;
 }
 
+// Amounts shown as dots, for using the app on a bus. A phone setting, not an account one.
+let amountsHidden = false;
+export const areAmountsHidden = () => amountsHidden;
+export const applyAmountsHidden = (hidden: boolean) => {
+  amountsHidden = hidden;
+};
+const DOTS = '•••';
+
 type Params = Record<string, string | number>;
 
 function fill(text: string, params?: Params): string {
@@ -111,6 +119,10 @@ export const decimalSeparator = () => (language === 'en' ? '.' : ',');
 /** 1234.5 -> "1 234,50 zł" (Polish) or "€1,234.50" (English). */
 export function formatMoney(amount: number, options?: { hideZeroDecimals?: boolean; currency?: string }): string {
   const code = options?.currency || currency;
+  if (amountsHidden) {
+    const mark = SYMBOLS[code] || code;
+    return language === 'en' && PREFIX_IN_ENGLISH.has(code) ? `${mark}${DOTS}` : `${DOTS} ${mark}`;
+  }
   const value = Number.isFinite(amount) ? amount : 0;
   const negative = value < 0;
   const [whole, fraction] = Math.abs(value).toFixed(2).split('.');
@@ -126,3 +138,13 @@ export function formatMoney(amount: number, options?: { hideZeroDecimals?: boole
 
 /** Short symbol of the current currency, for input fields ("zł", "€"). */
 export const currencySymbol = () => SYMBOLS[currency] || currency;
+
+/** Hides the amounts inside a sentence written by the server ("To 588 zł rocznie" -> "To ••• zł rocznie"). */
+export function maskAmounts(text: string): string {
+  if (!amountsHidden) return text;
+  const marks = [...new Set([...Object.values(SYMBOLS), currency])].map((m) => m.replace(/\$/g, '\\$')).join('|');
+  return text
+    .replace(new RegExp(`\\d[\\d\\s\u00a0.,]*(?=[\\s\u00a0]?(?:${marks})(?![a-z]))`, 'g'), `${DOTS} `)
+    .replace(new RegExp(`(${marks})\\d[\\d.,]*\\d|(${marks})\\d`, 'g'), (_all, a, b) => `${a || b}${DOTS}`)
+    .replace(/••• {2,}/g, `${DOTS} `);
+}

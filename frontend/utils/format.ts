@@ -87,6 +87,7 @@ export function apiErrorMessage(error: any, fallback: string): string {
     'Payments are not configured': t('Płatności są chwilowo niedostępne.'),
     'Could not start payment': t('Nie udało się rozpocząć płatności. Spróbuj ponownie.'),
     'User already has Pro': t('Masz już Cashflo Pro.'),
+    'Daily advisor questions are used up': t('Na dziś to wszystkie darmowe pytania. Wróć jutro albo przejdź na Cashflo Pro.'),
     'Category limits are a Pro feature': t('Limity dla kategorii są dostępne w Cashflo Pro.'),
     'Export is a Pro feature': t('Eksport do Excela jest dostępny w Cashflo Pro.'),
     'Import session expired': t('Minęło zbyt dużo czasu od wybrania pliku. Wybierz go jeszcze raz.'),

@@ -8,6 +8,7 @@ export interface ThemeColors {
   primary: string;
   primaryLight: string;
   primaryDark: string;
+  primaryText: string; // the brand green for text and icons; lighter in the dark theme, so it stays readable
   primarySoft: string; // tinted background for primary-colored chips and icons
   onPrimary: string; // text and icons on a primary background
   secondary: string;
@@ -53,6 +54,7 @@ const lightColors: ThemeColors = {
   primary: '#0F6B54',
   primaryLight: '#2A8A70',
   primaryDark: '#0A4F3E',
+  primaryText: '#0F6B54',
   primarySoft: '#E2F0EB',
   onPrimary: '#FFFFFF',
   secondary: '#2A8A70',
@@ -94,9 +96,10 @@ const lightColors: ThemeColors = {
 };
 
 const darkColors: ThemeColors = {
-  primary: '#1F8F6E',
+  primary: '#1B7F62',
   primaryLight: '#3FB08D',
   primaryDark: '#16705A',
+  primaryText: '#4DBE99',
   primarySoft: '#16352C',
   onPrimary: '#FFFFFF',
   secondary: '#3FB08D',

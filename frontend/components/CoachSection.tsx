@@ -7,7 +7,7 @@ import api from '../utils/api';
 import { apiErrorMessage, formatCurrency } from '../utils/format';
 import { CoachOverview, CoachQuestion } from '../utils/types';
 import { Card, Chip, tabular, space } from './ui';
-import { t } from '../utils/i18n';
+import { t, maskAmounts } from '../utils/i18n';
 
 /**
  * Questions about the user's spending ("Why so much on fuel?") and the savings counter.
@@ -61,7 +61,7 @@ export function CoachSection({
       {showSavings ? (
         <Card style={styles.savingsCard}>
           <View style={styles.row}>
-            <Ionicons name="leaf" size={18} color={colors.primary} />
+            <Ionicons name="leaf" size={18} color={colors.primaryText} />
             <Text style={styles.label}>{t('Zaoszczędzone dzięki Cashflo')}</Text>
           </View>
           <Text style={[styles.amount, tabular]}>{t('{amount} rocznie', { amount: formatCurrency(savings.saved_yearly, { hideZeroDecimals: true }) })}</Text>
@@ -99,9 +99,9 @@ export function CoachSection({
         <Card>
           <View style={styles.row}>
             <Ionicons name="help-circle" size={18} color={colors.warning} />
-            <Text style={styles.label} numberOfLines={2}>{question.title}</Text>
+            <Text style={styles.label} numberOfLines={2}>{maskAmounts(question.title)}</Text>
           </View>
-          <Text style={styles.text}>{question.text}</Text>
+          <Text style={styles.text}>{maskAmounts(question.text)}</Text>
           <View style={styles.answers}>
             {question.answers.map((a) => (
               <Chip
@@ -134,5 +134,5 @@ const createStyles = (colors: ThemeColors) =>
     potentialTitle: { fontSize: 14, fontWeight: '700', color: colors.text },
     potentialRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: space.sm },
     potentialName: { flex: 1, fontSize: 14, color: colors.text, marginRight: space.sm },
-    link: { fontSize: 14, fontWeight: '600', color: colors.primary },
+    link: { fontSize: 14, fontWeight: '600', color: colors.primaryText },
   });

@@ -26,7 +26,7 @@ export default function TabLayout() {
       screenOptions={{
         // Every tab draws its own large title, so the native header is hidden
         headerShown: false,
-        tabBarActiveTintColor: colors.primary,
+        tabBarActiveTintColor: colors.primaryText,
         tabBarInactiveTintColor: colors.textLight,
         tabBarStyle: {
           backgroundColor: colors.surface,
@@ -54,13 +54,15 @@ export default function TabLayout() {
         options={{ title: t('Historia'), tabBarIcon: tabIcon('list', 'list-outline') }}
       />
       <Tabs.Screen
+        name="advisor"
+        options={{ title: t('Doradca'), tabBarIcon: tabIcon('compass', 'compass-outline') }}
+      />
+      <Tabs.Screen
         name="stats"
         options={{ title: t('Analizy'), tabBarIcon: tabIcon('pie-chart', 'pie-chart-outline') }}
       />
-      <Tabs.Screen
-        name="goals"
-        options={{ title: t('Cele'), tabBarIcon: tabIcon('flag', 'flag-outline') }}
-      />
+      {/* Goals are part of the advisor; they keep the tab bar but have no tab of their own */}
+      <Tabs.Screen name="goals" options={{ title: t('Cele'), href: null }} />
       <Tabs.Screen
         name="more"
         options={{ title: t('Więcej'), tabBarIcon: tabIcon('person-circle', 'person-circle-outline') }}

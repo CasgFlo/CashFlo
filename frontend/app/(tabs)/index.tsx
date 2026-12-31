@@ -6,18 +6,22 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { format } from 'date-fns';
 import { useTheme, ThemeColors } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
+import { usePreferences } from '../../contexts/PreferencesContext';
 import api from '../../utils/api';
-import { Transaction, MonthlyStats, Budget, Category, MonthlyReport, RecurringPayment, CoachOverview, PlanOverview } from '../../utils/types';
+import { Transaction, MonthlyStats, Budget, Category, MonthlyReport, RecurringPayment, CoachOverview, PlanOverview, AdvisorStep } from '../../utils/types';
 import { BudgetPlan } from '../../components/BudgetPlan';
 import { CoachSection } from '../../components/CoachSection';
 import { PlanHero, PlanNotice, PlanPrompt, PurchaseCheck, planNotice } from '../../components/PlanSection';
 import { brandText } from '../../components/brand';
 import { CountUp, Rise } from '../../components/motion';
-import { planUrl } from '../../utils/plan';
+import { StepRow } from '../../components/Advisor';
+import { advisorUrl, planUrl } from '../../utils/plan';
+import { hasEntryToday, planReminders } from '../../utils/reminders';
+import { budgetTone } from '../../utils/budget';
 import { capitalizeFirst, formatCurrency, formatDayLabel, formatDueDate, parseServerDate } from '../../utils/format';
 import { makeCategoryLookup } from '../../utils/categories';
 import { Card, SectionHeader, ProgressBar, TransactionRow, EmptyState, Button, LetterBubble, tabular, space, radius } from '../../components/ui';
-import { t, dateLocale } from '../../utils/i18n';
+import { t, dateLocale, maskAmounts } from '../../utils/i18n';
 
 // The summary of last month is offered on the home screen during the first days of a new month
 const SUMMARY_DAYS = 10;
@@ -29,6 +33,7 @@ export default function DashboardScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const { user } = useAuth();
+  const { amountsHidden, setAmountsHidden } = usePreferences();
   const insets = useSafeAreaInsets();
   const [loading, setLoading] = useState(true);
   const [slow, setSlow] = useState(false);
@@ -43,6 +48,7 @@ export default function DashboardScreen() {
   const [upcoming, setUpcoming] = useState<RecurringPayment[]>([]);
   const [coach, setCoach] = useState<CoachOverview | null>(null);
   const [plan, setPlan] = useState<PlanOverview | null>(null);
+  const [step, setStep] = useState<AdvisorStep | null>(null);
 
   const styles = createStyles(colors);
   const lookup = useMemo(() => makeCategoryLookup(categories), [categories]);
@@ -103,17 +109,20 @@ export default function DashboardScreen() {
       // Extras: never block the home screen
       const today = new Date();
       const prev = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-      const [recurringRes, reportRes, coachRes, planRes] = await Promise.allSettled([
+      const [recurringRes, reportRes, coachRes, planRes, advisorRes] = await Promise.allSettled([
         api.get('/recurring'),
         today.getDate() <= SUMMARY_DAYS
           ? api.get(`/reports/monthly?year=${prev.getFullYear()}&month=${prev.getMonth() + 1}`)
           : Promise.resolve(null),
         api.get('/coach'),
         api.get(planUrl()),
+        api.get(advisorUrl()),
       ]);
+      setStep(advisorRes.status === 'fulfilled' ? advisorRes.value.data.steps[0] ?? null : null);
       setPlan(planRes.status === 'fulfilled' ? planRes.value.data : null);
       setCoach(coachRes.status === 'fulfilled' ? coachRes.value.data : null);
       if (recurringRes.status === 'fulfilled') {
+        planReminders(recurringRes.value.data.items, hasEntryToday(transactionsRes.data));
         const weekAhead = Date.now() + 7 * 86400000;
         setUpcoming(
           (recurringRes.value.data.items as RecurringPayment[])
@@ -149,6 +158,14 @@ export default function DashboardScreen() {
           {user?.name ? t('Cześć, {name}', { name: user.name.split(' ')[0] }) : t('Cześć!')}
         </Text>
       </View>
+      <TouchableOpacity
+        style={styles.eye}
+        onPress={() => setAmountsHidden(!amountsHidden)}
+        accessibilityRole="button"
+        accessibilityLabel={amountsHidden ? t('Pokaż kwoty') : t('Ukryj kwoty')}
+      >
+        <Ionicons name={amountsHidden ? 'eye-off-outline' : 'eye-outline'} size={22} color={colors.textSecondary} />
+      </TouchableOpacity>
       {user?.is_pro ? (
         <View style={styles.proPill}>
           <Ionicons name="star" size={12} color={colors.onAccent} />
@@ -162,7 +179,7 @@ export default function DashboardScreen() {
     return (
       <View style={styles.screen}>
         <View style={[styles.content, { paddingTop: insets.top + space.md }]}>{greeting}</View>
-        {slow ? <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: space.xxl }} /> : null}
+        {slow ? <ActivityIndicator size="large" color={colors.primaryText} style={{ marginTop: space.xxl }} /> : null}
       </View>
     );
   }
@@ -184,13 +201,19 @@ export default function DashboardScreen() {
 
   const budgetUsed = budget && budget.monthly_limit > 0 ? budget.current_month_spending / budget.monthly_limit : 0;
   const budgetLeft = budget ? budget.monthly_limit - budget.current_month_spending : 0;
-  const budgetColor = budgetUsed > 0.9 ? colors.error : budgetUsed > 0.7 ? colors.warning : colors.primary;
+  const budgetColor = budgetTone(budgetUsed, colors);
 
-  // One thing to know or do, the most pressing first. The rest waits in Analizy.
+  // One thing to know or do, the most pressing first. The rest waits in Doradca and Analizy.
   const notice = plan?.plan ? planNotice(plan.plan) : null;
   const pressing = notice === 'runs_out' || notice === 'over_budget' || notice === 'stale';
-  const tip: 'setup' | 'plan' | 'summary' | 'question' | null =
-    plan && !plan.plan ? 'setup' : pressing ? 'plan' : lastMonth ? 'summary' : coach?.questions.length ? 'question' : notice ? 'plan' : null;
+  const tip: 'setup' | 'plan' | 'summary' | 'question' | 'advisor' | null =
+    plan && !plan.plan ? 'setup'
+    : pressing ? 'plan'
+    : lastMonth ? 'summary'
+    : coach?.questions.length ? 'question'
+    : step ? 'advisor'
+    : notice ? 'plan'
+    : null;
   const billsLeft = plan?.plan?.budget?.bills ?? 0;
 
   return (
@@ -249,6 +272,11 @@ export default function DashboardScreen() {
         {tip === 'setup' ? <PlanPrompt /> : null}
         {tip === 'plan' && plan?.plan ? <PlanNotice plan={plan.plan} /> : null}
         {tip === 'question' ? <CoachSection coach={coach} onChange={setCoach} questionOnly /> : null}
+        {tip === 'advisor' && step ? (
+          <Card style={styles.advisor}>
+            <StepRow step={step} onChange={loadDashboardData} from={t('Doradca')} />
+          </Card>
+        ) : null}
         {/* Last month's summary, in the first days of a new month */}
         {tip === 'summary' && lastMonth ? (
           <TouchableOpacity
@@ -262,7 +290,7 @@ export default function DashboardScreen() {
               <View style={{ flex: 1 }}>
                 <Text style={styles.promptTitle}>{t('Podsumowanie {month} jest gotowe', { month: lastMonth.month_genitive })}</Text>
                 <Text style={styles.muted} numberOfLines={2}>
-                  {lastMonth.insights[0]?.text || t('Zobacz, na co poszły pieniądze i co się zmieniło.')}
+                  {maskAmounts(lastMonth.insights[0]?.text ?? '') || t('Zobacz, na co poszły pieniądze i co się zmieniło.')}
                 </Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color={colors.textLight} />
@@ -305,7 +333,7 @@ export default function DashboardScreen() {
           <TouchableOpacity activeOpacity={0.8} onPress={() => router.push('/budget/settings')}>
             <Card style={styles.promptCard}>
               <View style={styles.promptIcon}>
-                <Ionicons name="wallet-outline" size={20} color={colors.primary} />
+                <Ionicons name="wallet-outline" size={20} color={colors.primaryText} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.promptTitle}>{t('Ustaw miesięczny budżet')}</Text>
@@ -425,7 +453,7 @@ const createStyles = (colors: ThemeColors) =>
     heroColValue: { color: colors.onPrimary, fontSize: 18, fontWeight: '700', marginTop: 2 },
     rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     cardLabel: { fontSize: 15, fontWeight: '700', color: colors.text },
-    link: { fontSize: 14, fontWeight: '600', color: colors.primary },
+    link: { fontSize: 14, fontWeight: '600', color: colors.primaryText },
     muted: { fontSize: 13, color: colors.textSecondary },
     budgetLeft: { fontSize: 22, fontWeight: '800', marginTop: space.sm, marginBottom: space.md },
     promptCard: { flexDirection: 'row', alignItems: 'center' },
@@ -439,6 +467,8 @@ const createStyles = (colors: ThemeColors) =>
       marginRight: space.md,
     },
     promptTitle: { fontSize: 15, fontWeight: '700', color: colors.text, marginBottom: 2 },
+    advisor: { paddingVertical: space.xs },
+    eye: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: space.xs },
     summaryCard: { flexDirection: 'row', alignItems: 'center', borderColor: colors.accent },
     summaryIcon: {
       width: 40,

@@ -1,6 +1,6 @@
 import React, { useCallback, useRef, useState } from 'react';
 import { View, Text, StyleSheet, TextInput, ScrollView, KeyboardAvoidingView, Platform, ActivityIndicator, TouchableOpacity } from 'react-native';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, ThemeColors } from '../../contexts/ThemeContext';
 import api from '../../utils/api';
@@ -27,6 +27,7 @@ export default function PlanSettingsScreen() {
   const [paydayDay, setPaydayDay] = useState('');
 
   const filled = useRef(false);
+  const { aside: advised } = useLocalSearchParams<{ aside?: string }>(); // suggested by the advisor
 
   const load = useCallback(async () => {
     try {
@@ -39,7 +40,8 @@ export default function PlanSettingsScreen() {
         setBalance(toInput(Math.abs(data.plan.current)));
         setOverdrawn(data.plan.current < 0);
       }
-      if (data.settings.set_aside) setSetAside(toInput(data.settings.set_aside));
+      if (Number(advised) > 0) setSetAside(toInput(Number(advised)));
+      else if (data.settings.set_aside) setSetAside(toInput(data.settings.set_aside));
       if (data.settings.payday_day) setPaydayDay(String(data.settings.payday_day));
     } catch (e) {
       setError(apiErrorMessage(e, t('Nie udało się wczytać danych.')));
@@ -93,7 +95,7 @@ export default function PlanSettingsScreen() {
   if (loading) {
     return (
       <View style={[styles.screen, { alignItems: 'center', justifyContent: 'center' }]}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <ActivityIndicator size="large" color={colors.primaryText} />
       </View>
     );
   }
@@ -150,7 +152,7 @@ export default function PlanSettingsScreen() {
         </View>
         {suggested > 0 ? (
           <TouchableOpacity onPress={() => setSetAside(toInput(suggested))} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button">
-            <Text style={[styles.hint, { color: colors.primary, fontWeight: '600' }]}>
+            <Text style={[styles.hint, { color: colors.primaryText, fontWeight: '600' }]}>
               {t('Twoje cele potrzebują ok. {amount} miesięcznie. Wpisz tę kwotę', { amount: formatCurrency(suggested, { hideZeroDecimals: true }) })}
             </Text>
           </TouchableOpacity>
@@ -188,7 +190,7 @@ export default function PlanSettingsScreen() {
 
         {error ? <Text style={styles.errorText}>{error}</Text> : null}
         <Button title={t('Policz kwotę na dziś')} onPress={save} loading={saving} style={{ marginTop: space.lg }} />
-        <Text style={[styles.hint, { textAlign: 'center' }]}>{t('To wyliczenie z Twoich danych, a nie porada finansowa.')}</Text>
+        <Text style={[styles.hint, { textAlign: 'center' }]}>{t('To wyliczenie z Twoich danych. Decyzja należy do Ciebie.')}</Text>
       </ScrollView>
     </KeyboardAvoidingView>
   );

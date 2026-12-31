@@ -98,7 +98,7 @@ export default function AdminDashboardScreen() {
   if (loading) {
     return (
       <View style={[styles.container, { paddingTop: insets.top, justifyContent: 'center', alignItems: 'center' }]}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <ActivityIndicator size="large" color={colors.primaryText} />
       </View>
     );
   }
@@ -175,7 +175,7 @@ export default function AdminDashboardScreen() {
             icon="people"
             label="Wszyscy"
             value={stats?.users.total ?? 0}
-            color={colors.primary}
+            color={colors.primaryText}
             colors={colors}
           />
           <StatCard
@@ -519,5 +519,5 @@ const createStyles = (colors: any) =>
       borderBottomColor: colors.divider,
     },
     dataLabel: { flex: 1, fontSize: 14, color: colors.text },
-    dataValue: { fontSize: 14, fontWeight: '700', color: colors.primary },
+    dataValue: { fontSize: 14, fontWeight: '700', color: colors.primaryText },
   });

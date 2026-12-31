@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, TextInput, ScrollView, KeyboardAvoidingView, Platform, ActivityIndicator } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { budgetTone } from '../../utils/budget';
 import { useTheme, ThemeColors } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
 import api from '../../utils/api';
@@ -29,6 +30,9 @@ export default function BudgetSettingsScreen() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [limits, setLimits] = useState<Record<string, string>>({});
   const isPro = !!user?.is_pro;
+  // What the advisor suggested; saved only when the user taps the button
+  const suggested = useLocalSearchParams<{ limit?: string; category?: string; limitFor?: string }>();
+  const fromAdvisor = Number(suggested.limit) > 0 || (isPro && !!suggested.category && Number(suggested.limitFor) > 0);
 
   useEffect(() => {
     loadBudget();
@@ -52,6 +56,11 @@ export default function BudgetSettingsScreen() {
     } catch {
       // No budget yet
     } finally {
+      if (Number(suggested.limit) > 0) setMonthlyLimit(toInput(Number(suggested.limit)));
+      if (suggested.category && Number(suggested.limitFor) > 0) {
+        const { category, limitFor } = suggested;
+        setLimits((current) => ({ ...current, [category]: toInput(Number(limitFor)) }));
+      }
       setLoading(false);
     }
   };
@@ -89,7 +98,7 @@ export default function BudgetSettingsScreen() {
   if (loading) {
     return (
       <View style={[styles.screen, { alignItems: 'center', justifyContent: 'center' }]}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <ActivityIndicator size="large" color={colors.primaryText} />
       </View>
     );
   }
@@ -105,6 +114,17 @@ export default function BudgetSettingsScreen() {
           {t('Ustal, ile chcesz wydawać miesięcznie. Na ekranie głównym zobaczysz, ile zostało do końca miesiąca.')}
         </Text>
 
+        {fromAdvisor ? (
+          <Card style={styles.advice}>
+            <Ionicons name="compass" size={22} color={colors.primaryText} />
+            <Text style={styles.adviceText}>
+              {suggested.category && isPro
+                ? t('Doradca wpisał limit dla kategorii „{name}”. Sprawdź go i zapisz.', { name: suggested.category })
+                : t('Doradca wpisał kwotę na podstawie Twoich wydatków. Sprawdź ją i zapisz.')}
+            </Text>
+          </Card>
+        ) : null}
+
         {budget && budget.monthly_limit > 0 ? (
           <Card>
             <Text style={styles.cardLabel}>{t('Ten miesiąc')}</Text>
@@ -112,7 +132,7 @@ export default function BudgetSettingsScreen() {
               {formatCurrency(budget.current_month_spending)}
               <Text style={styles.of}> {t('z {amount}', { amount: formatCurrency(budget.monthly_limit) })}</Text>
             </Text>
-            <ProgressBar value={used} color={used > 0.9 ? colors.error : used > 0.7 ? colors.warning : colors.primary} />
+            <ProgressBar value={used} color={budgetTone(used, colors)} />
           </Card>
         ) : null}
 
@@ -127,7 +147,7 @@ export default function BudgetSettingsScreen() {
               setError(null);
             }}
             keyboardType="decimal-pad"
-            autoFocus={!budget}
+            autoFocus={!budget && !fromAdvisor}
             placeholderTextColor={colors.textLight}
           />
           <Text style={styles.currency}>{currencySymbol()}</Text>
@@ -198,6 +218,8 @@ const createStyles = (colors: ThemeColors) =>
     screen: { flex: 1, backgroundColor: colors.background },
     content: { paddingHorizontal: space.lg },
     intro: { fontSize: 15, color: colors.textSecondary, lineHeight: 21, marginBottom: space.lg },
+    advice: { flexDirection: 'row', alignItems: 'center', borderColor: colors.primary },
+    adviceText: { flex: 1, fontSize: 14, lineHeight: 20, color: colors.text, marginLeft: space.md },
     cardLabel: { fontSize: 13, fontWeight: '600', color: colors.textSecondary },
     spent: { fontSize: 22, fontWeight: '800', color: colors.text, marginTop: 4, marginBottom: space.md },
     of: { fontSize: 14, fontWeight: '500', color: colors.textSecondary },

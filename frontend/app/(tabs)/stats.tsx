@@ -6,12 +6,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PieChart } from 'react-native-gifted-charts';
 import { useTheme, ThemeColors } from '../../contexts/ThemeContext';
 import api from '../../utils/api';
-import { MonthlyStats, Category, CoachOverview, WeekSummary } from '../../utils/types';
+import { MonthlyStats, Category, CoachOverview, TrendMonth, WeekSummary } from '../../utils/types';
 import { formatCurrency, formatMonthLabel } from '../../utils/format';
 import { makeCategoryLookup, categoryColor } from '../../utils/categories';
 import { planUrl } from '../../utils/plan';
 import { CoachSection } from '../../components/CoachSection';
 import { WeekCard } from '../../components/PlanSection';
+import { TrendCard } from '../../components/TrendCard';
+import { usePreferences } from '../../contexts/PreferencesContext';
 import { LargeTitle, Card, ProgressBar, EmptyState, tabular, space, radius } from '../../components/ui';
 import { t } from '../../utils/i18n';
 
@@ -19,6 +21,7 @@ export default function StatsScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  usePreferences(); // redraw when amounts are hidden or shown
   const now = new Date();
   const [period, setPeriod] = useState({ year: now.getFullYear(), month: now.getMonth() + 1 });
   const [loading, setLoading] = useState(true);
@@ -26,6 +29,7 @@ export default function StatsScreen() {
   const [loadError, setLoadError] = useState(false);
   const [stats, setStats] = useState<MonthlyStats | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [trend, setTrend] = useState<TrendMonth[]>([]);
   const [week, setWeek] = useState<WeekSummary | null>(null);
   const [coach, setCoach] = useState<CoachOverview | null>(null);
 
@@ -43,7 +47,8 @@ export default function StatsScreen() {
       setCategories(categoriesRes.data);
       setLoadError(false);
       // Extras: never block the screen
-      const [planRes, coachRes] = await Promise.allSettled([api.get(planUrl()), api.get('/coach')]);
+      const [planRes, coachRes, trendRes] = await Promise.allSettled([api.get(planUrl()), api.get('/coach'), api.get('/transactions/stats/trend')]);
+      setTrend(trendRes.status === 'fulfilled' ? trendRes.value.data : []);
       setWeek(planRes.status === 'fulfilled' ? planRes.value.data.week : null);
       setCoach(coachRes.status === 'fulfilled' ? coachRes.value.data : null);
     } catch (error) {
@@ -138,7 +143,7 @@ export default function StatsScreen() {
       </View>
 
       {loading ? (
-        <ActivityIndicator style={{ marginTop: space.xxl }} color={colors.primary} />
+        <ActivityIndicator style={{ marginTop: space.xxl }} color={colors.primaryText} />
       ) : loadError ? (
         <EmptyState icon="cloud-offline-outline" title={t('Nie udało się pobrać statystyk')} text={t('Przeciągnij w dół, aby spróbować ponownie.')} />
       ) : (
@@ -233,6 +238,15 @@ export default function StatsScreen() {
             </Card>
           )}
 
+          <TrendCard
+            months={trend}
+            selected={period}
+            onSelect={(year, month) => {
+              if (year === period.year && month === period.month) return;
+              setLoading(true);
+              setPeriod({ year, month });
+            }}
+          />
           {isCurrentMonth && week ? <WeekCard week={week} /> : null}
           {isCurrentMonth ? <CoachSection coach={coach} onChange={setCoach} /> : null}
           {tips.length > 0 ? (

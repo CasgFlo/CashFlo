@@ -19,7 +19,7 @@ Co jest gotowe w kodzie, a co trzeba kliknąć w panelach. Kolejność ma znacze
 
 ## Hasło i opis po polsku
 
-Reklamujemy Cashflo jako **asystenta budżetu**. Nie piszemy „doradca” ani „porady finansowe”: w deklaracji funkcji finansowych Google Play jest osobna pozycja „Financial advice”, a Cashflo tylko liczy na danych użytkownika.
+W sklepie reklamujemy Cashflo jako **asystenta budżetu**. Od wersji 1.2.0 w aplikacji jest zakładka „Doradca”, więc w deklaracji funkcji finansowych Google Play trzeba zaznaczyć także „Financial advice” (doradztwo finansowe) i opisać ją zgodnie z prawdą: automatyczne wyliczenia z wpisów użytkownika, bez porad inwestycyjnych.
 
 **Nazwa (30 znaków):** Cashflo: asystent budżetu
 

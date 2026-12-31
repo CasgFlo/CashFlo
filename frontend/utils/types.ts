@@ -314,3 +314,51 @@ export interface PlanOverview {
     payday_from: string | null; // name of the regular income the payday comes from
   };
 }
+
+/** The private advisor (GET /advisor). Texts come ready from the server in the user's language. */
+export type AdvisorAction =
+  | { type: 'route'; label: string; to: string; params: Record<string, string> }
+  | { type: 'coach'; label: string; key: string; answer: string };
+
+export interface AdvisorCheck {
+  key: string;
+  icon: string;
+  title: string;
+  status: 'good' | 'watch' | 'act' | 'unknown';
+  value: string | null;
+  text: string;
+  action: AdvisorAction | null;
+}
+
+export interface AdvisorStep {
+  key: string;
+  icon: string;
+  title: string;
+  text: string;
+  action: AdvisorAction;
+  yearly: number;
+}
+
+export interface AdvisorOverview {
+  checks: AdvisorCheck[];
+  steps: AdvisorStep[];
+  locked_count: number;
+  questions: string[];
+  questions_left: number | null; // today; null means no limit
+}
+
+export interface AdvisorReply {
+  title: string;
+  lines: string[];
+  action: AdvisorAction | null;
+  intent: string;
+  questions_left: number | null;
+}
+
+/** One month in GET /transactions/stats/trend. */
+export interface TrendMonth {
+  year: number;
+  month: number;
+  income: number;
+  expenses: number;
+}

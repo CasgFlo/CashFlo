@@ -105,7 +105,7 @@ export function SectionHeader({
       <Text style={[styles.sectionTitle, { color: colors.text }]}>{title}</Text>
       {actionLabel && onAction ? (
         <TouchableOpacity onPress={onAction} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-          <Text style={[styles.sectionAction, { color: colors.primary }]}>{actionLabel}</Text>
+          <Text style={[styles.sectionAction, { color: colors.primaryText }]}>{actionLabel}</Text>
         </TouchableOpacity>
       ) : null}
     </View>
@@ -136,7 +136,7 @@ export function Button({
     primary: { bg: colors.primary, fg: colors.onPrimary, border: colors.primary },
     secondary: { bg: colors.surface, fg: colors.text, border: colors.border },
     danger: { bg: colors.error, fg: '#FFFFFF', border: colors.error },
-    ghost: { bg: 'transparent', fg: colors.primary, border: 'transparent' },
+    ghost: { bg: 'transparent', fg: colors.primaryText, border: 'transparent' },
   };
   const p = palette[variant];
   const inactive = disabled || loading;
@@ -310,7 +310,7 @@ export function EmptyState({
   const { colors } = useTheme();
   return (
     <View style={[styles.empty, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-      <IconBubble name={icon} color={colors.primary} size={56} />
+      <IconBubble name={icon} color={colors.primaryText} size={56} />
       <Text style={[styles.emptyTitle, { color: colors.text }]}>{title}</Text>
       {text ? <Text style={[styles.emptyText, { color: colors.textSecondary }]}>{text}</Text> : null}
       {actionLabel && onAction ? (
@@ -426,7 +426,7 @@ export function ListRow({
   divider?: boolean;
 }) {
   const { colors } = useTheme();
-  const color = tint || colors.primary;
+  const color = tint || colors.primaryText;
   return (
     <TouchableOpacity
       style={[styles.listRow, divider && { borderTopWidth: 1, borderTopColor: colors.divider }]}

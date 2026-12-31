@@ -95,7 +95,7 @@ export default function WelcomeScreen() {
           <Card>
             <Text style={styles.cardTitle}>{t('Budżet na ten miesiąc')}</Text>
             <Text style={[styles.cardAmount, tabular]}>{t('Zostało {amount}', { amount: whole(1240) })}</Text>
-            <ProgressBar value={0.62} color={colors.primary} />
+            <ProgressBar value={0.62} color={colors.primaryText} />
           </Card>
         </Rise>
         <Rise order={3}>

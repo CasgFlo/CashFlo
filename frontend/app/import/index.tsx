@@ -281,7 +281,7 @@ export default function ImportScreen() {
   if (step === 'loading' || step === 'saving') {
     return (
       <View style={[styles.screen, styles.center, { paddingTop: insets.top }]}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <ActivityIndicator size="large" color={colors.primaryText} />
         <Text style={styles.loadingText}>{step === 'saving' ? t('Zapisujemy transakcje…') : t('Czytamy plik…')}</Text>
       </View>
     );
@@ -302,7 +302,7 @@ export default function ImportScreen() {
             <Text style={styles.doneText}>{t('Są już na liście transakcji, w statystykach i w podsumowaniu miesiąca.')}</Text>
           </View>
           <Card style={styles.nextCard}>
-            <IconBubble name="repeat" color={colors.primary} />
+            <IconBubble name="repeat" color={colors.primaryText} />
             <View style={{ flex: 1, marginLeft: space.md }}>
               <Text style={styles.nextTitle}>{t('Sprawdź swoje subskrypcje')}</Text>
               <Text style={styles.muted}>{t('Poszukamy w historii płatności, które powtarzają się co miesiąc.')}</Text>
@@ -453,7 +453,7 @@ export default function ImportScreen() {
         ) : null}
 
         <TouchableOpacity onPress={() => setStep('columns')} style={styles.linkRow}>
-          <Ionicons name="grid-outline" size={16} color={colors.primary} />
+          <Ionicons name="grid-outline" size={16} color={colors.primaryText} />
           <Text style={styles.link}>{t('Dane się nie zgadzają? Wskaż kolumny')}</Text>
         </TouchableOpacity>
 
@@ -493,7 +493,7 @@ export default function ImportScreen() {
                   accessibilityRole="checkbox"
                   accessibilityState={{ checked: selected }}
                 >
-                  <Ionicons name={selected ? 'checkbox' : 'square-outline'} size={24} color={selected ? colors.primary : colors.textLight} />
+                  <Ionicons name={selected ? 'checkbox' : 'square-outline'} size={24} color={selected ? colors.primaryText : colors.textLight} />
                 </TouchableOpacity>
                 <View style={[styles.importMiddle, !selected && { opacity: 0.45 }]}>
                   <Text style={styles.importTitle} numberOfLines={1}>
@@ -505,7 +505,7 @@ export default function ImportScreen() {
                       <Text style={styles.categoryButtonText} numberOfLines={1}>
                         {item.category}
                       </Text>
-                      <Ionicons name="chevron-down" size={12} color={colors.primary} />
+                      <Ionicons name="chevron-down" size={12} color={colors.primaryText} />
                     </TouchableOpacity>
                   </View>
                   {item.duplicate === 'possible' ? <Text style={styles.duplicateText}>{t('Możliwy duplikat')}</Text> : null}
@@ -597,7 +597,7 @@ export default function ImportScreen() {
         <ScreenHeader title={t('Import z banku lub Excela')} onBack={() => router.back()} />
 
         <View style={styles.hero}>
-          <IconBubble name="cloud-upload-outline" color={colors.primary} size={64} />
+          <IconBubble name="cloud-upload-outline" color={colors.primaryText} size={64} />
           <Text style={styles.heroTitle}>{t('Wszystkie wydatki naraz, bez przepisywania')}</Text>
           <Text style={styles.heroText}>
             {t('Wgraj historię rachunku z banku albo swój arkusz z Excela. Rozpoznamy daty, kwoty i kategorie, a Ty tylko sprawdzisz wynik.')}
@@ -615,7 +615,7 @@ export default function ImportScreen() {
         </Text>
 
         <TouchableOpacity style={styles.helpToggle} onPress={() => setShowHelp((v) => !v)} activeOpacity={0.7}>
-          <Ionicons name="help-circle-outline" size={20} color={colors.primary} />
+          <Ionicons name="help-circle-outline" size={20} color={colors.primaryText} />
           <Text style={styles.helpToggleText}>{t('Jak pobrać historię z banku?')}</Text>
           <Ionicons name={showHelp ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textLight} />
         </TouchableOpacity>
@@ -690,7 +690,7 @@ const createStyles = (colors: ThemeColors) =>
       marginBottom: space.md,
       paddingVertical: space.sm,
     },
-    helpToggleText: { flex: 1, fontSize: 15, fontWeight: '600', color: colors.primary, marginLeft: space.sm },
+    helpToggleText: { flex: 1, fontSize: 15, fontWeight: '600', color: colors.primaryText, marginLeft: space.sm },
     helpRow: { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: space.sm },
     helpNumber: {
       width: 24,
@@ -700,7 +700,7 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    helpNumberText: { fontSize: 13, fontWeight: '800', color: colors.primary },
+    helpNumberText: { fontSize: 13, fontWeight: '800', color: colors.primaryText },
     sectionTitle: { fontSize: 17, fontWeight: '700', color: colors.text, marginTop: space.lg, marginBottom: space.md },
     historyRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: space.md },
     undoText: { fontSize: 14, fontWeight: '700', color: colors.error },
@@ -709,7 +709,7 @@ const createStyles = (colors: ThemeColors) =>
     rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     cardLabel: { flex: 1, fontSize: 13, fontWeight: '600', color: colors.textSecondary, marginRight: space.sm },
     sourcePill: { backgroundColor: colors.primarySoft, paddingHorizontal: 10, paddingVertical: 3, borderRadius: radius.pill },
-    sourceText: { fontSize: 12, fontWeight: '700', color: colors.primary },
+    sourceText: { fontSize: 12, fontWeight: '700', color: colors.primaryText },
     foundTitle: { fontSize: 22, fontWeight: '800', color: colors.text, marginTop: space.sm },
     totalsRow: { flexDirection: 'row', marginTop: space.lg },
     totalLabel: { fontSize: 13, color: colors.textSecondary },
@@ -719,7 +719,7 @@ const createStyles = (colors: ThemeColors) =>
     noteText: { flex: 1, fontSize: 14, color: colors.text, lineHeight: 20, marginLeft: space.sm },
     divider: { borderTopWidth: 1, borderTopColor: colors.divider },
     linkRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: space.sm, marginBottom: space.sm },
-    link: { fontSize: 14, fontWeight: '600', color: colors.primary, marginLeft: 6 },
+    link: { fontSize: 14, fontWeight: '600', color: colors.primaryText, marginLeft: 6 },
     listHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: space.sm },
     importRow: {
       flexDirection: 'row',
@@ -747,7 +747,7 @@ const createStyles = (colors: ThemeColors) =>
       paddingVertical: 2,
       maxWidth: 170,
     },
-    categoryButtonText: { fontSize: 12, fontWeight: '700', color: colors.primary, marginRight: 2 },
+    categoryButtonText: { fontSize: 12, fontWeight: '700', color: colors.primaryText, marginRight: 2 },
     duplicateText: { fontSize: 12, fontWeight: '600', color: colors.warning, marginTop: 3 },
     importAmount: { fontSize: 15, fontWeight: '700' },
     bottomBar: {

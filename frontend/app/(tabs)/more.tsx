@@ -59,7 +59,7 @@ export default function MoreScreen() {
 
   const exportToExcel = async () => {
     if (!user?.is_pro) {
-      promptPro(t('Pobierz wszystkie transakcje i podsumowania miesięcy w jednym pliku Excel. Eksport jest dostępny w CashFlo Pro.'), () =>
+      promptPro(t('Pobierz wszystkie transakcje i podsumowania miesięcy w jednym pliku Excel. Eksport jest dostępny w Cashflo Pro.'), () =>
         router.push('/pro/upgrade')
       );
       return;
@@ -148,7 +148,7 @@ export default function MoreScreen() {
 
       {/* Pro */}
       <Card style={[styles.group, !user?.is_pro && { borderColor: colors.accent }]}>
-        <Row icon="star" tint={colors.warning} title="CashFlo Pro" subtitle={proSubtitle} onPress={() => router.push('/pro/upgrade')} first />
+        <Row icon="star" tint={colors.warning} title="Cashflo Pro" subtitle={proSubtitle} onPress={() => router.push('/pro/upgrade')} first />
         {user?.pro_source === 'store' || (STRIPE_PURCHASES_ENABLED && user?.can_manage_subscription) ? (
           <Row
             icon="card-outline"
@@ -285,7 +285,7 @@ export default function MoreScreen() {
         <Text style={styles.deleteAccountText}>{t('Usuń konto')}</Text>
       </TouchableOpacity>
 
-      <Text style={styles.version}>CashFlo {version}</Text>
+      <Text style={styles.version}>Cashflo {version}</Text>
     </ScrollView>
   );
 }

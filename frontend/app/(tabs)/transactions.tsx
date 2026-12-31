@@ -107,7 +107,7 @@ export default function TransactionsScreen() {
   const header = (
     <View>
       <LargeTitle
-        title={t('Transakcje')}
+        title={t('Historia')}
         right={
           <TouchableOpacity
             onPress={() => router.push('/import')}
@@ -239,7 +239,7 @@ const createStyles = (colors: ThemeColors) =>
       marginBottom: space.sm,
       paddingHorizontal: space.xs,
     },
-    dayTitle: { fontSize: 14, fontWeight: '700', color: colors.textSecondary, textTransform: 'capitalize' },
+    dayTitle: { fontSize: 14, fontWeight: '700', color: colors.textSecondary },
     dayNet: { fontSize: 13, fontWeight: '600' },
     rowBox: {
       backgroundColor: colors.surface,

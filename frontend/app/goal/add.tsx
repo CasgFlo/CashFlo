@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, TextInput, TouchableOpacity, ScrollView, KeyboardAvoidingView, Platform, Modal } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { format } from 'date-fns';
 import { useTheme, ThemeColors } from '../../contexts/ThemeContext';
 import api from '../../utils/api';
-import { parseAmount, sanitizeAmountInput, apiErrorMessage } from '../../utils/format';
+import { amountToInput, parseAmount, sanitizeAmountInput, apiErrorMessage } from '../../utils/format';
 import { ScreenHeader, Button, space, radius, tabular } from '../../components/ui';
 import { t, dateLocale, currencySymbol } from '../../utils/i18n';
 
@@ -21,8 +21,10 @@ export default function AddGoalScreen() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [limitReached, setLimitReached] = useState(false);
-  const [name, setName] = useState('');
-  const [targetAmount, setTargetAmount] = useState('');
+  // Filled in when an example was tapped on the goals screen
+  const example = useLocalSearchParams<{ name?: string; target?: string }>();
+  const [name, setName] = useState(example.name ?? '');
+  const [targetAmount, setTargetAmount] = useState(Number(example.target) > 0 ? amountToInput(Number(example.target)).replace(/[.,]00$/, '') : '');
   const [currentAmount, setCurrentAmount] = useState('');
   const [deadline, setDeadline] = useState<Date | null>(null);
   const [showDatePicker, setShowDatePicker] = useState(false);
@@ -81,7 +83,7 @@ export default function AddGoalScreen() {
             setError(null);
           }}
           maxLength={60}
-          autoFocus
+          autoFocus={!example.name}
           placeholderTextColor={colors.textLight}
         />
 
@@ -138,7 +140,7 @@ export default function AddGoalScreen() {
 
         {error ? <Text style={styles.errorText}>{error}</Text> : null}
         {limitReached ? (
-          <Button title={t('Zobacz CashFlo Pro')} variant="secondary" icon="star" onPress={() => router.push('/pro/upgrade')} style={{ marginTop: space.md }} />
+          <Button title={t('Zobacz Cashflo Pro')} variant="secondary" icon="star" onPress={() => router.push('/pro/upgrade')} style={{ marginTop: space.md }} />
         ) : null}
 
         <Button title={t('Utwórz cel')} onPress={handleSubmit} loading={saving} style={{ marginTop: space.xl }} />

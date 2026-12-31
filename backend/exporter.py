@@ -102,8 +102,8 @@ def build_workbook(transactions: Iterable[dict], user_name: str = "", lang: str 
         row[0].number_format = "0%"
     style_header(cs, [20, 22, 14, 10])
 
-    wb.properties.creator = "CashFlo"
-    wb.properties.title = f"CashFlo – {T('transakcje', 'transactions')} {user_name}".strip()
+    wb.properties.creator = "Cashflo"
+    wb.properties.title = f"Cashflo – {T('transakcje', 'transactions')} {user_name}".strip()
     buffer = io.BytesIO()
     wb.save(buffer)
     return buffer.getvalue()

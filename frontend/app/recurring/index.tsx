@@ -1,19 +1,17 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, RefreshControl } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, ThemeColors } from '../../contexts/ThemeContext';
 import api from '../../utils/api';
-import { Category, RecurringList, RecurringPayment, RecurringSuggestion } from '../../utils/types';
+import { RecurringList, RecurringPayment, RecurringSuggestion } from '../../utils/types';
 import { apiErrorMessage, formatCurrency, formatDueDate, formatFrequency, isProLimitError, parseDay, parseServerDate } from '../../utils/format';
-import { makeCategoryLookup } from '../../utils/categories';
 import { promptPro } from '../../utils/pro';
 import { showMessage } from '../../utils/confirm';
-import { ScreenHeader, Card, Button, EmptyState, IconBubble, SectionHeader, tabular, space, radius } from '../../components/ui';
+import { brandText } from '../../components/brand';
+import { ScreenHeader, Card, Button, EmptyState, LetterBubble, SectionHeader, tabular, space, radius } from '../../components/ui';
 import { t, plural } from '../../utils/i18n';
-
-type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
 export default function RecurringScreen() {
   const router = useRouter();
@@ -26,22 +24,18 @@ export default function RecurringScreen() {
   const [loadError, setLoadError] = useState(false);
   const [data, setData] = useState<RecurringList | null>(null);
   const [suggestions, setSuggestions] = useState<RecurringSuggestion[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
   const [busyKey, setBusyKey] = useState<string | null>(null);
 
-  const lookup = useMemo(() => makeCategoryLookup(categories), [categories]);
   const openPro = () => router.push('/pro/upgrade');
 
   const load = async () => {
     try {
-      const [listRes, suggestionsRes, categoriesRes] = await Promise.all([
+      const [listRes, suggestionsRes] = await Promise.all([
         api.get('/recurring'),
         api.get('/recurring/suggestions'),
-        api.get('/categories'),
       ]);
       setData(listRes.data);
       setSuggestions(suggestionsRes.data.suggestions || []);
-      setCategories(categoriesRes.data);
       setLoadError(false);
     } catch {
       setLoadError(true);
@@ -57,7 +51,7 @@ export default function RecurringScreen() {
     }, [])
   );
 
-  const limitMessage = t('W wersji darmowej możesz mieć 3 stałe płatności. W CashFlo Pro dodasz ich bez limitu.');
+  const limitMessage = t('W wersji darmowej możesz mieć 3 stałe płatności. W Cashflo Pro dodasz ich bez limitu.');
 
   const addNew = () => {
     if (data && !data.can_add) {
@@ -164,8 +158,7 @@ export default function RecurringScreen() {
               <View style={styles.heroPill}>
                 <Ionicons name="play-circle-outline" size={16} color={colors.onPrimary} />
                 <Text style={[styles.heroPillText, tabular]}>
-                  {t('w tym subskrypcje: {monthly} / mies. · {yearly} rocznie', {
-                    monthly: formatCurrency(summary.subscriptions_monthly),
+                  {t('w tym subskrypcje: {yearly} rocznie', {
                     yearly: formatCurrency(summary.subscriptions_monthly * 12, { hideZeroDecimals: true }),
                   })}
                 </Text>
@@ -179,11 +172,10 @@ export default function RecurringScreen() {
           <>
             <SectionHeader title={t('Wykryte w Twoich wydatkach')} />
             {suggestions.map((s) => {
-              const category = lookup(s.category, 'expense');
               return (
                 <Card key={s.key} style={styles.suggestion}>
                   <View style={styles.suggestionTop}>
-                    <IconBubble name={(category?.icon as IconName) || 'repeat'} color={category?.color || colors.primary} size={40} />
+                    <LetterBubble name={s.name} />
                     <View style={{ flex: 1, marginLeft: space.md }}>
                       <Text style={styles.rowTitle} numberOfLines={1}>{s.name}</Text>
                       <Text style={styles.rowSubtitle}>
@@ -225,7 +217,6 @@ export default function RecurringScreen() {
             <SectionHeader title={group.title} />
             <Card style={styles.listCard}>
               {group.items.map((r, index) => {
-                const category = lookup(r.category, r.type);
                 const isIncome = r.type === 'income';
                 return (
                   <TouchableOpacity
@@ -234,14 +225,10 @@ export default function RecurringScreen() {
                     onPress={() => router.push({ pathname: '/recurring/edit', params: { id: r.id } })}
                     activeOpacity={0.7}
                   >
-                    <IconBubble
-                      name={(category?.icon as IconName) || (isIncome ? 'arrow-down' : 'repeat')}
-                      color={category?.color || (isIncome ? colors.income : colors.primary)}
-                      size={40}
-                    />
+                    <LetterBubble name={r.name} />
                     <View style={{ flex: 1, marginHorizontal: space.md }}>
                       <Text style={styles.rowTitle} numberOfLines={1}>{r.name}</Text>
-                      <Text style={styles.rowSubtitle} numberOfLines={1}>
+                      <Text style={styles.rowSubtitle} numberOfLines={2}>
                         {r.active
                           ? `${formatFrequency(r.frequency)} · ${t('następna {when}', { when: formatDueDate(parseServerDate(r.next_date)) })}`
                           : t('wstrzymana')}
@@ -293,7 +280,7 @@ const createStyles = (colors: ThemeColors) =>
     errorText: { color: colors.error, fontSize: 14, marginBottom: space.md },
     hero: { backgroundColor: colors.primary, borderRadius: radius.lg, padding: space.xl, marginBottom: space.md },
     heroLabel: { color: colors.onPrimary, opacity: 0.85, fontSize: 14, fontWeight: '600' },
-    heroAmount: { color: colors.onPrimary, fontSize: 34, fontWeight: '800', letterSpacing: -0.6, marginTop: 4 },
+    heroAmount: { ...brandText, color: colors.onPrimary, fontSize: 34, letterSpacing: -0.8, marginTop: 4 },
     heroSub: { color: colors.onPrimary, opacity: 0.85, fontSize: 14, marginTop: 2 },
     heroPill: {
       flexDirection: 'row',
@@ -301,8 +288,8 @@ const createStyles = (colors: ThemeColors) =>
       alignSelf: 'flex-start',
       backgroundColor: 'rgba(255,255,255,0.16)',
       borderRadius: radius.pill,
-      paddingHorizontal: 10,
-      paddingVertical: 5,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
       marginTop: space.md,
     },
     heroPillText: { color: colors.onPrimary, fontSize: 13, fontWeight: '600', marginLeft: 6, flexShrink: 1 },

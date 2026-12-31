@@ -36,7 +36,7 @@ export default function ContactSupportScreen() {
       return;
     }
 
-    const subject = `${t('Pomoc CashFlo')} - ${name}`;
+    const subject = `${t('Pomoc Cashflo')} - ${name}`;
     const body = `
 ${t('Imię')}: ${name}
 Email: ${email}

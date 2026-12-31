@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, ThemeColors } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
+import { brandText } from '../../components/brand';
 import { ScreenHeader, Card, Button, space, radius } from '../../components/ui';
 import { webPlans, planName, ProPlan, startCheckout, openSubscriptionPortal, STRIPE_PURCHASES_ENABLED } from '../../utils/payments';
 import {
@@ -99,7 +100,7 @@ export default function ProUpgradeScreen() {
         const bought = await buyStorePlan(plan.store);
         if (bought) {
           await refreshUser();
-          showMessage(t('Dziękujemy!'), t('CashFlo Pro jest aktywne.'));
+          showMessage(t('Dziękujemy!'), t('Cashflo Pro jest aktywne.'));
         }
       } else {
         const sessionId = await startCheckout(plan.id as ProPlan);
@@ -168,12 +169,12 @@ export default function ProUpgradeScreen() {
     return (
       <View style={[styles.screen, { paddingTop: insets.top }]}>
         <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.xl }]}>
-          <ScreenHeader title="CashFlo Pro" onBack={() => router.back()} />
+          <ScreenHeader title="Cashflo Pro" onBack={() => router.back()} />
           <View style={styles.hero}>
             <View style={styles.heroIcon}>
               <Ionicons name="checkmark" size={30} color={colors.onAccent} />
             </View>
-            <Text style={styles.heroTitle}>{betaUntil ? t('Pro za darmo w testach') : t('Masz CashFlo Pro')}</Text>
+            <Text style={styles.heroTitle}>{betaUntil ? t('Pro za darmo w testach') : t('Masz Cashflo Pro')}</Text>
             <Text style={styles.heroText}>
               {betaUntil
                 ? t('Do {date} masz wszystkie funkcje Pro bez opłat. Dziękujemy, że testujesz Cashflo!', { date: betaUntil })
@@ -204,7 +205,7 @@ export default function ProUpgradeScreen() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.xl }]}>
-        <ScreenHeader title="CashFlo Pro" onBack={() => router.back()} />
+        <ScreenHeader title="Cashflo Pro" onBack={() => router.back()} />
 
         <View style={styles.hero}>
           <View style={styles.heroIcon}>
@@ -290,7 +291,7 @@ export default function ProUpgradeScreen() {
                 ? plan.trial
                   ? t('Po okresie próbnym sklep pobierze {price} {period}. Subskrypcja odnawia się automatycznie; anulujesz ją w każdej chwili w ustawieniach subskrypcji sklepu, także w okresie próbnym.', { price: plan.price, period: plan.period })
                   : t('Subskrypcja odnawia się automatycznie. Anulujesz ją w każdej chwili w ustawieniach subskrypcji sklepu.')
-                : t('Płatność obsługuje Stripe; dostępne metody zobaczysz na następnym ekranie. Subskrypcja odnawia się automatycznie. Anulujesz ją w każdej chwili w aplikacji: Więcej → CashFlo Pro.')}
+                : t('Płatność obsługuje Stripe; dostępne metody zobaczysz na następnym ekranie. Subskrypcja odnawia się automatycznie. Anulujesz ją w każdej chwili w aplikacji: Więcej → Cashflo Pro.')}
             </Text>
 
             {STORE_PURCHASES_ENABLED ? (
@@ -330,7 +331,7 @@ const createStyles = (colors: ThemeColors) =>
       justifyContent: 'center',
       marginBottom: space.md,
     },
-    heroTitle: { fontSize: 26, fontWeight: '800', color: colors.text, letterSpacing: -0.4, textAlign: 'center' },
+    heroTitle: { ...brandText, fontSize: 26, color: colors.text, letterSpacing: -0.4, textAlign: 'center' },
     heroText: { fontSize: 15, color: colors.textSecondary, textAlign: 'center', marginTop: space.sm, lineHeight: 21, maxWidth: 320 },
     tableHeader: { flexDirection: 'row', alignItems: 'center', paddingVertical: space.sm },
     tableHeadText: { fontSize: 12, fontWeight: '700', color: colors.textLight, textTransform: 'uppercase', letterSpacing: 0.5 },

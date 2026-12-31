@@ -645,7 +645,7 @@ def extract_rows(table: List[List[str]], mapping: Mapping, header_row: Optional[
 # Categories
 # ---------------------------------------------------------------------------
 
-# Keywords in a description (or the bank's own category) -> default CashFlo category
+# Keywords in a description (or the bank's own category) -> default Cashflo category
 CATEGORY_RULES: List[Tuple[str, List[str]]] = [
     ("Jedzenie i Picie", [
         "biedronka", "lidl", "zabka", "kaufland", "auchan", "carrefour", "netto", "dino", "aldi", "stokrotka",

@@ -3,9 +3,11 @@ import { View, Text, TextInput, StyleSheet, TouchableOpacity } from 'react-nativ
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useTheme, ThemeColors } from '../contexts/ThemeContext';
-import { PlanOverview, SpendingPlan, WeekSummary } from '../utils/types';
+import { SpendingPlan, WeekSummary } from '../utils/types';
 import { formatCurrency, formatShortDate, parseAmount, parseDay, sanitizeAmountInput } from '../utils/format';
 import { t, plural, currencySymbol } from '../utils/i18n';
+import { brandText } from './brand';
+import { CountUp } from './motion';
 import { Card, ProBadge, tabular, space, radius } from './ui';
 
 /** Rounded down, so the app never promises more than there is. */
@@ -13,30 +15,46 @@ const spendable = (amount: number) => formatCurrency(amount >= 10 ? Math.floor(a
 const rounded = (amount: number) => formatCurrency(Math.round(amount), { hideZeroDecimals: true });
 
 /** The amount that can be spent today, and what it is made of. */
-export function PlanHero({ plan }: { plan: SpendingPlan }) {
+export function PlanHero({ plan, countUp = false }: { plan: SpendingPlan; countUp?: boolean }) {
   const { colors } = useTheme();
   const router = useRouter();
   const styles = createStyles(colors);
   const payday = formatShortDate(parseDay(plan.payday));
 
   let label = t('Możesz dziś wydać');
-  let amount = spendable(plan.left_today);
+  let value = plan.left_today;
+  let show = spendable;
+  // Why the amount is what it is, when it isn't only about the balance
+  let reason: string | null = null;
   let detail =
     plural(plan.days_left, ['{n} dzień do wypłaty', '{n} dni do wypłaty', '{n} dni do wypłaty'], ['{n} day to payday', '{n} days to payday']) +
     ` (${payday})`;
   if (plan.status === 'short') {
     label = t('Do wypłaty brakuje');
-    amount = rounded(-plan.free);
+    value = -plan.free;
+    show = rounded;
     detail = plan.covers_bills
       ? t('Na rachunki wystarczy, ale nie na całą kwotę, którą chcesz odłożyć.')
       : t('Rachunki do {date} są większe niż stan konta.', { date: payday });
   } else if (plan.status === 'over') {
     label = t('Dziś przekroczone o');
-    amount = rounded(plan.over_today);
-    if (plan.tomorrow_per_day !== null) detail = t('Od jutra {amount} dziennie i wystarczy do wypłaty.', { amount: spendable(plan.tomorrow_per_day) });
+    value = plan.over_today;
+    show = rounded;
+    if (plan.tomorrow_per_day !== null) {
+      detail = plan.budget?.limits_today
+        ? t('Od jutra {amount} dziennie i zmieścisz się w budżecie.', { amount: spendable(plan.tomorrow_per_day) })
+        : t('Od jutra {amount} dziennie i wystarczy do wypłaty.', { amount: spendable(plan.tomorrow_per_day) });
+    }
   } else if (plan.spent_today > 0) {
     detail = `${t('Dziś wydano {spent} z {limit}', { spent: rounded(plan.spent_today), limit: spendable(plan.per_day) })} · ${detail}`;
   }
+
+  if (plan.status === 'ok' && plan.budget?.limits_today) {
+    reason = t('Tyle, żeby zmieścić się w budżecie. Stan konta pozwala na {amount}.', { amount: spendable(plan.budget.by_balance) });
+  } else if (plan.status === 'ok' && plan.budget?.used_up) {
+    reason = t('Budżet na ten miesiąc jest już wykorzystany. To kwota ze stanu konta.');
+  }
+  const amount = show(value);
 
   const parts = [
     { label: t('Stan konta'), value: plan.current },
@@ -50,13 +68,14 @@ export function PlanHero({ plan }: { plan: SpendingPlan }) {
       style={styles.hero}
       onPress={() => router.push('/plan/settings')}
       accessibilityRole="button"
-      accessibilityLabel={`${label}: ${amount}. ${detail}`}
+      accessibilityLabel={[`${label}: ${amount}`, reason, detail].filter(Boolean).join('. ')}
     >
       <View style={styles.heroTop}>
         <Text style={styles.heroLabel}>{label}</Text>
         <Ionicons name="create-outline" size={18} color={colors.onPrimary} />
       </View>
-      <Text style={[styles.heroAmount, tabular]} adjustsFontSizeToFit numberOfLines={1}>{amount}</Text>
+      <CountUp value={value} format={show} enabled={countUp} style={[styles.heroAmount, tabular]} adjustsFontSizeToFit numberOfLines={1} />
+      {reason ? <Text style={[styles.heroDetail, styles.heroReason]}>{reason}</Text> : null}
       <Text style={styles.heroDetail}>{detail}</Text>
       <View style={styles.heroDivider} />
       <View style={styles.heroRow}>
@@ -92,6 +111,22 @@ export function PlanPrompt() {
   );
 }
 
+/** What the plan has to say, if anything: a warning, an old balance to check, or that all is well. */
+export function planNotice(plan: SpendingPlan): 'runs_out' | 'over_budget' | 'stale' | 'fine' | null {
+  if (plan.forecast?.runs_out) return 'runs_out';
+  if (budgetOverrun(plan) >= 1) return 'over_budget';
+  if (plan.balance_stale) return 'stale';
+  if (plan.forecast && plan.forecast.left_at_payday >= 1 && !plan.budget?.used_up) return 'fine';
+  return null;
+}
+
+/** How far past this month's budget the usual pace leads. */
+function budgetOverrun(plan: SpendingPlan): number {
+  if (!plan.forecast || !plan.budget?.limits_today) return 0;
+  const restOfToday = Math.max(plan.forecast.pace - plan.spent_today, 0);
+  return restOfToday + plan.forecast.pace * (plan.budget.days - 1) - plan.budget.left;
+}
+
 /** A warning when the usual pace is too fast, and a reminder to check an old balance. */
 export function PlanNotice({ plan }: { plan: SpendingPlan }) {
   const { colors } = useTheme();
@@ -101,7 +136,9 @@ export function PlanNotice({ plan }: { plan: SpendingPlan }) {
   // The same amount as in the hero, unless today's is already spent
   const enough = plan.status === 'over' ? plan.tomorrow_per_day ?? 0 : plan.per_day;
 
-  if (forecast?.runs_out) {
+  const notice = planNotice(plan);
+
+  if (notice === 'runs_out' && forecast?.runs_out) {
     return (
       <Card style={{ borderColor: colors.warning }}>
         <View style={styles.row}>
@@ -118,7 +155,23 @@ export function PlanNotice({ plan }: { plan: SpendingPlan }) {
       </Card>
     );
   }
-  if (plan.balance_stale) {
+  if (notice === 'over_budget' && forecast) {
+    return (
+      <Card style={{ borderColor: colors.warning }}>
+        <View style={styles.row}>
+          <Ionicons name="alert-circle" size={20} color={colors.warning} />
+          <Text style={styles.noticeTitle}>{t('W tym tempie przekroczysz budżet o {amount}', { amount: rounded(budgetOverrun(plan)) })}</Text>
+        </View>
+        <Text style={styles.text}>
+          {t('Zwykle wydajesz ok. {pace} dziennie. Przy {amount} dziennie zmieścisz się do końca miesiąca.', {
+            pace: rounded(forecast.pace),
+            amount: spendable(enough),
+          })}
+        </Text>
+      </Card>
+    );
+  }
+  if (notice === 'stale') {
     return (
       <TouchableOpacity activeOpacity={0.8} onPress={() => router.push('/plan/settings')} accessibilityRole="button">
         <Card style={styles.promptCard}>
@@ -132,7 +185,7 @@ export function PlanNotice({ plan }: { plan: SpendingPlan }) {
       </TouchableOpacity>
     );
   }
-  if (forecast && forecast.left_at_payday >= 1) {
+  if (notice === 'fine' && forecast) {
     return (
       <Card style={styles.promptCard}>
         <Ionicons name="checkmark-circle" size={20} color={colors.income} style={{ marginRight: space.md }} />
@@ -198,11 +251,16 @@ export function PurchaseCheck({ plan, isPro }: { plan: SpendingPlan; isPro: bool
   const amount = parseAmount(price);
   const left = plan.free - amount;
   const daysAfter = Math.max(plan.days_left - 1, 1);
+  const budget = plan.budget && !plan.budget.used_up ? plan.budget : null;
+  const pastBudget = budget ? amount - Math.max(budget.left, 0) : 0;
   let answer: string | null = null;
   if (Number.isFinite(amount) && amount > 0) {
     if (left < 0) answer = t('Lepiej poczekać do wypłaty: zabraknie {amount}.', { amount: rounded(-left) });
+    else if (pastBudget >= 1) answer = t('Starczy pieniędzy, ale przekroczysz budżet na ten miesiąc o {amount}.', { amount: rounded(pastBudget) });
     else if (plan.days_left === 1) answer = t('Zmieści się. Do wypłaty zostanie {amount}.', { amount: spendable(left) });
-    else answer = t('Zmieści się. Od jutra zostanie {amount} dziennie.', { amount: spendable(left / daysAfter) });
+    else answer = t('Zmieści się. Od jutra zostanie {amount} dziennie.', {
+      amount: spendable(Math.min(left / daysAfter, budget && budget.days > 1 ? (budget.left - amount) / (budget.days - 1) : Infinity)),
+    });
   }
 
   return (
@@ -240,23 +298,13 @@ export function PurchaseCheck({ plan, isPro }: { plan: SpendingPlan; isPro: bool
   );
 }
 
-/** Everything on the home screen that comes from GET /plan, apart from the hero. */
-export function PlanCards({ overview, isPro }: { overview: PlanOverview; isPro: boolean }) {
-  return (
-    <>
-      {overview.plan ? <PlanNotice plan={overview.plan} /> : <PlanPrompt />}
-      {overview.plan ? <PurchaseCheck plan={overview.plan} isPro={isPro} /> : null}
-      {overview.week ? <WeekCard week={overview.week} /> : null}
-    </>
-  );
-}
-
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     hero: { backgroundColor: colors.primary, borderRadius: radius.lg, padding: space.xl, marginBottom: space.md },
     heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     heroLabel: { color: colors.onPrimary, fontSize: 16, fontWeight: '700' },
-    heroAmount: { color: colors.onPrimary, fontSize: 52, fontWeight: '800', letterSpacing: -1.2, marginTop: 2 },
+    heroAmount: { ...brandText, color: colors.onPrimary, fontSize: 56, lineHeight: 66, letterSpacing: -1.6, marginTop: 2 },
+    heroReason: { fontWeight: '600', marginBottom: 2 },
     heroDetail: { color: colors.onPrimary, fontSize: 14, lineHeight: 20, marginTop: 2 },
     heroDivider: { height: 1, backgroundColor: colors.onPrimary, opacity: 0.18, marginVertical: space.lg },
     heroRow: { flexDirection: 'row', gap: space.md },

@@ -6,9 +6,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PieChart } from 'react-native-gifted-charts';
 import { useTheme, ThemeColors } from '../../contexts/ThemeContext';
 import api from '../../utils/api';
-import { MonthlyStats, Category } from '../../utils/types';
+import { MonthlyStats, Category, CoachOverview, WeekSummary } from '../../utils/types';
 import { formatCurrency, formatMonthLabel } from '../../utils/format';
 import { makeCategoryLookup, categoryColor } from '../../utils/categories';
+import { planUrl } from '../../utils/plan';
+import { CoachSection } from '../../components/CoachSection';
+import { WeekCard } from '../../components/PlanSection';
 import { LargeTitle, Card, ProgressBar, EmptyState, tabular, space, radius } from '../../components/ui';
 import { t } from '../../utils/i18n';
 
@@ -23,6 +26,8 @@ export default function StatsScreen() {
   const [loadError, setLoadError] = useState(false);
   const [stats, setStats] = useState<MonthlyStats | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [week, setWeek] = useState<WeekSummary | null>(null);
+  const [coach, setCoach] = useState<CoachOverview | null>(null);
 
   const styles = createStyles(colors);
   const lookup = useMemo(() => makeCategoryLookup(categories), [categories]);
@@ -37,6 +42,10 @@ export default function StatsScreen() {
       setStats(statsRes.data);
       setCategories(categoriesRes.data);
       setLoadError(false);
+      // Extras: never block the screen
+      const [planRes, coachRes] = await Promise.allSettled([api.get(planUrl()), api.get('/coach')]);
+      setWeek(planRes.status === 'fulfilled' ? planRes.value.data.week : null);
+      setCoach(coachRes.status === 'fulfilled' ? coachRes.value.data : null);
     } catch (error) {
       console.error('Error loading stats:', error);
       setLoadError(true);
@@ -80,6 +89,20 @@ export default function StatsScreen() {
       icon: (lookup(name, 'expense')?.icon || 'ellipse') as React.ComponentProps<typeof Ionicons>['name'],
     }));
 
+  // Short, factual tips based on this month's numbers
+  const tips: { icon: React.ComponentProps<typeof Ionicons>['name']; text: string }[] = [];
+  if (isCurrentMonth && spending.length > 0) {
+    tips.push({
+      icon: 'pie-chart-outline',
+      text: t('Najwięcej wydajesz na: {name} ({pct}% wydatków).', { name: spending[0].name, pct: Math.round(spending[0].share * 100) }),
+    });
+    if (income > 0 && monthBalance > 0) {
+      tips.push({ icon: 'trending-up-outline', text: t('W tym miesiącu zostaje Ci {pct}% przychodów.', { pct: Math.round((monthBalance / income) * 100) }) });
+    } else if (monthBalance < 0) {
+      tips.push({ icon: 'alert-circle-outline', text: t('W tym miesiącu wydajesz o {amount} więcej, niż zarabiasz.', { amount: formatCurrency(Math.abs(monthBalance)) }) });
+    }
+  }
+
   return (
     <ScrollView
       style={styles.screen}
@@ -96,7 +119,7 @@ export default function StatsScreen() {
         />
       }
     >
-      <LargeTitle title={t('Statystyki')} />
+      <LargeTitle title={t('Analizy')} />
 
       {/* Month switcher */}
       <View style={styles.monthSwitcher}>
@@ -209,6 +232,23 @@ export default function StatsScreen() {
               ))}
             </Card>
           )}
+
+          {isCurrentMonth && week ? <WeekCard week={week} /> : null}
+          {isCurrentMonth ? <CoachSection coach={coach} onChange={setCoach} /> : null}
+          {tips.length > 0 ? (
+            <Card>
+              <View style={styles.tipsHeader}>
+                <Ionicons name="bulb" size={18} color={colors.warning} />
+                <Text style={styles.tipsTitle}>{t('Podpowiedzi')}</Text>
+              </View>
+              {tips.map((tip) => (
+                <View key={tip.icon} style={styles.tipRow}>
+                  <Ionicons name={tip.icon} size={18} color={colors.textSecondary} style={{ marginTop: 1 }} />
+                  <Text style={styles.tipText}>{tip.text}</Text>
+                </View>
+              ))}
+            </Card>
+          ) : null}
         </>
       )}
     </ScrollView>
@@ -254,6 +294,10 @@ const createStyles = (colors: ThemeColors) =>
     chart: { alignItems: 'center', marginVertical: space.lg },
     centerAmount: { fontSize: 16, fontWeight: '800', color: colors.text },
     centerLabel: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
+    tipsHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: space.sm },
+    tipsTitle: { fontSize: 15, fontWeight: '700', color: colors.text, marginLeft: 6 },
+    tipRow: { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 5 },
+    tipText: { flex: 1, fontSize: 14, color: colors.text, lineHeight: 20, marginLeft: space.sm },
     categoryRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: space.sm },
     categoryIcon: {
       width: 34,

@@ -22,6 +22,7 @@ import { Category, ImportHistoryItem, ImportPreview, ImportRow } from '../../uti
 import { apiErrorMessage, formatCurrency, formatSignedCurrency, isProLimitError, parseDay, parseServerDate } from '../../utils/format';
 import { confirmAction } from '../../utils/confirm';
 import { promptPro } from '../../utils/pro';
+import { brandText } from '../../components/brand';
 import { ScreenHeader, Card, Button, Chip, SegmentedControl, Sheet, IconBubble, tabular, space, radius } from '../../components/ui';
 import { t, plural, dateLocale, getCurrency } from '../../utils/i18n';
 
@@ -224,7 +225,7 @@ export default function ImportScreen() {
   const commit = async () => {
     if (!preview) return;
     if (!preview.can_commit) {
-      promptPro(t('Darmowy import został już wykorzystany. W CashFlo Pro importujesz wyciągi i arkusze bez limitu.'), openPro);
+      promptPro(t('Darmowy import został już wykorzystany. W Cashflo Pro importujesz wyciągi i arkusze bez limitu.'), openPro);
       return;
     }
     if (chosen.length === 0) {
@@ -607,7 +608,7 @@ export default function ImportScreen() {
         <Button title={t('Wybierz plik CSV lub Excel')} icon="folder-open-outline" onPress={pickFile} style={{ marginTop: space.md }} />
         <Text style={styles.centerNote}>
           {pro
-            ? 'W CashFlo Pro importujesz bez limitu.'
+            ? 'W Cashflo Pro importujesz bez limitu.'
             : freeUsed
             ? t('Darmowy import został wykorzystany. Podgląd pliku nadal działa, a import bez limitu masz w Pro.')
             : t('W wersji darmowej masz 1 import. Podgląd pliku jest zawsze za darmo.')}
@@ -678,7 +679,7 @@ const createStyles = (colors: ThemeColors) =>
     content: { paddingHorizontal: space.lg },
     loadingText: { marginTop: space.md, fontSize: 15, color: colors.textSecondary },
     hero: { alignItems: 'center', paddingVertical: space.lg },
-    heroTitle: { fontSize: 22, fontWeight: '800', color: colors.text, textAlign: 'center', marginTop: space.md, letterSpacing: -0.3 },
+    heroTitle: { ...brandText, fontSize: 22, color: colors.text, textAlign: 'center', marginTop: space.md, letterSpacing: -0.3 },
     heroText: { fontSize: 15, color: colors.textSecondary, textAlign: 'center', marginTop: space.sm, lineHeight: 21, maxWidth: 340 },
     centerNote: { fontSize: 13, color: colors.textSecondary, textAlign: 'center', marginTop: space.sm, lineHeight: 18 },
     intro: { fontSize: 15, color: colors.textSecondary, lineHeight: 21, marginBottom: space.lg },

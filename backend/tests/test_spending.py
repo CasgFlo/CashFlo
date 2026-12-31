@@ -12,6 +12,7 @@ from spending import (  # noqa: E402
     build_week,
     daily_pace,
     find_payday,
+    fit_budget,
     paydays_between,
     suggested_set_aside,
     to_local,
@@ -162,3 +163,36 @@ def test_time_on_the_phone():
     assert to_local(datetime(2026, 12, 22, 1, 30), -300).date() == TODAY
     assert to_local(datetime(2026, 12, 21, 12), -480).date() == TODAY
     assert to_local(datetime(2026, 12, 21, 12), 660).date() == TODAY
+
+
+# The budget and the amount for today have to agree
+
+def month(left, days, reserved=0):
+    return {"left": left * 100, "days": days, "reserved": reserved * 100}
+
+
+def test_budget_lowers_todays_amount():
+    plan = build_plan(settings(1000), [tx(TODAY, 10)], [SALARY], TODAY)  # 100 a day from the balance
+    fitted = fit_budget(plan, month(left=210, days=11))  # 220 before today = 20 a day
+    assert (fitted["per_day"], fitted["left_today"], fitted["status"]) == (20, 10, "ok")
+    assert (fitted["tomorrow_per_day"], fitted["budget"]["limits_today"], fitted["budget"]["by_balance"]) == (21, True, 90)
+
+
+def test_spending_over_the_budget_today():
+    plan = build_plan(settings(1000), [tx(TODAY, 50)], [SALARY], TODAY)
+    fitted = fit_budget(plan, month(left=170, days=11))
+    assert (fitted["status"], fitted["over_today"], fitted["left_today"], fitted["tomorrow_per_day"]) == ("over", 30, 0, 17)
+
+
+def test_a_roomy_used_up_or_missing_budget_keeps_the_amount_from_the_balance():
+    plan = build_plan(settings(1000), [], [SALARY], TODAY)
+    assert fit_budget(plan, month(left=5000, days=11))["left_today"] == 100
+    used = fit_budget(plan, month(left=-40, days=11))
+    assert (used["left_today"], used["budget"]["used_up"], used["budget"]["limits_today"]) == (100, True, False)
+    assert fit_budget(plan, None)["budget"] is None
+
+
+def test_last_day_of_the_month_does_not_limit_tomorrow():
+    plan = build_plan(settings(1000), [], [SALARY], TODAY)
+    fitted = fit_budget(plan, month(left=30, days=1))
+    assert (fitted["left_today"], fitted["tomorrow_per_day"]) == (30, plan["tomorrow_per_day"])

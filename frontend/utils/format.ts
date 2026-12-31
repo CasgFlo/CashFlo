@@ -56,10 +56,13 @@ export function formatDayLabel(date: Date): string {
   return format(date, isSameYear(date, new Date()) ? 'd MMMM' : 'd MMMM yyyy', { locale: dateLocale() });
 }
 
+/** First letter upper case, the rest as it is: Polish month names stay lower case. */
+export const capitalizeFirst = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
 /** "Październik 2026" */
 export function formatMonthLabel(year: number, month: number): string {
   const label = format(new Date(year, month - 1, 1), 'LLLL yyyy', { locale: dateLocale() });
-  return label.charAt(0).toUpperCase() + label.slice(1);
+  return capitalizeFirst(label);
 }
 
 /** "12 paź" */
@@ -83,9 +86,9 @@ export function apiErrorMessage(error: any, fallback: string): string {
     'Receipt image is too large': t('Zdjęcie paragonu jest za duże. Przytnij je i spróbuj ponownie.'),
     'Payments are not configured': t('Płatności są chwilowo niedostępne.'),
     'Could not start payment': t('Nie udało się rozpocząć płatności. Spróbuj ponownie.'),
-    'User already has Pro': t('Masz już CashFlo Pro.'),
-    'Category limits are a Pro feature': t('Limity dla kategorii są dostępne w CashFlo Pro.'),
-    'Export is a Pro feature': t('Eksport do Excela jest dostępny w CashFlo Pro.'),
+    'User already has Pro': t('Masz już Cashflo Pro.'),
+    'Category limits are a Pro feature': t('Limity dla kategorii są dostępne w Cashflo Pro.'),
+    'Export is a Pro feature': t('Eksport do Excela jest dostępny w Cashflo Pro.'),
     'Import session expired': t('Minęło zbyt dużo czasu od wybrania pliku. Wybierz go jeszcze raz.'),
     'Nothing to import': t('Nie zaznaczono żadnej transakcji do importu.'),
     'Recurring payment not found': t('Ta stała płatność została już usunięta.'),

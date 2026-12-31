@@ -16,9 +16,11 @@ import { t } from '../utils/i18n';
 export function CoachSection({
   coach,
   onChange,
+  questionOnly = false,
 }: {
   coach: CoachOverview | null;
   onChange: (next: CoachOverview) => void;
+  questionOnly?: boolean;
 }) {
   const { colors } = useTheme();
   const router = useRouter();
@@ -28,7 +30,7 @@ export function CoachSection({
   if (!coach) return null;
   const { questions, savings, locked_count } = coach;
   const question = questions[0];
-  const showSavings = savings.saved_yearly > 0 || savings.potential_yearly > 0;
+  const showSavings = !questionOnly && (savings.saved_yearly > 0 || savings.potential_yearly > 0);
   if (!question && !showSavings) return null;
 
   const send = async (key: string, answer: string): Promise<boolean> => {
@@ -127,7 +129,7 @@ const createStyles = (colors: ThemeColors) =>
     amount: { fontSize: 24, fontWeight: '800', color: colors.text, marginTop: space.sm, marginBottom: 2 },
     muted: { fontSize: 13, color: colors.textSecondary, marginTop: space.xs },
     text: { fontSize: 14, color: colors.text, lineHeight: 20, marginTop: space.sm },
-    answers: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.md },
+    answers: { flexDirection: 'row', flexWrap: 'wrap', marginTop: space.md, marginBottom: -space.sm },
     potential: { marginTop: space.md, paddingTop: space.md, borderTopWidth: 1, borderTopColor: colors.divider },
     potentialTitle: { fontSize: 14, fontWeight: '700', color: colors.text },
     potentialRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: space.sm },

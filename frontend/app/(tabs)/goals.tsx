@@ -21,8 +21,21 @@ import api from '../../utils/api';
 import { Goal } from '../../utils/types';
 import { formatCurrency, parseAmount, sanitizeAmountInput, apiErrorMessage, parseServerDate } from '../../utils/format';
 import { confirmAction, showMessage } from '../../utils/confirm';
-import { LargeTitle, Card, ProgressBar, Fab, EmptyState, Button, IconBubble, tabular, space, radius } from '../../components/ui';
-import { t, dateLocale, currencySymbol, plural } from '../../utils/i18n';
+import { LargeTitle, Card, ProgressBar, Fab, Button, IconBubble, tabular, space, radius } from '../../components/ui';
+import { Rise } from '../../components/motion';
+import { brandText } from '../../components/brand';
+import * as Haptics from 'expo-haptics';
+import { t, dateLocale, currencySymbol, getCurrency, plural } from '../../utils/i18n';
+
+/** Goals to start from, with an amount that makes sense in the user's currency. */
+const examples = (): { icon: React.ComponentProps<typeof Ionicons>['name']; name: string; hint: string; target: number }[] => {
+  const scale = { PLN: 1, CZK: 5, SEK: 3, NOK: 3, DKK: 2, UAH: 10 }[getCurrency()] ?? 0.25;
+  return [
+    { icon: 'umbrella-outline', name: t('Poduszka finansowa'), hint: t('Na nagłe wydatki'), target: 6000 * scale },
+    { icon: 'airplane-outline', name: t('Wakacje'), hint: t('Bez raty po powrocie'), target: 4000 * scale },
+    { icon: 'phone-portrait-outline', name: t('Nowy telefon'), hint: t('Kupiony za gotówkę'), target: 2000 * scale },
+  ];
+};
 
 export default function GoalsScreen() {
   const router = useRouter();
@@ -37,6 +50,7 @@ export default function GoalsScreen() {
   const [saving, setSaving] = useState(false);
   const [canAddMore, setCanAddMore] = useState(true);
   const [upgradeModalVisible, setUpgradeModalVisible] = useState(false);
+  const [reached, setReached] = useState<Goal | null>(null);
 
   const styles = createStyles(colors);
 
@@ -83,6 +97,10 @@ export default function GoalsScreen() {
         )
       );
       closeAddAmount();
+      if (newAmount >= selectedGoal.target_amount) {
+        if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+        setReached({ ...selectedGoal, current_amount: newAmount });
+      }
     } catch (error) {
       setAmountError(apiErrorMessage(error, t('Nie udało się zapisać kwoty. Spróbuj ponownie.')));
     } finally {
@@ -141,20 +159,37 @@ export default function GoalsScreen() {
           <TouchableOpacity activeOpacity={0.85} onPress={() => router.push('/pro/upgrade')}>
             <Card style={styles.upgradeBanner}>
               <Ionicons name="star" size={20} color={colors.warning} />
-              <Text style={styles.upgradeText}>{t('Więcej celów odblokujesz w CashFlo Pro.')}</Text>
+              <Text style={styles.upgradeText}>{t('Więcej celów odblokujesz w Cashflo Pro.')}</Text>
               <Ionicons name="chevron-forward" size={18} color={colors.textLight} />
             </Card>
           </TouchableOpacity>
         ) : null}
 
         {goals.length === 0 ? (
-          <EmptyState
-            icon="flag-outline"
-            title={t('Nie masz jeszcze celu')}
-            text={t('Poduszka finansowa, wakacje, nowy telefon. Ustaw kwotę i obserwuj, jak rośnie.')}
-            actionLabel={t('Utwórz cel')}
-            onAction={onAddGoal}
-          />
+          <>
+            <Card style={styles.examples}>
+              <Text style={styles.examplesTitle}>{t('Zacznij od jednego z tych')}</Text>
+              {examples().map((e, i) => (
+                <TouchableOpacity
+                  key={e.name}
+                  style={[styles.exampleRow, i > 0 && styles.exampleDivider]}
+                  onPress={() => router.push({ pathname: '/goal/add', params: { name: e.name, target: String(e.target) } })}
+                  activeOpacity={0.7}
+                  accessibilityRole="button"
+                >
+                  <IconBubble name={e.icon} color={colors.primary} size={44} />
+                  <View style={{ flex: 1, marginLeft: space.md }}>
+                    <Text style={styles.goalName}>{e.name}</Text>
+                    <Text style={styles.goalMeta}>{e.hint}</Text>
+                  </View>
+                  <Text style={[styles.exampleAmount, tabular]}>{formatCurrency(e.target, { hideZeroDecimals: true })}</Text>
+                  <Ionicons name="chevron-forward" size={18} color={colors.textLight} />
+                </TouchableOpacity>
+              ))}
+            </Card>
+            <Text style={styles.examplesNote}>{t('Kwoty są przykładowe. Zmienisz je w następnym kroku.')}</Text>
+            <Button title={t('Utwórz własny cel')} icon="add" onPress={onAddGoal} style={{ marginTop: space.md }} />
+          </>
         ) : (
           goals.map((goal) => {
             const done = goal.progress >= 100;
@@ -240,6 +275,24 @@ export default function GoalsScreen() {
         </KeyboardAvoidingView>
       </Modal>
 
+      {/* Goal reached */}
+      <Modal visible={!!reached} transparent animationType="fade" onRequestClose={() => setReached(null)}>
+        <View style={styles.overlayCenter}>
+          <Rise from={80}>
+            <View style={styles.dialog}>
+              <View style={styles.dialogIcon}>
+                <Ionicons name="flag" size={28} color={colors.onAccent} />
+              </View>
+              <Text style={styles.reachedTitle}>{t('Udało się!')}</Text>
+              <Text style={styles.dialogText}>
+                {reached ? t('„{name}”: masz odłożone {amount}. To Twoja zasługa.', { name: reached.name, amount: formatCurrency(reached.current_amount, { hideZeroDecimals: true }) }) : ''}
+              </Text>
+              <Button title={t('Super')} onPress={() => setReached(null)} style={{ alignSelf: 'stretch' }} />
+            </View>
+          </Rise>
+        </View>
+      </Modal>
+
       {/* Pro limit */}
       <Modal visible={upgradeModalVisible} transparent animationType="fade" onRequestClose={() => setUpgradeModalVisible(false)}>
         <View style={styles.overlayCenter}>
@@ -249,10 +302,10 @@ export default function GoalsScreen() {
             </View>
             <Text style={styles.dialogTitle}>{t('Więcej celów w Pro')}</Text>
             <Text style={styles.dialogText}>
-              {t('W wersji darmowej możesz mieć 1 cel oszczędnościowy. Z CashFlo Pro dodasz ich tyle, ile chcesz.')}
+              {t('W wersji darmowej możesz mieć 1 cel oszczędnościowy. Z Cashflo Pro dodasz ich tyle, ile chcesz.')}
             </Text>
             <Button
-              title={t('Zobacz CashFlo Pro')}
+              title={t('Zobacz Cashflo Pro')}
               onPress={() => {
                 setUpgradeModalVisible(false);
                 router.push('/pro/upgrade');
@@ -274,6 +327,13 @@ const createStyles = (colors: ThemeColors) =>
     content: { paddingHorizontal: space.lg, paddingBottom: 120 },
     upgradeBanner: { flexDirection: 'row', alignItems: 'center', borderColor: colors.accent },
     upgradeText: { flex: 1, marginHorizontal: space.sm, fontSize: 14, fontWeight: '600', color: colors.text },
+    examples: { paddingVertical: space.sm },
+    examplesTitle: { fontSize: 15, fontWeight: '700', color: colors.text, paddingTop: space.sm, paddingBottom: space.xs },
+    examplesNote: { fontSize: 13, color: colors.textSecondary, textAlign: 'center' },
+    exampleRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: space.md },
+    exampleDivider: { borderTopWidth: 1, borderTopColor: colors.divider },
+    exampleAmount: { fontSize: 15, fontWeight: '700', color: colors.text, marginRight: space.sm },
+    reachedTitle: { ...brandText, fontSize: 28, color: colors.text, letterSpacing: -0.8, marginBottom: space.sm },
     goalHeader: { flexDirection: 'row', alignItems: 'center' },
     goalTitleBox: { flex: 1, marginHorizontal: space.md },
     goalName: { fontSize: 16, fontWeight: '700', color: colors.text },

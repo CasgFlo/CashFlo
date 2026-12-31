@@ -1,4 +1,4 @@
-# CashFlo
+# Cashflo
 
 [Android 1.1.1 — plan testów w Polsce, ceny i instrukcja wydania](docs/BETA-PL.md)
 
@@ -82,7 +82,7 @@ Aplikacja tworzy sesję Stripe Checkout powiązaną z kontem użytkownika. Pro w
 sprawdzeniu płatności przez aplikację albo po podpisanym webhooku (cokolwiek przyjdzie pierwsze).
 
 1. W `backend/.env` ustaw `STRIPE_API_KEY`, `PUBLIC_API_URL` i trzy ceny `STRIPE_PRICE_*`
-   (wartości dla konta CashFlo są w `.env.example`).
+   (wartości dla konta Cashflo są w `.env.example`).
 2. W Stripe: Developers → Webhooks → dodaj endpoint `<PUBLIC_API_URL>/api/webhook/stripe` ze zdarzeniami
    `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
    `customer.subscription.updated`, `customer.subscription.deleted`. Sekret podpisu wpisz jako `STRIPE_WEBHOOK_SECRET`.

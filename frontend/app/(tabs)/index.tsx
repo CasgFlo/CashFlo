@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { AppState, View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, ActivityIndicator } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -10,17 +10,20 @@ import api from '../../utils/api';
 import { Transaction, MonthlyStats, Budget, Category, MonthlyReport, RecurringPayment, CoachOverview, PlanOverview } from '../../utils/types';
 import { BudgetPlan } from '../../components/BudgetPlan';
 import { CoachSection } from '../../components/CoachSection';
-import { PlanCards, PlanHero } from '../../components/PlanSection';
+import { PlanHero, PlanNotice, PlanPrompt, PurchaseCheck, planNotice } from '../../components/PlanSection';
+import { brandText } from '../../components/brand';
+import { CountUp, Rise } from '../../components/motion';
 import { planUrl } from '../../utils/plan';
-import { formatCurrency, formatDayLabel, formatDueDate, parseServerDate } from '../../utils/format';
-import { makeCategoryLookup, categoryColor } from '../../utils/categories';
-import { Card, SectionHeader, ProgressBar, TransactionRow, EmptyState, Button, IconBubble, tabular, space, radius } from '../../components/ui';
+import { capitalizeFirst, formatCurrency, formatDayLabel, formatDueDate, parseServerDate } from '../../utils/format';
+import { makeCategoryLookup } from '../../utils/categories';
+import { Card, SectionHeader, ProgressBar, TransactionRow, EmptyState, Button, LetterBubble, tabular, space, radius } from '../../components/ui';
 import { t, dateLocale } from '../../utils/i18n';
-
-type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
 // The summary of last month is offered on the home screen during the first days of a new month
 const SUMMARY_DAYS = 10;
+
+// The cards rise once per app start, not every time the tab is opened
+let introPlayed = false;
 
 export default function DashboardScreen() {
   const router = useRouter();
@@ -28,6 +31,8 @@ export default function DashboardScreen() {
   const { user } = useAuth();
   const insets = useSafeAreaInsets();
   const [loading, setLoading] = useState(true);
+  const [slow, setSlow] = useState(false);
+  const intro = useRef(!introPlayed).current;
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [stats, setStats] = useState<MonthlyStats | null>(null);
@@ -41,6 +46,16 @@ export default function DashboardScreen() {
 
   const styles = createStyles(colors);
   const lookup = useMemo(() => makeCategoryLookup(categories), [categories]);
+
+  // A spinner only when loading takes noticeably long
+  useEffect(() => {
+    if (!loading) {
+      introPlayed = true;
+      return;
+    }
+    const timer = setTimeout(() => setSlow(true), 700);
+    return () => clearTimeout(timer);
+  }, [loading]);
 
   // Refresh data when screen comes into focus
   useFocusEffect(
@@ -70,7 +85,7 @@ export default function DashboardScreen() {
     try {
       const [statsRes, transactionsRes, categoriesRes] = await Promise.all([
         api.get('/transactions/stats/monthly'),
-        api.get('/transactions?limit=5'),
+        api.get('/transactions?limit=3'),
         api.get('/categories'),
       ]);
       setStats(statsRes.data);
@@ -126,10 +141,28 @@ export default function DashboardScreen() {
     loadDashboardData();
   };
 
+  const greeting = (
+    <View style={styles.greetingRow}>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.date}>{capitalizeFirst(format(new Date(), 'EEEE, d MMMM', { locale: dateLocale() }))}</Text>
+        <Text style={styles.greeting} numberOfLines={1}>
+          {user?.name ? t('Cześć, {name}', { name: user.name.split(' ')[0] }) : t('Cześć!')}
+        </Text>
+      </View>
+      {user?.is_pro ? (
+        <View style={styles.proPill}>
+          <Ionicons name="star" size={12} color={colors.onAccent} />
+          <Text style={styles.proPillText}>PRO</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+
   if (loading) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator size="large" color={colors.primary} />
+      <View style={styles.screen}>
+        <View style={[styles.content, { paddingTop: insets.top + space.md }]}>{greeting}</View>
+        {slow ? <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: space.xxl }} /> : null}
       </View>
     );
   }
@@ -138,43 +171,6 @@ export default function DashboardScreen() {
   const expenses = stats?.total_expenses || 0;
   const monthBalance = stats?.month_balance ?? income - expenses;
   const monthName = format(new Date(), 'LLLL', { locale: dateLocale() });
-
-  // Spending split for "where the money goes"
-  const spending = Object.entries(stats?.expenses_by_category || {})
-    .sort((a, b) => b[1] - a[1])
-    .map(([name, amount], index) => ({
-      name,
-      amount,
-      share: expenses > 0 ? amount / expenses : 0,
-      color: categoryColor(lookup, name, index),
-    }));
-  const topSpending = spending.slice(0, 4);
-
-  // Short, factual tips based on this month's numbers
-  const tips: { icon: React.ComponentProps<typeof Ionicons>['name']; text: string }[] = [];
-  if (spending.length > 0) {
-    tips.push({
-      icon: 'pie-chart-outline',
-      text: t('Najwięcej wydajesz na: {name} ({pct}% wydatków).', { name: spending[0].name, pct: Math.round(spending[0].share * 100) }),
-    });
-  }
-  if (income > 0 && monthBalance > 0) {
-    tips.push({
-      icon: 'trending-up-outline',
-      text: t('W tym miesiącu zostaje Ci {pct}% przychodów.', { pct: Math.round((monthBalance / income) * 100) }),
-    });
-  } else if (monthBalance < 0) {
-    tips.push({
-      icon: 'alert-circle-outline',
-      text: t('W tym miesiącu wydajesz o {amount} więcej, niż zarabiasz.', { amount: formatCurrency(Math.abs(monthBalance)) }),
-    });
-  }
-  if (!budget && expenses > 0) {
-    tips.push({
-      icon: 'wallet-outline',
-      text: t('Na start możesz ustawić budżet ok. {amount}.', { amount: formatCurrency(Math.ceil((expenses * 1.1) / 100) * 100, { hideZeroDecimals: true }) }),
-    });
-  }
 
   // Categories close to their limit (Pro)
   const categoryWarnings =
@@ -190,27 +186,20 @@ export default function DashboardScreen() {
   const budgetLeft = budget ? budget.monthly_limit - budget.current_month_spending : 0;
   const budgetColor = budgetUsed > 0.9 ? colors.error : budgetUsed > 0.7 ? colors.warning : colors.primary;
 
+  // One thing to know or do, the most pressing first. The rest waits in Analizy.
+  const notice = plan?.plan ? planNotice(plan.plan) : null;
+  const pressing = notice === 'runs_out' || notice === 'over_budget' || notice === 'stale';
+  const tip: 'setup' | 'plan' | 'summary' | 'question' | null =
+    plan && !plan.plan ? 'setup' : pressing ? 'plan' : lastMonth ? 'summary' : coach?.questions.length ? 'question' : notice ? 'plan' : null;
+  const billsLeft = plan?.plan?.budget?.bills ?? 0;
+
   return (
     <View style={styles.screen}>
       <ScrollView
         contentContainerStyle={[styles.content, { paddingTop: insets.top + space.md }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />}
       >
-        {/* Greeting */}
-        <View style={styles.greetingRow}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.date}>{format(new Date(), 'EEEE, d MMMM', { locale: dateLocale() })}</Text>
-            <Text style={styles.greeting} numberOfLines={1}>
-              {user?.name ? t('Cześć, {name}', { name: user.name.split(' ')[0] }) : t('Cześć!')}
-            </Text>
-          </View>
-          {user?.is_pro ? (
-            <View style={styles.proPill}>
-              <Ionicons name="star" size={12} color={colors.onAccent} />
-              <Text style={styles.proPillText}>PRO</Text>
-            </View>
-          ) : null}
-        </View>
+        {greeting}
 
         {loadError ? (
           <Card style={styles.errorCard}>
@@ -220,14 +209,20 @@ export default function DashboardScreen() {
         ) : null}
 
         {/* How much can be spent today; the all-time balance until that is set up */}
+        <Rise order={0} enabled={intro}>
         {plan?.plan ? (
-          <PlanHero plan={plan.plan} />
+          <PlanHero plan={plan.plan} countUp={intro} />
         ) : (
           <View style={styles.hero}>
             <Text style={styles.heroLabel}>{t('Twoje saldo')}</Text>
-            <Text style={[styles.heroAmount, tabular]} adjustsFontSizeToFit numberOfLines={1}>
-              {formatCurrency(stats?.balance || 0)}
-            </Text>
+            <CountUp
+              value={stats?.balance || 0}
+              format={(n) => formatCurrency(n)}
+              enabled={intro}
+              style={[styles.heroAmount, tabular]}
+              adjustsFontSizeToFit
+              numberOfLines={1}
+            />
             <View style={styles.heroDivider} />
             <Text style={styles.heroMonth}>{t('W tym miesiącu ({month})', { month: monthName })}</Text>
             <View style={styles.heroRow}>
@@ -248,10 +243,14 @@ export default function DashboardScreen() {
             </View>
           </View>
         )}
-        {plan ? <PlanCards overview={plan} isPro={!!user?.is_pro} /> : null}
+        </Rise>
 
+        <Rise order={1} enabled={intro}>
+        {tip === 'setup' ? <PlanPrompt /> : null}
+        {tip === 'plan' && plan?.plan ? <PlanNotice plan={plan.plan} /> : null}
+        {tip === 'question' ? <CoachSection coach={coach} onChange={setCoach} questionOnly /> : null}
         {/* Last month's summary, in the first days of a new month */}
-        {lastMonth ? (
+        {tip === 'summary' && lastMonth ? (
           <TouchableOpacity
             activeOpacity={0.8}
             onPress={() => router.push({ pathname: '/report', params: { year: String(lastMonth.year), month: String(lastMonth.month) } })}
@@ -271,7 +270,10 @@ export default function DashboardScreen() {
           </TouchableOpacity>
         ) : null}
 
+        </Rise>
+
         {/* Budget */}
+        <Rise order={2} enabled={intro}>
         {budget && budget.monthly_limit > 0 ? (
           <TouchableOpacity activeOpacity={0.8} onPress={() => router.push('/budget/settings')}>
             <Card>
@@ -286,6 +288,9 @@ export default function DashboardScreen() {
               <Text style={[styles.muted, tabular, { marginTop: space.sm }]}>
                 {t('Wydano {spent} z {limit}', { spent: formatCurrency(budget.current_month_spending), limit: formatCurrency(budget.monthly_limit) })}
               </Text>
+              {billsLeft > 0 && budgetLeft > 0 ? (
+                <Text style={[styles.muted, tabular]}>{t('W tym {amount} na rachunki do końca miesiąca', { amount: formatCurrency(billsLeft) })}</Text>
+              ) : null}
               {categoryWarnings.map((c) => (
                 <View key={c.name} style={styles.warningRow}>
                   <Ionicons name="alert-circle" size={16} color={c.share >= 1 ? colors.error : colors.warning} />
@@ -311,11 +316,12 @@ export default function DashboardScreen() {
           </TouchableOpacity>
         )}
 
-        {/* Questions about spending and the savings counter */}
         {!loadError && !refreshing && user?.is_pro && !plan?.plan && budget?.plan && <BudgetPlan key={budget.plan.as_of} plan={budget.plan} />}
-        <CoachSection coach={coach} onChange={setCoach} />
+        {plan?.plan ? <PurchaseCheck plan={plan.plan} isPro={!!user?.is_pro} /> : null}
+        </Rise>
 
         {/* Recurring payments due soon */}
+        <Rise order={3} enabled={intro}>
         {upcoming.length > 0 ? (
           <TouchableOpacity activeOpacity={0.8} onPress={() => router.push('/recurring')}>
             <Card>
@@ -323,63 +329,22 @@ export default function DashboardScreen() {
                 <Text style={styles.cardLabel}>{t('Najbliższe płatności')}</Text>
                 <Ionicons name="chevron-forward" size={18} color={colors.textLight} />
               </View>
-              {upcoming.map((r) => {
-                const category = lookup(r.category, 'expense');
-                return (
-                  <View key={r.id} style={styles.upcomingRow}>
-                    <IconBubble name={(category?.icon as IconName) || 'repeat'} color={category?.color || colors.primary} size={32} />
-                    <Text style={styles.upcomingName} numberOfLines={1}>{r.name}</Text>
-                    <Text style={styles.upcomingWhen}>{formatDueDate(parseServerDate(r.next_date))}</Text>
-                    <Text style={[styles.upcomingAmount, tabular]}>{formatCurrency(r.amount)}</Text>
-                  </View>
-                );
-              })}
+              {upcoming.map((r) => (
+                <View key={r.id} style={styles.upcomingRow}>
+                  <LetterBubble name={r.name} size={32} />
+                  <Text style={styles.upcomingName} numberOfLines={1}>{r.name}</Text>
+                  <Text style={styles.upcomingWhen}>{formatDueDate(parseServerDate(r.next_date))}</Text>
+                  <Text style={[styles.upcomingAmount, tabular]}>{formatCurrency(r.amount)}</Text>
+                </View>
+              ))}
             </Card>
           </TouchableOpacity>
         ) : null}
 
-        {/* Where the money goes */}
-        {topSpending.length > 0 ? (
-          <Card>
-            <View style={styles.rowBetween}>
-              <Text style={styles.cardLabel}>{t('Gdzie idą pieniądze')}</Text>
-              <TouchableOpacity onPress={() => router.push('/(tabs)/stats')} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-                <Text style={styles.link}>{t('Szczegóły')}</Text>
-              </TouchableOpacity>
-            </View>
-            <View style={styles.stackBar}>
-              {spending.map((s) => (
-                <View key={s.name} style={{ flex: Math.max(s.share, 0.015), backgroundColor: s.color }} />
-              ))}
-            </View>
-            {topSpending.map((s) => (
-              <View key={s.name} style={styles.spendRow}>
-                <View style={[styles.dot, { backgroundColor: s.color }]} />
-                <Text style={styles.spendName} numberOfLines={1}>{s.name}</Text>
-                <Text style={[styles.spendShare, tabular]}>{Math.round(s.share * 100)}%</Text>
-                <Text style={[styles.spendAmount, tabular]}>{formatCurrency(s.amount)}</Text>
-              </View>
-            ))}
-          </Card>
-        ) : null}
-
-        {/* Tips */}
-        {tips.length > 0 ? (
-          <Card style={styles.tipsCard}>
-            <View style={styles.tipsHeader}>
-              <Ionicons name="bulb" size={18} color={colors.warning} />
-              <Text style={styles.tipsTitle}>{t('Podpowiedzi')}</Text>
-            </View>
-            {tips.map((tip, index) => (
-              <View key={index} style={styles.tipRow}>
-                <Ionicons name={tip.icon} size={18} color={colors.textSecondary} style={{ marginTop: 1 }} />
-                <Text style={styles.tipText}>{tip.text}</Text>
-              </View>
-            ))}
-          </Card>
-        ) : null}
+        </Rise>
 
         {/* Recent transactions */}
+        <Rise order={4} enabled={intro}>
         <SectionHeader
           title={t('Ostatnie transakcje')}
           actionLabel={recentTransactions.length > 0 ? t('Wszystkie') : undefined}
@@ -391,8 +356,6 @@ export default function DashboardScreen() {
               icon="receipt-outline"
               title={t('Nie masz jeszcze transakcji')}
               text={t('Dodaj pierwszy wydatek albo wgraj historię z banku lub Excela. Zobaczysz od razu, gdzie idą pieniądze.')}
-              actionLabel={t('Dodaj transakcję')}
-              onAction={() => router.push('/transaction/add')}
             />
             <Button
               title={t('Importuj z banku lub Excela')}
@@ -418,6 +381,7 @@ export default function DashboardScreen() {
             ))}
           </Card>
         )}
+        </Rise>
       </ScrollView>
 
       <Button icon="add" title={t('Dodaj transakcję')} onPress={() => router.push('/transaction/add')}
@@ -429,11 +393,10 @@ export default function DashboardScreen() {
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: colors.background },
-    center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.background },
     content: { paddingHorizontal: space.lg, paddingBottom: space.lg },
     greetingRow: { flexDirection: 'row', alignItems: 'center', marginBottom: space.lg },
-    date: { fontSize: 13, color: colors.textSecondary, textTransform: 'capitalize' },
-    greeting: { fontSize: 26, fontWeight: '800', color: colors.text, letterSpacing: -0.4, marginTop: 2 },
+    date: { fontSize: 13, color: colors.textSecondary },
+    greeting: { ...brandText, fontSize: 28, color: colors.text, letterSpacing: -0.7, marginTop: 2 },
     proPill: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -452,7 +415,7 @@ const createStyles = (colors: ThemeColors) =>
       marginBottom: space.md,
     },
     heroLabel: { color: colors.onPrimary, opacity: 0.85, fontSize: 14, fontWeight: '600' },
-    heroAmount: { color: colors.onPrimary, fontSize: 38, fontWeight: '800', letterSpacing: -0.8, marginTop: 4 },
+    heroAmount: { ...brandText, color: colors.onPrimary, fontSize: 42, letterSpacing: -1, marginTop: 4 },
     heroDivider: { height: 1, backgroundColor: colors.onPrimary, opacity: 0.18, marginVertical: space.lg },
     heroMonth: { color: colors.onPrimary, opacity: 0.85, fontSize: 13, fontWeight: '600', marginBottom: space.sm },
     heroRow: { flexDirection: 'row' },
@@ -492,25 +455,6 @@ const createStyles = (colors: ThemeColors) =>
     upcomingName: { flex: 1, fontSize: 14, fontWeight: '600', color: colors.text, marginLeft: space.sm },
     upcomingWhen: { fontSize: 13, color: colors.textSecondary, marginHorizontal: space.sm },
     upcomingAmount: { fontSize: 14, fontWeight: '700', color: colors.text },
-    stackBar: {
-      flexDirection: 'row',
-      height: 12,
-      borderRadius: 6,
-      overflow: 'hidden',
-      marginTop: space.md,
-      marginBottom: space.sm,
-      gap: 2,
-    },
-    spendRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 7 },
-    dot: { width: 10, height: 10, borderRadius: 5, marginRight: space.sm },
-    spendName: { flex: 1, fontSize: 14, color: colors.text },
-    spendShare: { width: 44, textAlign: 'right', fontSize: 13, color: colors.textSecondary },
-    spendAmount: { minWidth: 96, textAlign: 'right', fontSize: 14, fontWeight: '600', color: colors.text },
-    tipsCard: { backgroundColor: colors.surface },
-    tipsHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: space.sm },
-    tipsTitle: { fontSize: 15, fontWeight: '700', color: colors.text, marginLeft: 6 },
-    tipRow: { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 5 },
-    tipText: { flex: 1, fontSize: 14, color: colors.text, lineHeight: 20, marginLeft: space.sm },
     listCard: { paddingVertical: space.xs },
     separator: { height: 1, backgroundColor: colors.divider, marginLeft: 54 },
   });

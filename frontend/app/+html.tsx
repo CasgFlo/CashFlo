@@ -12,8 +12,8 @@ export default function Root({ children }: PropsWithChildren) {
           name="viewport"
           content="width=device-width, initial-scale=1, shrink-to-fit=no"
         />
-        <meta name="theme-color" content="#2F5B4C" />
-        <title>CashFlo - Zarządzanie Finansami</title>
+        <meta name="theme-color" content="#0F6B54" />
+        <title>Cashflo – wydatki i budżet</title>
         <ScrollViewStyleReset />
         <style
           dangerouslySetInnerHTML={{
@@ -28,7 +28,7 @@ export default function Root({ children }: PropsWithChildren) {
               /* === Desktop framing: phone-like centered layout on wide screens === */
               @media (min-width: 600px) {
                 html, body {
-                  background: #E8E4DC !important;
+                  background: #E4E9E6 !important;
                 }
                 body > div:first-child {
                   /* Constrain the whole app to phone width on desktop */

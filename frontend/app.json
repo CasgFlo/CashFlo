@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "CashFlo",
+    "name": "Cashflo",
     "slug": "cashflo-mobile",
     "owner": "cashflodawid",
     "version": "1.1.1",
@@ -9,7 +9,7 @@
     "scheme": "cashflo",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
-    "description": "CashFlo - Inteligentne zarządzanie finansami osobistymi. Śledź wydatki, ustaw budżet i osiągaj cele oszczędnościowe.",
+    "description": "Cashflo - Inteligentne zarządzanie finansami osobistymi. Śledź wydatki, ustaw budżet i osiągaj cele oszczędnościowe.",
     "primaryColor": "#0F6B54",
     "splash": {
       "image": "./assets/images/splash-icon.png",
@@ -33,7 +33,7 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
-        "backgroundColor": "#F4F6F5"
+        "backgroundColor": "#0F6B54"
       },
       "permissions": [
         "CAMERA"
@@ -71,12 +71,12 @@
       "bundler": "metro",
       "output": "single",
       "favicon": "./assets/images/favicon.png",
-      "name": "CashFlo - Zarządzanie Finansami",
-      "shortName": "CashFlo",
+      "name": "Cashflo - Zarządzanie Finansami",
+      "shortName": "Cashflo",
       "lang": "pl",
       "themeColor": "#0F6B54",
       "backgroundColor": "#F4F6F5",
-      "description": "CashFlo - Inteligentne zarządzanie finansami osobistymi. Śledź wydatki, ustaw budżet i osiągaj cele oszczędnościowe.",
+      "description": "Cashflo - Inteligentne zarządzanie finansami osobistymi. Śledź wydatki, ustaw budżet i osiągaj cele oszczędnościowe.",
       "display": "standalone",
       "orientation": "portrait"
     },
@@ -88,7 +88,11 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#F4F6F5"
+          "backgroundColor": "#F4F6F5",
+          "dark": {
+            "image": "./assets/images/splash-icon.png",
+            "backgroundColor": "#0D1311"
+          }
         }
       ],
       [
@@ -101,7 +105,12 @@
       ],
       "@react-native-community/datetimepicker",
       "expo-web-browser",
-      "expo-font"
+      [
+        "expo-font",
+        {
+          "fonts": ["./assets/fonts/BricolageGrotesque_800ExtraBold.ttf"]
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

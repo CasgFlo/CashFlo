@@ -1,9 +1,10 @@
 /**
- * Shared building blocks for CashFlo screens, so every screen uses the same
+ * Shared building blocks for Cashflo screens, so every screen uses the same
  * spacing, corners, type sizes and colors.
  */
 import React from 'react';
 import {
+  Animated,
   View,
   Text,
   TouchableOpacity,
@@ -17,6 +18,8 @@ import {
   Pressable,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { BRAND_FONT } from './brand';
+import { useFill } from './motion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, ThemeColors } from '../contexts/ThemeContext';
 import { Category, Transaction } from '../utils/types';
@@ -240,10 +243,10 @@ export function Chip({
 
 export function ProgressBar({ value, color }: { value: number; color: string }) {
   const { colors } = useTheme();
-  const pct = Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0));
+  const width = useFill(Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0)));
   return (
     <View style={[styles.progressTrack, { backgroundColor: colors.surfaceAlt }]}>
-      <View style={[styles.progressFill, { width: `${pct * 100}%`, backgroundColor: color }]} />
+      <Animated.View style={[styles.progressFill, { width, backgroundColor: color }]} />
     </View>
   );
 }
@@ -261,6 +264,32 @@ export function IconBubble({ name, color, size = 40 }: { name: IconName; color: 
       }}
     >
       <Ionicons name={name} size={Math.round(size * 0.5)} color={color} />
+    </View>
+  );
+}
+
+// Dark enough for a white letter
+const LETTER_COLORS = ['#C94F45', '#1F7F98', '#3F6BC4', '#B8621B', '#8654CC', '#C04468', '#5059C4', '#0F6B54'];
+
+/** The first letter of a name in a circle, so Netflix and Spotify can be told apart at a glance. */
+export function LetterBubble({ name, size = 40 }: { name: string; size?: number }) {
+  const label = name.trim();
+  let sum = 0;
+  for (const char of label.toLowerCase()) sum = (sum * 31 + char.charCodeAt(0)) % 997;
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        backgroundColor: LETTER_COLORS[sum % LETTER_COLORS.length],
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <Text style={{ color: '#FFFFFF', fontSize: Math.round(size * 0.44), fontWeight: '800' }} allowFontScaling={false}>
+        {(label.charAt(0) || '?').toUpperCase()}
+      </Text>
     </View>
   );
 }
@@ -291,7 +320,7 @@ export function EmptyState({
   );
 }
 
-/** One transaction in a list: category icon, name, description, signed amount. */
+/** One transaction in a list: where it was, its category and the signed amount. */
 export function TransactionRow({
   transaction,
   category,
@@ -307,9 +336,12 @@ export function TransactionRow({
 }) {
   const { colors } = useTheme();
   const isIncome = transaction.type === 'income';
+  const recurring = transaction.is_recurring || !!transaction.recurring_parent_id;
   const tint = category?.color || (isIncome ? colors.income : colors.expense);
   const iconName = (category?.icon as IconName) || (isIncome ? 'arrow-down' : 'arrow-up');
-  const secondary = [transaction.description, showDate ? dateLabel : null].filter(Boolean).join(' · ');
+  // The shop says more than the category; without a description the category is the title
+  const description = transaction.description?.trim();
+  const secondary = [description ? transaction.category : null, showDate ? dateLabel : null].filter(Boolean).join(' · ');
 
   return (
     <TouchableOpacity
@@ -322,7 +354,7 @@ export function TransactionRow({
       <IconBubble name={iconName} color={tint} size={42} />
       <View style={styles.txMiddle}>
         <Text style={[styles.txTitle, { color: colors.text }]} numberOfLines={1}>
-          {transaction.category}
+          {description || transaction.category}
         </Text>
         {secondary ? (
           <Text style={[styles.txSubtitle, { color: colors.textSecondary }]} numberOfLines={1}>
@@ -334,14 +366,16 @@ export function TransactionRow({
         <Text style={[styles.txAmount, tabular, { color: isIncome ? colors.income : colors.text }]}>
           {formatSignedCurrency(transaction.amount, transaction.type)}
         </Text>
-        <View style={styles.txBadges}>
-          {transaction.is_recurring || transaction.recurring_parent_id ? (
-            <Ionicons name="repeat" size={13} color={colors.textLight} style={{ marginLeft: 6 }} />
-          ) : null}
-          {transaction.has_receipt ? (
-            <Ionicons name="receipt-outline" size={13} color={colors.textLight} style={{ marginLeft: 6 }} />
-          ) : null}
-        </View>
+        {recurring || transaction.has_receipt ? (
+          <View style={styles.txBadges}>
+            {recurring ? (
+              <Ionicons name="repeat" size={13} color={colors.textLight} style={{ marginLeft: 6 }} />
+            ) : null}
+            {transaction.has_receipt ? (
+              <Ionicons name="receipt-outline" size={13} color={colors.textLight} style={{ marginLeft: 6 }} />
+            ) : null}
+          </View>
+        ) : null}
       </View>
     </TouchableOpacity>
   );
@@ -440,7 +474,7 @@ export function LockedCard({
   title,
   text,
   onPress,
-  buttonLabel = t('Zobacz CashFlo Pro'),
+  buttonLabel = t('Zobacz Cashflo Pro'),
 }: {
   title: string;
   text?: string;
@@ -513,9 +547,9 @@ const styles = StyleSheet.create({
     paddingBottom: space.lg,
   },
   largeTitle: {
-    fontSize: 30,
-    fontWeight: '800',
-    letterSpacing: -0.5,
+    fontFamily: BRAND_FONT,
+    fontSize: 32,
+    letterSpacing: -0.8,
   },
   largeSubtitle: {
     fontSize: 14,

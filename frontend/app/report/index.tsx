@@ -8,6 +8,7 @@ import api from '../../utils/api';
 import { Category, MonthlyReport } from '../../utils/types';
 import { formatChange, formatCurrency, formatMonthLabel, parseDay, formatShortDate } from '../../utils/format';
 import { makeCategoryLookup, categoryColor } from '../../utils/categories';
+import { brandText } from '../../components/brand';
 import { ScreenHeader, Card, EmptyState, InsightRow, LockedCard, ProgressBar, tabular, space, radius } from '../../components/ui';
 import { t, plural } from '../../utils/i18n';
 
@@ -173,7 +174,7 @@ export default function MonthlyReportScreen() {
             {r.locked && r.locked_count > 0 ? (
               <LockedCard
                 title={plural(r.locked_count, ['Jeszcze {n} wniosek w pełnym podsumowaniu', 'Jeszcze {n} wnioski w pełnym podsumowaniu', 'Jeszcze {n} wniosków w pełnym podsumowaniu'], ['{n} more insight in the full summary', '{n} more insights in the full summary'])}
-                text={t('Porównanie z poprzednim miesiącem dla każdej kategorii, podpowiedź, ile możesz odłożyć w rok, i wszystkie wnioski. W CashFlo Pro.')}
+                text={t('Porównanie z poprzednim miesiącem dla każdej kategorii, podpowiedź, ile możesz odłożyć w rok, i wszystkie wnioski. W Cashflo Pro.')}
                 onPress={openPro}
               />
             ) : null}
@@ -279,7 +280,7 @@ const createStyles = (colors: ThemeColors) =>
     monthLabel: { fontSize: 16, fontWeight: '700', color: colors.text },
     hero: { backgroundColor: colors.primary, borderRadius: radius.lg, padding: space.xl, marginBottom: space.md },
     heroLabel: { color: colors.onPrimary, opacity: 0.85, fontSize: 14, fontWeight: '600' },
-    heroAmount: { color: colors.onPrimary, fontSize: 36, fontWeight: '800', letterSpacing: -0.6, marginTop: 4 },
+    heroAmount: { ...brandText, color: colors.onPrimary, fontSize: 36, letterSpacing: -0.8, marginTop: 4 },
     heroDivider: { height: 1, backgroundColor: colors.onPrimary, opacity: 0.18, marginVertical: space.lg },
     heroRow: { flexDirection: 'row' },
     heroCol: { flex: 1 },

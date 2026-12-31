@@ -128,7 +128,7 @@ export default function RecurringEditScreen() {
       router.back();
     } catch (e) {
       if (isProLimitError(e)) {
-        promptPro(t('W wersji darmowej możesz mieć 3 stałe płatności. W CashFlo Pro dodasz ich bez limitu.'), () => router.push('/pro/upgrade'));
+        promptPro(t('W wersji darmowej możesz mieć 3 stałe płatności. W Cashflo Pro dodasz ich bez limitu.'), () => router.push('/pro/upgrade'));
       } else {
         setError(apiErrorMessage(e, t('Nie udało się zapisać. Spróbuj ponownie.')));
       }

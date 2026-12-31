@@ -488,18 +488,34 @@ async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(s
 # ============= DEFAULT CATEGORIES =============
 
 DEFAULT_CATEGORIES = [
-    {"name": "Wypłata", "icon": "wallet", "color": "#4CAF50", "type": "income"},
-    {"name": "Premia", "icon": "gift", "color": "#66BB6A", "type": "income"},
-    {"name": "Inne przychody", "icon": "cash", "color": "#81C784", "type": "income"},
-    {"name": "Jedzenie i Picie", "icon": "fast-food", "color": "#FF6B6B", "type": "expense"},
-    {"name": "Transport", "icon": "car", "color": "#4ECDC4", "type": "expense"},
-    {"name": "Dom i Rachunki", "icon": "home", "color": "#45B7D1", "type": "expense"},
-    {"name": "Rozrywka", "icon": "game-controller", "color": "#FFA07A", "type": "expense"},
-    {"name": "Zakupy", "icon": "cart", "color": "#98D8C8", "type": "expense"},
-    {"name": "Zdrowie", "icon": "medical", "color": "#FF7F50", "type": "expense"},
-    {"name": "Edukacja", "icon": "book", "color": "#6C5CE7", "type": "expense"},
-    {"name": "Inne", "icon": "ellipsis-horizontal", "color": "#95A5A6", "type": "expense"},
+    {"name": "Wypłata", "icon": "wallet", "color": "#178A55", "type": "income"},
+    {"name": "Premia", "icon": "gift", "color": "#2A8A70", "type": "income"},
+    {"name": "Inne przychody", "icon": "cash", "color": "#0F6B54", "type": "income"},
+    {"name": "Jedzenie i Picie", "icon": "fast-food", "color": "#C94F45", "type": "expense"},
+    {"name": "Transport", "icon": "car", "color": "#1F7F98", "type": "expense"},
+    {"name": "Dom i Rachunki", "icon": "home", "color": "#3F6BC4", "type": "expense"},
+    {"name": "Rozrywka", "icon": "game-controller", "color": "#B8621B", "type": "expense"},
+    {"name": "Zakupy", "icon": "cart", "color": "#8654CC", "type": "expense"},
+    {"name": "Zdrowie", "icon": "medical", "color": "#C04468", "type": "expense"},
+    {"name": "Edukacja", "icon": "book", "color": "#5059C4", "type": "expense"},
+    {"name": "Inne", "icon": "ellipsis-horizontal", "color": "#66736D", "type": "expense"},
 ]
+
+# Colors the default categories had before version 1.2. Accounts created earlier still have them
+# saved, so they are swapped when read; categories the user made keep their own color.
+OLD_CATEGORY_COLORS = {
+    "#FF6B6B": "#C94F45",
+    "#4ECDC4": "#1F7F98",
+    "#45B7D1": "#3F6BC4",
+    "#FFA07A": "#B8621B",
+    "#98D8C8": "#8654CC",
+    "#FF7F50": "#C04468",
+    "#6C5CE7": "#5059C4",
+    "#95A5A6": "#66736D",
+    "#4CAF50": "#178A55",
+    "#66BB6A": "#2A8A70",
+    "#81C784": "#0F6B54",
+}
 
 
 # Admin rights come only from the is_admin flag stored in the database.
@@ -650,22 +666,22 @@ async def forgot_password(body: ForgotPasswordRequest):
     )
 
     if localization.language_of(user) == "en":
-        subject = "Your CashFlo password reset code"
+        subject = "Your Cashflo password reset code"
         text = (
             f"Hi {user.get('name', '')},\n\n"
-            f"Your code for setting a new CashFlo password: {code}\n\n"
+            f"Your code for setting a new Cashflo password: {code}\n\n"
             f"The code is valid for {RESET_CODE_TTL_MINUTES} minutes. "
             "If this wasn't you, ignore this e-mail. Your password stays the same.\n\n"
-            "The CashFlo team"
+            "The Cashflo team"
         )
     else:
-        subject = "Kod do zmiany hasła w CashFlo"
+        subject = "Kod do zmiany hasła w Cashflo"
         text = (
             f"Cześć {user.get('name', '')},\n\n"
-            f"Twój kod do ustawienia nowego hasła w CashFlo: {code}\n\n"
+            f"Twój kod do ustawienia nowego hasła w Cashflo: {code}\n\n"
             f"Kod jest ważny przez {RESET_CODE_TTL_MINUTES} minut. "
             "Jeśli to nie Ty, zignoruj tę wiadomość. Twoje hasło się nie zmieni.\n\n"
-            "Zespół CashFlo"
+            "Zespół Cashflo"
         )
     try:
         await run_in_threadpool(send_email, user["email"], subject, text)
@@ -1139,7 +1155,7 @@ def category_to_response(c: dict) -> CategoryResponse:
         user_id=c["user_id"],
         name=c["name"],
         icon=c["icon"],
-        color=c["color"],
+        color=OLD_CATEGORY_COLORS.get(c["color"].upper(), c["color"]) if c.get("is_default") else c["color"],
         type=c.get("type", "expense"),
         is_default=c.get("is_default", False),
     )
@@ -1748,6 +1764,15 @@ async def plan_response(current_user: dict, offset: int) -> dict:
         t["created_at"] = t.get("created_at") or t["date"]
 
     plan = spending.build_plan(settings, transactions, recurring, today) if settings else None
+    if plan:
+        month = None
+        budget = await db.budgets.find_one({"user_id": user_id})
+        if budget and budget.get("monthly_limit", 0) > 0:
+            start, end = month_range(today.year, today.month)
+            groups = await sums_by_type_and_category({"user_id": user_id, "type": "expense", "date": {"$gte": start, "$lt": end}})
+            bills = [r for r in recurring if r.get("type", "expense") == "expense"]
+            month = build_plan(today, budget["monthly_limit"], round(sum(g["total"] for g in groups), 2), bills)
+        plan = spending.fit_budget(plan, month)
     payday = spending.find_payday(recurring, (settings or {}).get("payday"), today)
     goals = await db.goals.find({"user_id": user_id}).to_list(200)
     return {
@@ -2316,19 +2341,19 @@ async def payment_return(
     """Page Stripe opens on the phone after paying. It hands the user back to the app."""
     if portal:
         target = _deep_link("more")
-        title, text = "Gotowe", "Możesz wrócić do aplikacji CashFlo."
+        title, text = "Gotowe", "Możesz wrócić do aplikacji Cashflo."
     elif cancelled or not session_id or not SESSION_ID_RE.match(session_id):
         target = _deep_link("pro/upgrade")
         title, text = "Płatność przerwana", "Nic nie zostało pobrane. Możesz wrócić do aplikacji."
     else:
         target = _deep_link(f"pro/success?session_id={session_id}")
-        title, text = "Dziękujemy!", "Płatność przyjęta. Wracamy do aplikacji CashFlo."
+        title, text = "Dziękujemy!", "Płatność przyjęta. Wracamy do aplikacji Cashflo."
 
     href = html.escape(target, quote=True)
     page = f"""<!doctype html>
 <html lang="pl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CashFlo</title>
+<title>Cashflo</title>
 <style>
   body {{ margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center;
          font-family:-apple-system,system-ui,"Segoe UI",sans-serif; background:#F4F6F5; color:#14201B; }}

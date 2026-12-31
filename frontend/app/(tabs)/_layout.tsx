@@ -51,11 +51,11 @@ export default function TabLayout() {
       />
       <Tabs.Screen
         name="transactions"
-        options={{ title: t('Transakcje'), tabBarLabel: t('Historia'), tabBarIcon: tabIcon('list', 'list-outline') }}
+        options={{ title: t('Historia'), tabBarIcon: tabIcon('list', 'list-outline') }}
       />
       <Tabs.Screen
         name="stats"
-        options={{ title: t('Statystyki'), tabBarLabel: t('Analizy'), tabBarIcon: tabIcon('pie-chart', 'pie-chart-outline') }}
+        options={{ title: t('Analizy'), tabBarIcon: tabIcon('pie-chart', 'pie-chart-outline') }}
       />
       <Tabs.Screen
         name="goals"

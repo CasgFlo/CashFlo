@@ -281,6 +281,15 @@ export interface SpendingPlan {
   covers_bills: boolean;
   balance_stale: boolean;
   forecast: { pace: number; left_at_payday: number; runs_out: string | null } | null;
+  /** This month's budget next to the balance; null without a budget. */
+  budget: {
+    left: number; // after the bills still to come this month
+    bills: number;
+    days: number; // days left in the month, today included
+    limits_today: boolean; // the budget, not the balance, sets today's amount
+    used_up: boolean;
+    by_balance: number; // what the balance alone would allow today
+  } | null;
 }
 
 export interface WeekSummary {

@@ -204,7 +204,7 @@ export default function AddTransactionScreen() {
     } catch (e) {
       if (isProLimitError(e)) {
         promptPro(
-          t('W wersji darmowej możesz mieć 3 stałe płatności. Wyłącz „Powtarzaj co miesiąc” albo przejdź na CashFlo Pro.'),
+          t('W wersji darmowej możesz mieć 3 stałe płatności. Wyłącz „Powtarzaj co miesiąc” albo przejdź na Cashflo Pro.'),
           () => router.push('/pro/upgrade')
         );
       } else {
@@ -253,7 +253,7 @@ export default function AddTransactionScreen() {
 
   return (
     <KeyboardAvoidingView style={[styles.screen, { paddingTop: insets.top }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.xl }]} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: space.xl }]} keyboardShouldPersistTaps="handled">
         <ScreenHeader
           title={editId ? t('Edytuj transakcję') : t('Nowa transakcja')}
           icon="close"
@@ -280,7 +280,7 @@ export default function AddTransactionScreen() {
         <View style={styles.amountBox}>
           <Text style={[styles.amountSign, { color: typeColor }]}>{type === 'income' ? '+' : '−'}</Text>
           <TextInput
-            style={[styles.amountInput, tabular, { color: colors.text }]}
+            style={[styles.amountInput, tabular, { color: colors.text, width: Math.max((amount || amountToInput(0)).length, 2) * 28 + 12 }]}
             placeholder={amountToInput(0)}
             value={amount}
             onChangeText={(value) => {
@@ -407,15 +407,16 @@ export default function AddTransactionScreen() {
           </TouchableOpacity>
         )}
 
-        {error ? <Text style={styles.errorText}>{error}</Text> : null}
+      </ScrollView>
 
+      <View style={[styles.footer, { paddingBottom: insets.bottom + space.md }]}>
+        {error ? <Text style={styles.errorText}>{error}</Text> : null}
         <Button
           title={editId ? t('Zapisz zmiany') : type === 'income' ? t('Dodaj przychód') : t('Dodaj wydatek')}
           onPress={handleSubmit}
           loading={saving}
-          style={{ marginTop: space.xl }}
         />
-      </ScrollView>
+      </View>
 
       {/* iOS date picker */}
       {Platform.OS === 'ios' ? (
@@ -450,7 +451,7 @@ const createStyles = (colors: ThemeColors) =>
       paddingVertical: space.xl,
     },
     amountSign: { fontSize: 34, fontWeight: '700', marginRight: 4 },
-    amountInput: { fontSize: 46, fontWeight: '800', minWidth: 120, textAlign: 'center', paddingVertical: 0 },
+    amountInput: { fontSize: 46, fontWeight: '800', flexShrink: 1, textAlign: 'center', paddingVertical: 0, paddingHorizontal: 0 },
     amountCurrency: { fontSize: 24, fontWeight: '700', color: colors.textSecondary, marginLeft: 6 },
     labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     label: { fontSize: 14, fontWeight: '700', color: colors.textSecondary, marginTop: space.lg, marginBottom: space.sm },
@@ -504,7 +505,8 @@ const createStyles = (colors: ThemeColors) =>
       backgroundColor: colors.surface,
     },
     addReceiptText: { fontSize: 15, fontWeight: '600', color: colors.primary, marginLeft: space.sm },
-    errorText: { color: colors.error, fontSize: 14, marginTop: space.lg },
+    footer: { paddingHorizontal: space.lg, paddingTop: space.md, backgroundColor: colors.background, borderTopWidth: 1, borderTopColor: colors.divider },
+    errorText: { color: colors.error, fontSize: 14, marginBottom: space.md },
     overlay: { flex: 1, backgroundColor: colors.overlay, justifyContent: 'flex-end' },
     sheet: {
       backgroundColor: colors.background,

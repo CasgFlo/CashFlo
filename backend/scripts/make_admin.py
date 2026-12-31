@@ -1,4 +1,4 @@
-"""Grant or revoke admin rights for an existing CashFlo account.
+"""Grant or revoke admin rights for an existing Cashflo account.
 
 Usage (from the backend folder, with MONGO_URL and DB_NAME set in .env):
     python scripts/make_admin.py ty@example.com

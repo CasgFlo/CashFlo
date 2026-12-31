@@ -537,3 +537,14 @@ def test_daily_plan_reserves_remaining_weekly_bills_once(client, monkeypatch):
         assert data["plan"]["count"] == 2
         assert data["plan"]["reserved"] == 4050
         assert data["plan"]["left"] == 443925
+
+
+def test_amount_for_today_stays_within_the_budget(client):
+    h = make_user(client)
+    in_ten_days = (datetime.utcnow() + timedelta(days=10)).date().isoformat()
+    client.put("/api/plan", headers=h, json={"balance": 100000, "payday": in_ten_days})
+    assert client.get("/api/plan", headers=h).json()["plan"]["budget"] is None
+    client.post("/api/budget", headers=h, json={"monthly_limit": 310})
+    plan = client.get("/api/plan", headers=h).json()["plan"]
+    assert plan["budget"]["limits_today"] is True
+    assert plan["left_today"] <= 310 < plan["budget"]["by_balance"]

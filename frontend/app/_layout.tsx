@@ -1,10 +1,12 @@
 import React, { useEffect } from 'react';
 import { Platform } from 'react-native';
+import { useFonts } from 'expo-font';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { AuthProvider, useAuth } from '../contexts/AuthContext';
 import { ThemeProvider, useTheme } from '../contexts/ThemeContext';
 import { PreferencesProvider } from '../contexts/PreferencesContext';
+import { BRAND_FONT } from '../components/brand';
 import { RootSiblingParent } from 'react-native-root-siblings';
 
 // Inject desktop frame CSS once at module load (web only).
@@ -89,7 +91,7 @@ if (Platform.OS === 'web' && typeof document !== 'undefined') {
 }
 
 // Screens anyone can open without signing in
-const PUBLIC_ROUTES = ['auth', 'terms', 'privacy', 'legal'];
+const PUBLIC_ROUTES = ['welcome', 'auth', 'terms', 'privacy', 'legal'];
 
 /** Sends signed-out users (e.g. after their session expired) back to the login screen. */
 function AuthGate() {
@@ -121,15 +123,20 @@ function ThemedStack() {
         }}
       >
         <Stack.Screen name="index" />
-        <Stack.Screen name="auth/login" />
-        <Stack.Screen name="auth/register" />
-        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="welcome" options={{ animation: 'none' }} />
+        <Stack.Screen name="auth/login" options={{ animation: 'fade' }} />
+        <Stack.Screen name="auth/register" options={{ animation: 'fade' }} />
+        <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
       </Stack>
     </>
   );
 }
 
 export default function RootLayout() {
+  const [fontReady, fontError] = useFonts({ [BRAND_FONT]: require('../assets/fonts/BricolageGrotesque_800ExtraBold.ttf') });
+  // Without the font the app still works, in the phone's own typeface
+  if (!fontReady && !fontError) return null;
+
   return (
     <ThemeProvider>
       <AuthProvider>

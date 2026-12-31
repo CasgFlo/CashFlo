@@ -118,7 +118,7 @@ export default function AdminDashboardScreen() {
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
           <Text style={styles.headerTitle}>Panel Administratora</Text>
-          <Text style={styles.headerSubtitle}>CashFlo • Statystyki</Text>
+          <Text style={styles.headerSubtitle}>Cashflo • Statystyki</Text>
         </View>
         <View style={styles.adminBadge}>
           <Ionicons name="shield-checkmark" size={14} color="#fff" />

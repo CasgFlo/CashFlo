@@ -74,7 +74,7 @@ export const proFeatures = (): ProFeature[] => [
  * Explains that something needs Pro and offers to open the Pro screen.
  * `openPro` is usually () => router.push('/pro/upgrade').
  */
-export function promptPro(message: string, openPro: () => void, title = t('Funkcja CashFlo Pro')): void {
+export function promptPro(message: string, openPro: () => void, title = t('Funkcja Cashflo Pro')): void {
   if (Platform.OS === 'web') {
     if (typeof window !== 'undefined' && window.confirm(`${title}\n\n${message}\n\n${t('Pokazać, co daje Pro?')}`)) openPro();
     return;

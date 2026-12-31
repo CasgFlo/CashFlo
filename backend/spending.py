@@ -201,6 +201,44 @@ def build_plan(settings: dict, transactions: Sequence[dict], recurring: Sequence
     }
 
 
+def fit_budget(plan: dict, month: Optional[dict]) -> dict:
+    """Keep the amount for today within the monthly budget, so both say the same.
+
+    `month` comes from planner.build_plan and is in cents: what is left of this month's budget once
+    its bills are paid. The budget only ever lowers the amount; the balance still sets the ceiling.
+    """
+    if month is None:
+        return {**plan, "budget": None}
+    left, days = month["left"] / 100, month["days"]
+    before_today = left + plan["spent_today"]
+    budget = {
+        "left": round(left, 2),
+        "bills": round(month["reserved"] / 100, 2),
+        "days": days,
+        "limits_today": False,
+        "used_up": before_today <= 0,
+        "by_balance": plan["left_today"],
+    }
+    per_day = before_today / days
+    if plan["status"] == "short" or before_today <= 0 or per_day >= plan["per_day"]:
+        return {**plan, "budget": budget}
+
+    left_today = per_day - plan["spent_today"]
+    # On the last day of the month tomorrow already belongs to a new budget
+    tomorrow = plan["tomorrow_per_day"]
+    if tomorrow is not None and days > 1:
+        tomorrow = min(tomorrow, max(left / (days - 1), 0))
+    return {
+        **plan,
+        "status": "ok" if left_today >= 0 else "over",
+        "per_day": round(per_day, 2),
+        "left_today": round(max(left_today, 0), 2),
+        "over_today": round(max(-left_today, 0), 2),
+        "tomorrow_per_day": round(tomorrow, 2) if tomorrow is not None else None,
+        "budget": {**budget, "limits_today": True},
+    }
+
+
 def build_forecast(free: float, spent_today: float, days: int, pace: Optional[float], today: date) -> Optional[dict]:
     """Where the usual pace leads by payday."""
     if pace is None or free < 0:

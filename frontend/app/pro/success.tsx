@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme, ThemeColors } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
 import api from '../../utils/api';
+import { brandText } from '../../components/brand';
 import { Button, space } from '../../components/ui';
 import { t } from '../../utils/i18n';
 
@@ -75,7 +76,7 @@ export default function PaymentSuccessScreen() {
           <View style={[styles.icon, { backgroundColor: colors.accent }]}>
             <Ionicons name="star" size={36} color={colors.onAccent} />
           </View>
-          <Text style={styles.title}>{t('Masz CashFlo Pro!')}</Text>
+          <Text style={styles.title}>{t('Masz Cashflo Pro!')}</Text>
           <Text style={styles.text}>{t('Dziękujemy. Import bez limitu, pełne podsumowania, eksport do Excela i reszta funkcji Pro są już odblokowane.')}</Text>
           <Button title={t('Przejdź do aplikacji')} onPress={() => router.replace('/(tabs)')} style={styles.button} />
         </View>
@@ -114,7 +115,7 @@ const createStyles = (colors: ThemeColors) =>
     screen: { flex: 1, backgroundColor: colors.background, justifyContent: 'center', padding: space.xl },
     content: { alignItems: 'center', alignSelf: 'center', width: '100%', maxWidth: 360 },
     icon: { width: 76, height: 76, borderRadius: 38, alignItems: 'center', justifyContent: 'center' },
-    title: { fontSize: 24, fontWeight: '800', color: colors.text, textAlign: 'center', marginTop: space.xl },
+    title: { ...brandText, fontSize: 24, color: colors.text, textAlign: 'center', marginTop: space.xl },
     text: { fontSize: 15, color: colors.textSecondary, textAlign: 'center', lineHeight: 21, marginTop: space.sm },
     button: { alignSelf: 'stretch', marginTop: space.lg },
   });

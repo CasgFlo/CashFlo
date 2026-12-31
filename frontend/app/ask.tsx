@@ -83,7 +83,9 @@ export default function AskScreen() {
     }
   }, []);
 
-  const openSuggestions = suggestions.filter((s) => !items.some((i) => i.question === s));
+  // Amounts from the server hold a hard space, typed ones an ordinary one
+  const plain = (text: string) => text.replace(/\s+/g, ' ').toLowerCase();
+  const openSuggestions = suggestions.filter((s) => !items.some((i) => plain(i.question) === plain(s)));
 
   return (
     <KeyboardAvoidingView style={[styles.screen, { paddingTop: insets.top }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>

@@ -12,6 +12,7 @@ import { formatCurrency } from '../../utils/format';
 import { AskBar, ChecksCard, MainStep, StepRow } from '../../components/Advisor';
 import { Card, EmptyState, LargeTitle, LockedCard, ProgressBar, SectionHeader, tabular, space } from '../../components/ui';
 import { t, plural } from '../../utils/i18n';
+import { proRoute } from '../../utils/events';
 
 export default function AdvisorScreen() {
   const router = useRouter();
@@ -88,7 +89,7 @@ export default function AdvisorScreen() {
               <LockedCard
                 title={plural(data.locked_count, ['Jeszcze {n} krok dla Ciebie', 'Jeszcze {n} kroki dla Ciebie', 'Jeszcze {n} kroków dla Ciebie'], ['{n} more step for you', '{n} more steps for you'])}
                 text={t('W Cashflo Pro asystent pokazuje całą listę i odpowiada na pytania bez limitu.')}
-                onPress={() => router.push('/pro/upgrade')}
+                onPress={() => router.push(proRoute('assistant'))}
               />
             ) : null}
 

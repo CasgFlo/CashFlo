@@ -674,3 +674,179 @@ def test_trial_starts_after_the_test_period(monkeypatch):
     assert server.trial_end(now).date() == now.date() + timedelta(days=14)
     monkeypatch.setattr(server, "BETA_PRO_UNTIL", now.date() - timedelta(days=3))
     assert server.trial_end(now) == now + timedelta(days=10)
+
+
+def new_account(client):
+    email = f"test-{uuid.uuid4().hex[:8]}@example.com"
+    r = client.post("/api/auth/register", json={"email": email, "password": "haslo123", "name": "Test"}).json()
+    return {"Authorization": f"Bearer {r['access_token']}"}, r["user"]["id"]
+
+
+def change_user(client, user_id, **fields):
+    client.portal.call(server.db.users.update_one, {"_id": server.ObjectId(user_id)}, {"$set": fields})
+
+
+def events_of(client, user_id):
+    async def read():
+        return await server.db.events.find({"user_id": user_id}).to_list(None)
+    return client.portal.call(read)
+
+
+def test_statistics_hold_steps_and_nothing_about_money(client, monkeypatch):
+    monkeypatch.setattr(server, "BETA_PRO_UNTIL", None)
+    h, user_id = new_account(client)
+    client.get("/api/auth/me", headers=h)
+    client.post("/api/transactions", headers=h, json={"amount": 123.45, "type": "expense", "category": "Zakupy", "description": "Sekret", "date": noon()})
+    client.put("/api/plan", headers=h, json={"balance": 4321, "payday": "2027-01-10"})
+    for _ in range(3):
+        client.put("/api/plan", headers=h, json={"balance": 4000, "payday": "2027-01-10"})
+    assert client.post("/api/advisor/ask", headers=h, json={"question": "Ile mogę dziś wydać?"}).status_code == 200
+    assert client.post("/api/events", headers=h, json={"name": "paywall_viewed", "source": "purchase"}).status_code == 200
+    assert client.post("/api/events", headers=h, json={"name": "paywall_viewed", "source": "Lidl 50 zł"}).status_code == 200
+    # Sales and other facts can't be sent by the app
+    assert client.post("/api/events", headers=h, json={"name": "subscription_started"}).status_code == 400
+
+    rows = events_of(client, user_id)
+    names = [r["name"] for r in rows]
+    for name in ("registration_completed", "trial_started", "active_day", "trial_day_reached", "first_transaction_added",
+                 "first_daily_budget_calculated", "assistant_first_use", "paywall_viewed"):
+        assert name in names
+    assert names.count("first_daily_budget_calculated") == 1
+    assert all(set(r) <= {"_id", "user_id", "name", "key", "at", "source"} for r in rows)
+    assert {r.get("source") for r in rows} <= {None, "purchase", "other"}
+    assert not any(secret in str(rows) for secret in ("4321", "123.45", "Sekret", "wydać", "example.com"))
+
+    # Switched off: what was there is gone and nothing new is added
+    me = client.put("/api/auth/preferences", headers=h, json={"usage_stats": False}).json()
+    assert me["usage_stats"] is False
+    client.post("/api/events", headers=h, json={"name": "onboarding_started"})
+    client.get("/api/auth/me", headers=h)
+    assert events_of(client, user_id) == []
+
+
+def test_summary_of_the_free_days_counts_real_activity(client, monkeypatch):
+    monkeypatch.setattr(server, "BETA_PRO_UNTIL", None)
+    h, user_id = new_account(client)
+    empty = client.get("/api/trial", headers=h).json()
+    assert empty == {"active": True, "ended": False, "days_left": 10, "used": {}, "tip": None}
+    for _ in range(3):
+        client.post("/api/transactions", headers=h, json={"amount": 10, "type": "expense", "category": "Zakupy", "description": "", "date": noon()})
+    client.post("/api/goals", headers=h, json={"name": "Wakacje", "target_amount": 100})
+    client.post("/api/recurring", headers=h, json={
+        "name": "Czynsz", "amount": 1000, "type": "expense", "category": "Dom i Rachunki", "frequency": "monthly",
+        "next_date": (datetime.utcnow() + timedelta(days=3)).isoformat() + "Z"})
+    client.post("/api/advisor/ask", headers=h, json={"question": "Ile mogę dziś wydać?"})
+    client.post("/api/advisor/ask", headers=h, json={"question": "Jaka będzie pogoda?"})  # not answered, not counted
+    client.post("/api/events", headers=h, json={"name": "purchase_simulation_used"})
+    used = client.get("/api/trial", headers=h).json()["used"]
+    assert used == {"transactions": 3, "goals": 1, "recurring": 1, "questions": 1, "purchases": 1}
+
+    # The free days end: the same numbers stay, later activity isn't added, and it is shown once
+    change_user(client, user_id, trial_until=datetime.utcnow())
+    client.post("/api/events", headers=h, json={"name": "purchase_simulation_used"})
+    client.post("/api/transactions", headers=h, json={"amount": 10, "type": "expense", "category": "Zakupy", "description": "", "date": noon()})
+    after = client.get("/api/trial", headers=h).json()
+    assert after["ended"] and not after["active"] and after["tip"] is None and after["used"] == used
+    me = client.get("/api/auth/me", headers=h).json()
+    assert me["trial_ended"] and not me["trial_summary_seen"] and me["trial_days_left"] is None
+    client.post("/api/events", headers=h, json={"name": "trial_summary_viewed"})
+    assert client.get("/api/auth/me", headers=h).json()["trial_summary_seen"] is True
+    assert "trial_expired" in [e["name"] for e in events_of(client, user_id)]
+
+
+def test_a_tip_can_be_closed(client, monkeypatch):
+    monkeypatch.setattr(server, "BETA_PRO_UNTIL", None)
+    h, user_id = new_account(client)
+    change_user(client, user_id, trial_until=datetime.utcnow() + timedelta(days=5))
+    assert client.get("/api/trial", headers=h).json()["tip"] == "import"
+    client.post("/api/advisor/dismiss", headers=h, json={"key": "trial:import"})
+    assert client.get("/api/trial", headers=h).json()["tip"] == "recurring"
+
+
+def test_older_accounts_get_the_trial_once(client, monkeypatch):
+    monkeypatch.setattr(server, "BETA_PRO_UNTIL", None)
+    h, user_id = new_account(client)
+    paid_h, paid_id = new_account(client)
+    until = datetime.utcnow() + timedelta(days=200)
+    change_user(client, paid_id, store_pro_until=until)
+
+    async def forget():
+        await server.db.users.update_many({}, {"$unset": {"trial_until": ""}})
+    client.portal.call(forget)
+    assert client.portal.call(server.give_missing_trials) >= 2
+    first = client.get("/api/auth/me", headers=h).json()["trial_until"]
+    assert client.get("/api/auth/me", headers=h).json()["trial_days_left"] == 10
+    # Any number of restarts changes nothing, also once the days are over
+    assert client.portal.call(server.give_missing_trials) == 0
+    client.portal.call(server.prepare_database)
+    assert client.get("/api/auth/me", headers=h).json()["trial_until"] == first
+    change_user(client, user_id, trial_until=datetime.utcnow() - timedelta(days=1))
+    client.portal.call(server.prepare_database)
+    assert client.get("/api/auth/me", headers=h).json()["is_pro"] is False
+    # A paid subscription is neither shortened nor replaced
+    paid = client.get("/api/auth/me", headers=paid_h).json()
+    assert paid["pro_source"] == "store" and paid["store_pro_until"][:10] == until.isoformat()[:10] and paid["trial_days_left"] is None
+
+
+def store_answer(until):
+    return {"subscriber": {"entitlements": {server.REVENUECAT_ENTITLEMENT: {
+        "product_identifier": "cashflo_monthly", "expires_date": until.isoformat() + "Z", "purchase_date": "2027-01-01T00:00:00Z"}},
+        "subscriptions": {"cashflo_monthly": {"store": "play_store"}}}}
+
+
+def test_subscription_from_purchase_to_expiry(client, monkeypatch):
+    monkeypatch.setattr(server, "BETA_PRO_UNTIL", None)
+    monkeypatch.setattr(server, "REVENUECAT_SECRET_KEY", "sk")
+    monkeypatch.setattr(server, "REVENUECAT_WEBHOOK_AUTH", "hook")
+    h, user_id = new_account(client)
+    change_user(client, user_id, trial_until=datetime.utcnow() - timedelta(days=1))
+    store = {"until": datetime.utcnow() + timedelta(days=30)}
+    monkeypatch.setattr(server, "fetch_revenuecat_subscriber", lambda _: store_answer(store["until"]))
+
+    def hook(kind, id_, **extra):
+        r = client.post("/api/webhook/revenuecat", headers={"Authorization": "hook"}, json={"event": {"type": kind, "id": id_, "app_user_id": user_id, **extra}})
+        assert r.status_code == 200
+    kinds = lambda: sorted(e["name"] for e in events_of(client, user_id) if e["name"].startswith("subscription"))  # noqa: E731
+    me = lambda: client.get("/api/auth/me", headers=h).json()  # noqa: E731
+
+    hook("INITIAL_PURCHASE", "0", environment="SANDBOX")
+    assert me()["pro_source"] == "store" and kinds() == []  # a test purchase works but isn't a sale
+    hook("INITIAL_PURCHASE", "1")
+    hook("INITIAL_PURCHASE", "1")  # the same message twice
+    assert kinds() == ["subscription_started"]
+    hook("CANCELLATION", "2")
+    assert me()["pro_source"] == "store"  # paid until the end of the period
+    store["until"] = datetime.utcnow() - timedelta(minutes=1)
+    hook("EXPIRATION", "3")
+    assert me()["is_pro"] is False
+    assert kinds() == ["subscription_cancelled", "subscription_expired", "subscription_started"]
+
+    # A renewal whose message is late: the server asks before taking Pro away
+    store["until"] = datetime.utcnow() + timedelta(days=30)
+    change_user(client, user_id, store_pro_until=datetime.utcnow() - timedelta(hours=1), store_checked_at=datetime.utcnow() - timedelta(days=1))
+    assert me()["pro_source"] == "store"
+
+
+def test_metrics_are_for_the_administrator_only(client):
+    h = make_user(client)
+    assert client.get("/api/admin/metrics", headers=h).status_code == 403
+    admin = make_user(client)
+    me = client.get("/api/auth/me", headers=admin).json()
+    change_user(client, me["id"], is_admin=True)
+    assert client.post("/api/events/registration-started").status_code == 200
+    data = client.get("/api/admin/metrics", headers=admin).json()
+    assert data["registration_started"] >= 1 and data["people"] >= 1 and set(data["retention"]) == {"d1", "d7", "d30"}
+
+
+def test_bill_due_today_is_taken_off_the_balance(client):
+    """The order the first setup uses: balance first, bills after it."""
+    h = make_user(client, pro=True)
+    payday = (datetime.utcnow() + timedelta(days=12)).date().isoformat()
+    client.put("/api/plan", headers=h, json={"balance": 2000, "set_aside": 300, "payday": payday})
+    for days, amount in ((0, 200), (3, 348)):
+        r = client.post("/api/recurring", headers=h, json={
+            "name": "Rachunek", "amount": amount, "type": "expense", "category": "Dom i Rachunki", "frequency": "monthly", "next_date": noon(-days)})
+        assert r.status_code == 200
+    plan = client.get("/api/plan", headers=h).json()["plan"]
+    assert (plan["current"], plan["bills_total"], plan["reserved"], plan["free"]) == (1800, 348, 300, 1152)
+    assert (plan["days_left"], plan["per_day"]) == (12, 96)

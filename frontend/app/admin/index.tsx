@@ -45,6 +45,44 @@ interface AdminStats {
   };
 }
 
+interface Share { people: number; percent: number | null; count?: number }
+interface Metrics {
+  days: number;
+  registration_started: number;
+  people: number;
+  activated: { count: number; percent: number | null };
+  onboarding: { started: number; completed: number; skipped: number };
+  first_transaction: number;
+  minutes_to_budget: number | null;
+  retention: { d1: Share; d7: Share; d30: Share };
+  trial_to_pro: Share;
+  free_to_pro: Share;
+  paywall: Share & { sources: Record<string, number> };
+  features: { assistant: number; purchase_check: number; import: number; reminder: number };
+  subscriptions: { started: number; cancelled: number; percent: number | null };
+}
+
+// A percentage without a base is not a zero
+const share = (value: number | null) => (value === null ? 'za mało danych' : `${String(value).replace('.', ',')}%`);
+
+const metricRows = (m: Metrics): [string, string][] => [
+  ['Otwarty formularz rejestracji', String(m.registration_started)],
+  ['Nowe konta', String(m.people)],
+  ['Konfiguracja: zaczęta / ukończona / odłożona', `${m.onboarding.started} / ${m.onboarding.completed} / ${m.onboarding.skipped}`],
+  ['Aktywacja (policzona kwota na dziś)', `${m.activated.count} · ${share(m.activated.percent)}`],
+  ['Czas do pierwszej kwoty (mediana)', m.minutes_to_budget === null ? 'za mało danych' : `${String(m.minutes_to_budget).replace('.', ',')} min`],
+  ['Pierwsza transakcja', String(m.first_transaction)],
+  ['Powrót następnego dnia (D1)', share(m.retention.d1.percent)],
+  ['Powrót po tygodniu (D7)', share(m.retention.d7.percent)],
+  ['Powrót po 30 dniach (D30)', share(m.retention.d30.percent)],
+  ['Zakup w trakcie 10 dni Pro', share(m.trial_to_pro.percent)],
+  ['Zakup z planu darmowego', share(m.free_to_pro.percent)],
+  ['Ekran Pro: widziało / kupiło', `${m.paywall.people} / ${m.paywall.count} · ${share(m.paywall.percent)}`],
+  ['Użyli: Asystent / sprawdzanie zakupu / import', `${m.features.assistant} / ${m.features.purchase_check} / ${m.features.import}`],
+  ['Włączone przypomnienie', String(m.features.reminder)],
+  ['Rezygnacje z subskrypcji', `${m.subscriptions.cancelled} z ${m.subscriptions.started}`],
+];
+
 interface TimelineDay {
   date: string;
   new_users: number;
@@ -57,6 +95,7 @@ export default function AdminDashboardScreen() {
   const { colors } = useTheme();
   const { user } = useAuth();
   const [stats, setStats] = useState<AdminStats | null>(null);
+  const [metrics, setMetrics] = useState<Metrics | null>(null);
   const [timeline, setTimeline] = useState<TimelineDay[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -69,6 +108,7 @@ export default function AdminDashboardScreen() {
       ]);
       setStats(statsRes.data);
       setTimeline(timelineRes.data.timeline || []);
+      api.get('/admin/metrics').then((res) => setMetrics(res.data)).catch(() => setMetrics(null));
     } catch (e: any) {
       console.log('Admin stats error', e?.response?.data || e.message);
       Alert.alert('Błąd', 'Nie udało się pobrać statystyk administratora.');
@@ -167,6 +207,20 @@ export default function AdminDashboardScreen() {
             </Text>
           </TouchableOpacity>
         </View>
+
+        {metrics ? (
+          <>
+            <Text style={styles.sectionTitle}>Droga użytkownika ({metrics.days} dni)</Text>
+            <View style={{ backgroundColor: colors.surface, borderRadius: 14, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 16, marginBottom: 16 }}>
+              {metricRows(metrics).map(([label, value], i) => (
+                <View key={label} style={{ flexDirection: 'row', paddingVertical: 12, borderTopWidth: i ? 1 : 0, borderTopColor: colors.divider }}>
+                  <Text style={{ flex: 1, fontSize: 14, color: colors.textSecondary, marginRight: 12 }}>{label}</Text>
+                  <Text style={{ fontSize: 14, fontWeight: '700', color: colors.text, textAlign: 'right', maxWidth: '45%' }}>{value}</Text>
+                </View>
+              ))}
+            </View>
+          </>
+        ) : null}
 
         {/* Key Metrics */}
         <Text style={styles.sectionTitle}>📊 Kluczowe wskaźniki</Text>

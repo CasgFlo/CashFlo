@@ -11,6 +11,7 @@ import { makeCategoryLookup, categoryColor } from '../../utils/categories';
 import { brandText } from '../../components/brand';
 import { ScreenHeader, Card, EmptyState, InsightRow, LockedCard, ProgressBar, tabular, space, radius } from '../../components/ui';
 import { t, plural, maskAmounts } from '../../utils/i18n';
+import { proRoute } from '../../utils/events';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -71,7 +72,7 @@ export default function MonthlyReportScreen() {
     setPeriod({ year, month });
   };
 
-  const openPro = () => router.push('/pro/upgrade');
+  const openPro = () => router.push(proRoute('report'));
   const r = report;
 
   return (

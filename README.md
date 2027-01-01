@@ -47,6 +47,10 @@ Limity są sprawdzane na serwerze (`FREE_*` w `backend/server.py`).
 
 - **Asystent** (`backend/advisor.py`): `GET /api/advisor`, `POST /api/advisor/ask` i `/dismiss`. Stałe reguły liczone na wpisach
   użytkownika, bez zewnętrznej AI i bez porad inwestycyjnych. Treść pytań nie jest zapisywana.
+- **Pierwsza konfiguracja** (`frontend/app/setup.tsx`): stan konta, wypłata, rachunki, oszczędności i wynik na dzień.
+- **Statystyki użycia** (`backend/events.py`, `POST /api/events`, `GET /api/admin/metrics`): nazwa kroku i data, bez kwot i treści.
+  Tylko w naszej bazie, do wyłączenia w Więcej. Wyniki: Panel administratora.
+- **Podsumowanie 10 dni Pro** (`GET /api/trial`): liczby z prawdziwej aktywności i jedna wskazówka naraz.
 - **Przypomnienia i blokada** (`frontend/utils/reminders.ts`, `lock.ts`): działają tylko w telefonie, domyślnie wyłączone.
 - **Import** (`backend/importer.py`): rozpoznaje kolumny po nagłówkach (mBank, ING, PKO BP, Pekao, Millennium,
   Revolut i własne arkusze), a bez nagłówków po zawartości. Kategorie dobiera z nazw sklepów, duplikaty
@@ -89,7 +93,7 @@ sprawdzeniu płatności przez aplikację albo po podpisanym webhooku (cokolwiek 
    (wartości dla konta Cashflo są w `.env.example`).
 2. W Stripe: Developers → Webhooks → dodaj endpoint `<PUBLIC_API_URL>/api/webhook/stripe` ze zdarzeniami
    `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
-   `customer.subscription.updated`, `customer.subscription.deleted`. Sekret podpisu wpisz jako `STRIPE_WEBHOOK_SECRET`.
+   `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid` (odnowienia w statystykach). Sekret podpisu wpisz jako `STRIPE_WEBHOOK_SECRET`.
 3. W Stripe: Settings → Billing → Customer portal → zapisz ustawienia portalu (pozwól anulować subskrypcję).
    Z tego portalu korzysta przycisk „Zarządzaj subskrypcją”.
 4. Wersja przeglądarkowa aplikacji: wpisz jej adres w `ALLOWED_RETURN_ORIGINS`.

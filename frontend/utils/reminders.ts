@@ -5,13 +5,19 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import { RecurringPayment, Transaction } from './types';
-import { formatCurrency, parseServerDate } from './format';
-import { areAmountsHidden, getCurrency, getLanguage, t } from './i18n';
+import { parseServerDate } from './format';
+import { getLanguage, t } from './i18n';
+import { track } from './events';
 
 export interface ReminderSettings {
   daily: boolean;
   bills: boolean;
+  hour: number; // of the evening reminder
 }
+
+export const DEFAULT_HOUR = 20;
+export const REMINDER_HOURS = Array.from({ length: 17 }, (_, i) => i + 7); // 7:00 to 23:00
+export const hourLabel = (hour: number) => `${hour}:00`;
 
 export const REMINDERS_AVAILABLE = Platform.OS !== 'web';
 const KEY = 'reminders';
@@ -21,16 +27,18 @@ const CHANNEL = 'reminders';
 const MAX_BILLS = 20;
 // Planned ahead for two weeks and again at every visit, so an abandoned app goes quiet on its own
 const DAYS_AHEAD = 14;
-const EVENING_HOUR = 20;
+const eveningId = (day: Date) => `evening-${day.getFullYear()}-${day.getMonth() + 1}-${day.getDate()}`;
 const BILL_HOUR = 18;
 
 const load = () => import('expo-notifications');
 
+const OFF: ReminderSettings = { daily: false, bills: false, hour: DEFAULT_HOUR };
+
 export async function getReminders(): Promise<ReminderSettings> {
   try {
-    return { daily: false, bills: false, ...JSON.parse((await AsyncStorage.getItem(KEY)) || '{}') };
+    return { ...OFF, ...JSON.parse((await AsyncStorage.getItem(KEY)) || '{}') };
   } catch {
-    return { daily: false, bills: false };
+    return OFF;
   }
 }
 
@@ -61,11 +69,29 @@ export async function saveReminders(next: ReminderSettings, bills: RecurringPaym
   await AsyncStorage.setItem(KEY, JSON.stringify(next));
   await AsyncStorage.removeItem(PLANNED_KEY);
   await planReminders(bills, addedToday);
+  if (next.daily || next.bills) track('notification_enabled');
   return true;
 }
 
+// Two plans made at the same time could leave every reminder twice, so they wait for each other
+let queue: Promise<void> = Promise.resolve();
+export const planReminders = (recurring: RecurringPayment[], addedToday: boolean): Promise<void> =>
+  (queue = queue.then(() => makePlan(recurring, addedToday)));
+
+/** An expense was just added: no reminder this evening, even if the home screen isn't opened again. */
+export const cancelTodaysReminder = (): Promise<void> =>
+  (queue = queue.then(async () => {
+    if (!REMINDERS_AVAILABLE || !(await getReminders()).daily) return;
+    try {
+      await (await load()).cancelScheduledNotificationAsync(eveningId(new Date()));
+      await AsyncStorage.removeItem(PLANNED_KEY);
+    } catch (error) {
+      console.log("Cancelling today's reminder failed:", error);
+    }
+  }));
+
 /** Plans everything again when the bills, the language or the settings have changed. */
-export async function planReminders(recurring: RecurringPayment[], addedToday: boolean): Promise<void> {
+async function makePlan(recurring: RecurringPayment[], addedToday: boolean): Promise<void> {
   if (!REMINDERS_AVAILABLE) return;
   try {
     if ((await AsyncStorage.getItem(KEY)) === null) return; // never switched on
@@ -73,7 +99,7 @@ export async function planReminders(recurring: RecurringPayment[], addedToday: b
     const now = Date.now();
     const today = new Date();
     const evenings = settings.daily
-      ? Array.from({ length: DAYS_AHEAD }, (_, i) => new Date(today.getFullYear(), today.getMonth(), today.getDate() + i, EVENING_HOUR))
+      ? Array.from({ length: DAYS_AHEAD }, (_, i) => new Date(today.getFullYear(), today.getMonth(), today.getDate() + i, settings.hour))
           .slice(addedToday ? 1 : 0)
           .filter((at) => at.getTime() > now)
       : [];
@@ -88,7 +114,7 @@ export async function planReminders(recurring: RecurringPayment[], addedToday: b
           .sort((a, b) => a.at.getTime() - b.at.getTime())
           .slice(0, MAX_BILLS)
       : [];
-    const plan = JSON.stringify([evenings, getLanguage(), getCurrency(), areAmountsHidden(), bills.map((b) => [b.r.id, b.r.name, b.r.amount, b.at.getTime()])]);
+    const plan = JSON.stringify([evenings, getLanguage(), bills.map((b) => [b.r.id, b.r.name, b.at.getTime()])]);
     if ((await AsyncStorage.getItem(PLANNED_KEY)) === plan) return;
 
     const Notifications = await load();
@@ -96,17 +122,16 @@ export async function planReminders(recurring: RecurringPayment[], addedToday: b
     const { SchedulableTriggerInputTypes } = Notifications;
     for (const at of evenings) {
       await Notifications.scheduleNotificationAsync({
+        identifier: eveningId(at),
         content: { title: t('Masz minutę?'), body: t('Dopisz dzisiejsze wydatki, a jutrzejsza kwota będzie dokładna.') },
         trigger: { type: SchedulableTriggerInputTypes.DATE, date: at, channelId: CHANNEL },
       });
     }
     for (const { r, at } of bills) {
       await Notifications.scheduleNotificationAsync({
-        content: {
-          title: t('Jutro płatność: {name}', { name: r.name }),
-          // The lock screen is public: no amount when amounts are hidden
-          body: areAmountsHidden() ? t('Sprawdź, czy masz środki na koncie.') : t('Przygotuj {amount} na koncie.', { amount: formatCurrency(r.amount) }),
-        },
+        identifier: `bill-${r.id}`,
+        // Anyone can read the lock screen, so there is never an amount here
+        content: { title: t('Jutro płatność: {name}', { name: r.name }), body: t('Sprawdź, czy masz środki na koncie.') },
         trigger: { type: SchedulableTriggerInputTypes.DATE, date: at, channelId: CHANNEL },
       });
     }
@@ -119,10 +144,12 @@ export async function planReminders(recurring: RecurringPayment[], addedToday: b
 /** After signing out no reminder about someone's bills may appear. */
 export async function clearReminders(): Promise<void> {
   if (!REMINDERS_AVAILABLE) return;
+  await queue;
   try {
-    if ((await AsyncStorage.getItem(KEY)) === null) return;
-    await AsyncStorage.multiRemove([KEY, PLANNED_KEY]);
-    await (await load()).cancelAllScheduledNotificationsAsync();
+    const wasOn = (await AsyncStorage.getItem(KEY)) !== null;
+    // The next person on this phone may be asked about the reminder again
+    await AsyncStorage.multiRemove([KEY, PLANNED_KEY, PROMPT_KEY]);
+    if (wasOn) await (await load()).cancelAllScheduledNotificationsAsync();
   } catch (error) {
     console.log('Clearing reminders failed:', error);
   }

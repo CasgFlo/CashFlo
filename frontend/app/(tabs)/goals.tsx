@@ -27,6 +27,7 @@ import { Rise } from '../../components/motion';
 import { brandText } from '../../components/brand';
 import * as Haptics from 'expo-haptics';
 import { t, dateLocale, currencySymbol, getCurrency, plural } from '../../utils/i18n';
+import { proRoute } from '../../utils/events';
 
 /** Goals to start from, with an amount that makes sense in the user's currency. */
 const examples = (): { icon: React.ComponentProps<typeof Ionicons>['name']; name: string; hint: string; target: number }[] => {
@@ -158,7 +159,7 @@ export default function GoalsScreen() {
         </Text>
 
         {!canAddMore ? (
-          <TouchableOpacity activeOpacity={0.85} onPress={() => router.push('/pro/upgrade')}>
+          <TouchableOpacity activeOpacity={0.85} onPress={() => router.push(proRoute('goals'))}>
             <Card style={styles.upgradeBanner}>
               <Ionicons name="star" size={20} color={colors.warning} />
               <Text style={styles.upgradeText}>{t('Więcej celów odblokujesz w Cashflo Pro.')}</Text>
@@ -310,7 +311,7 @@ export default function GoalsScreen() {
               title={t('Zobacz Cashflo Pro')}
               onPress={() => {
                 setUpgradeModalVisible(false);
-                router.push('/pro/upgrade');
+                router.push(proRoute('goals'));
               }}
               style={{ alignSelf: 'stretch' }}
             />

@@ -25,11 +25,13 @@ import { Category, Transaction } from '../../utils/types';
 import { parseAmount, sanitizeAmountInput, apiErrorMessage, parseServerDate, isProLimitError, amountToInput } from '../../utils/format';
 import { confirmAction, showMessage } from '../../utils/confirm';
 import { promptPro } from '../../utils/pro';
+import { cancelTodaysReminder } from '../../utils/reminders';
 import { looksLikeSubscription } from '../../utils/subscriptions';
 import { frequentTransactions, usualCategory, Frequent } from '../../utils/frequent';
 import { brandText } from '../../components/brand';
 import { ScreenHeader, SegmentedControl, Chip, Button, space, radius, tabular, Toggle } from '../../components/ui';
 import { t, dateLocale, currencySymbol } from '../../utils/i18n';
+import { proRoute } from '../../utils/events';
 
 type TxType = 'expense' | 'income';
 const MAX_RECEIPT_CHARS = 2_400_000; // the server accepts up to 2.5 MB
@@ -39,7 +41,7 @@ const atNoon = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate(),
 
 export default function AddTransactionScreen() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ id?: string }>();
+  const params = useLocalSearchParams<{ id?: string; amount?: string }>();
   const editId = typeof params.id === 'string' && params.id ? params.id : null;
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
@@ -50,7 +52,8 @@ export default function AddTransactionScreen() {
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const [amount, setAmount] = useState('');
+  // A price checked before the purchase comes filled in; saving it is still up to the person
+  const [amount, setAmount] = useState(() => (Number(params.amount) > 0 ? amountToInput(Number(params.amount)).replace(/[.,]00$/, '') : ''));
   const [type, setType] = useState<TxType>('expense');
   const [category, setCategory] = useState('');
   const [description, setDescription] = useState('');
@@ -221,13 +224,14 @@ export default function AddTransactionScreen() {
           is_subscription: isRecurring ? isSubscription : null,
           receipt_image: receiptImage,
         });
+        if (isToday(date)) cancelTodaysReminder();
       }
       router.back();
     } catch (e) {
       if (isProLimitError(e)) {
         promptPro(
           t('W wersji darmowej możesz mieć 3 stałe płatności. Wyłącz „Powtarzaj co miesiąc” albo przejdź na Cashflo Pro.'),
-          () => router.push('/pro/upgrade')
+          () => router.push(proRoute('recurring'))
         );
       } else {
         setError(apiErrorMessage(e, t('Nie udało się zapisać transakcji. Spróbuj ponownie.')));

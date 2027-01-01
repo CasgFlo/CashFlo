@@ -10,6 +10,7 @@ import api from '../../utils/api';
 import { amountToInput, parseAmount, sanitizeAmountInput, apiErrorMessage } from '../../utils/format';
 import { ScreenHeader, Button, space, radius, tabular } from '../../components/ui';
 import { t, dateLocale, currencySymbol } from '../../utils/i18n';
+import { proRoute } from '../../utils/events';
 
 const atNoon = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12, 0, 0);
 
@@ -140,7 +141,7 @@ export default function AddGoalScreen() {
 
         {error ? <Text style={styles.errorText}>{error}</Text> : null}
         {limitReached ? (
-          <Button title={t('Zobacz Cashflo Pro')} variant="secondary" icon="star" onPress={() => router.push('/pro/upgrade')} style={{ marginTop: space.md }} />
+          <Button title={t('Zobacz Cashflo Pro')} variant="secondary" icon="star" onPress={() => router.push(proRoute('goals'))} style={{ marginTop: space.md }} />
         ) : null}
 
         <Button title={t('Utwórz cel')} onPress={handleSubmit} loading={saving} style={{ marginTop: space.xl }} />

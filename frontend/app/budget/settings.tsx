@@ -11,6 +11,7 @@ import { Budget, Category } from '../../utils/types';
 import { formatCurrency, parseAmount, sanitizeAmountInput, apiErrorMessage, amountToInput } from '../../utils/format';
 import { ScreenHeader, Card, Button, ProgressBar, LockedCard, ProBadge, space, radius, tabular } from '../../components/ui';
 import { t, currencySymbol } from '../../utils/i18n';
+import { proRoute } from '../../utils/events';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -202,7 +203,7 @@ export default function BudgetSettingsScreen() {
           <LockedCard
             title={t('Pilnuj wydatków w każdej kategorii')}
             text={t('Ustaw np. 800 zł na jedzenie i 200 zł na rozrywkę. Na ekranie głównym zobaczysz, gdy zbliżysz się do limitu.')}
-            onPress={() => router.push('/pro/upgrade')}
+            onPress={() => router.push(proRoute('budget'))}
           />
         )}
 

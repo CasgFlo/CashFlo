@@ -14,6 +14,7 @@ import { LogoTile } from '../components/brand';
 import { Rise } from '../components/motion';
 import { Button, ScreenHeader, radius, space } from '../components/ui';
 import { t, plural, maskAmounts } from '../utils/i18n';
+import { proRoute } from '../utils/events';
 
 interface Exchange {
   id: number;
@@ -123,7 +124,7 @@ export default function AskScreen() {
                   variant="secondary"
                   onPress={() => {
                     if (item.needsPro) {
-                      router.push('/pro/upgrade');
+                      router.push(proRoute('assistant'));
                       return;
                     }
                     setItems((current) => current.filter((i) => i.id !== item.id));

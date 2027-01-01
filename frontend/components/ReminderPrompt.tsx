@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../contexts/ThemeContext';
 import api from '../utils/api';
-import { closeReminderPrompt, getReminders, hasEntryToday, saveReminders } from '../utils/reminders';
+import { closeReminderPrompt, DEFAULT_HOUR, getReminders, hourLabel, hasEntryToday, saveReminders } from '../utils/reminders';
 import { showMessage } from '../utils/confirm';
 import { t } from '../utils/i18n';
 import { Button, Card, IconBubble, space } from './ui';
@@ -39,7 +39,7 @@ export function ReminderPrompt({ onDone }: { onDone: () => void }) {
         <IconBubble name="notifications" color={colors.primaryText} size={40} />
         <View style={{ flex: 1, marginLeft: space.md }}>
           <Text style={[styles.title, { color: colors.text }]}>{t('Przypomnieć wieczorem o wydatkach?')}</Text>
-          <Text style={[styles.text, { color: colors.textSecondary }]}>{t('O 20:00, tylko w dni, w których nic nie dodasz.')}</Text>
+          <Text style={[styles.text, { color: colors.textSecondary }]}>{t('O {hour}, tylko w dni, w których nic nie dodasz. Godzinę zmienisz w zakładce Więcej.', { hour: hourLabel(DEFAULT_HOUR) })}</Text>
         </View>
       </View>
       <View style={styles.buttons}>

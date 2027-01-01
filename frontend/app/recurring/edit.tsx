@@ -24,6 +24,7 @@ import { confirmAction } from '../../utils/confirm';
 import { promptPro } from '../../utils/pro';
 import { ScreenHeader, SegmentedControl, Chip, Button, space, radius, tabular, Toggle } from '../../components/ui';
 import { t, dateLocale, currencySymbol } from '../../utils/i18n';
+import { proRoute } from '../../utils/events';
 
 type TxType = 'expense' | 'income';
 
@@ -127,7 +128,7 @@ export default function RecurringEditScreen() {
       router.back();
     } catch (e) {
       if (isProLimitError(e)) {
-        promptPro(t('W wersji darmowej możesz mieć 3 stałe płatności. W Cashflo Pro dodasz ich bez limitu.'), () => router.push('/pro/upgrade'));
+        promptPro(t('W wersji darmowej możesz mieć 3 stałe płatności. W Cashflo Pro dodasz ich bez limitu.'), () => router.push(proRoute('recurring')));
       } else {
         setError(apiErrorMessage(e, t('Nie udało się zapisać. Spróbuj ponownie.')));
       }

@@ -5,6 +5,7 @@ from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
+import math
 from pathlib import Path
 from pydantic import BaseModel, Field, EmailStr
 from typing import Any, List, Optional, Dict
@@ -35,6 +36,7 @@ import importer
 import insights
 import advisor
 import coach
+import events
 import spending
 import exporter
 import localization
@@ -131,6 +133,7 @@ RATE_LIMITS = {
     "login": (10, 15),         # wrong passwords for one e-mail
     "login_ip": (60, 15),      # wrong passwords from one address
     "register_ip": (20, 60),
+    "register_open_ip": (30, 60),
     "reset_mail": (5, 60),     # codes sent to one e-mail
     "reset_ip": (20, 60),
     "reset_try_ip": (40, 60),  # codes typed in from one address
@@ -180,6 +183,7 @@ class UserCreate(BaseModel):
 
 class PreferencesUpdate(BaseModel):
     language: Optional[Literal["pl", "en"]] = None
+    usage_stats: Optional[bool] = None
     currency: Optional[str] = Field(default=None, min_length=3, max_length=3)
 
 class UserLogin(BaseModel):
@@ -199,6 +203,11 @@ class UserResponse(BaseModel):
     beta_pro_until: Optional[str] = None
     # End of the free days with the full version; stays set after they have passed
     trial_until: Optional[datetime] = None
+    # Counted here, so the clock of the phone doesn't matter
+    trial_days_left: Optional[int] = None
+    trial_ended: bool = False
+    trial_summary_seen: bool = False
+    usage_stats: bool = True
     can_manage_subscription: bool = False
     created_at: datetime
     last_login: Optional[datetime] = None
@@ -478,6 +487,10 @@ def user_to_response(user: dict) -> UserResponse:
         pro_source=source,
         beta_pro_until=BETA_PRO_UNTIL.isoformat() if source == "beta" else None,
         trial_until=user.get("trial_until"),
+        trial_days_left=trial_days_left(user) if source == "trial" else None,
+        trial_ended=source is None and bool(user.get("trial_until")) and user["trial_until"] <= datetime.utcnow(),
+        trial_summary_seen=bool(user.get("trial_summary_seen")),
+        usage_stats=not user.get("usage_stats_off", False),
         can_manage_subscription=bool(user.get("stripe_customer_id") and user.get("stripe_subscription_id")),
         created_at=user["created_at"],
         last_login=user.get("last_login"),
@@ -517,6 +530,22 @@ def trial_end(now: datetime) -> datetime:
     if beta_pro_active():
         start = max(now, datetime.combine(BETA_PRO_UNTIL + timedelta(days=1), datetime.min.time()))
     return start + timedelta(days=TRIAL_DAYS)
+
+
+def trial_days_left(user: dict) -> int:
+    """The last day counts as 1."""
+    return max(math.ceil((user["trial_until"] - datetime.utcnow()).total_seconds() / 86400), 1)
+
+
+async def give_missing_trials() -> int:
+    """Accounts from before the trial existed get it once, counted from the first start of this version.
+
+    Safe to run any number of times: an account that has the date is never touched again.
+    """
+    result = await db.users.update_many(
+        {"trial_until": {"$exists": False}}, {"$set": {"trial_until": trial_end(datetime.utcnow())}}
+    )
+    return result.modified_count
 
 
 def is_pro_user(user: dict) -> bool:
@@ -604,6 +633,80 @@ async def health():
     return {"status": "ok"}
 
 
+# ============= PRODUCT STATISTICS =============
+
+async def record_event(user: dict, name: str, key: str = "", source: Optional[str] = None, at: Optional[datetime] = None) -> None:
+    """Notes that something happened. Never stops what the user is doing, and never holds their data."""
+    if user.get("usage_stats_off") or user.get("is_admin"):
+        return
+    try:
+        fields = {"at": at or datetime.utcnow()}
+        if source:
+            fields["source"] = source
+        # The same event with the same key is kept once, however often it is sent
+        await db.events.update_one(
+            {"user_id": str(user["_id"]), "name": name, "key": key}, {"$setOnInsert": fields}, upsert=True
+        )
+    except Exception as e:
+        logger.warning(f"Event {name} was not saved: {e}")
+
+
+async def note_visit(user: dict) -> None:
+    """Once a day: the person was here, and how far they are with the free days."""
+    source = pro_source(user)
+    now = datetime.utcnow()
+    mark = f"{now.date().isoformat()}:{source}"
+    if user.get("visit_mark") == mark or user.get("usage_stats_off") or user.get("is_admin"):
+        return
+    await db.users.update_one({"_id": user["_id"]}, {"$set": {"visit_mark": mark}})
+    await record_event(user, "active_day", now.date().isoformat())
+    if source == "trial":
+        await record_event(user, "trial_day_reached", str(max(TRIAL_DAYS - trial_days_left(user) + 1, 1)))
+    elif source is None and user.get("trial_until") and user["trial_until"] <= now:
+        await record_event(user, "trial_expired", at=user["trial_until"])
+
+
+class AppEvent(BaseModel):
+    name: str = Field(max_length=40)
+    source: Optional[str] = Field(default=None, max_length=20)
+
+
+@api_router.post("/events")
+async def app_event(body: AppEvent, current_user: dict = Depends(get_current_user)):
+    """Steps only the app can see. Unknown names and properties are refused."""
+    if body.name not in events.APP_EVENTS:
+        raise HTTPException(status_code=400, detail="Unknown event")
+    source = None
+    if body.name == "paywall_viewed":
+        source = body.source if body.source in events.PAYWALL_SOURCES else "other"
+    now = datetime.utcnow()
+    key = now.strftime("%Y%m%d%H%M%S") if body.name in events.REPEATED else ""
+    await record_event(current_user, body.name, key, source)
+    # These two are part of the app itself: the summary shown after the free days
+    if body.name == "purchase_simulation_used":
+        await count_trial_use(current_user, "purchases")
+    if body.name == "trial_summary_viewed" and user_to_response(current_user).trial_ended:
+        await db.users.update_one({"_id": current_user["_id"]}, {"$set": {"trial_summary_seen": True}})
+    return {"status": "ok"}
+
+
+@api_router.post("/events/registration-started")
+async def registration_started(request: Request):
+    """Someone opened the sign-up form. Only a number per day: there is no account to tie it to."""
+    ip = client_ip(request)
+    await check_rate("register_open_ip", ip)
+    await count_rate("register_open_ip", ip)
+    await db.event_counts.update_one(
+        {"_id": f"registration_started:{datetime.utcnow().date().isoformat()}"}, {"$inc": {"count": 1}}, upsert=True
+    )
+    return {"status": "ok"}
+
+
+async def count_trial_use(user: dict, what: str) -> None:
+    if pro_source(user) == "trial":
+        await db.users.update_one({"_id": user["_id"]}, {"$inc": {f"trial_usage.{what}": 1}})
+
+
 # ============= AUTH ENDPOINTS =============
 
 @api_router.post("/auth/register", response_model=TokenResponse)
@@ -655,6 +758,8 @@ async def register(user_data: UserCreate, request: Request):
         }
         for cat in DEFAULT_CATEGORIES
     ])
+    await record_event(user_dict, "registration_completed")
+    await record_event(user_dict, "trial_started")
 
     access_token = create_access_token({"user_id": user_id})
     return TokenResponse(access_token=access_token, user=user_to_response(user_dict))
@@ -695,6 +800,8 @@ async def login(user_data: UserLogin, request: Request):
 
 @api_router.get("/auth/me", response_model=UserResponse)
 async def get_me(current_user: dict = Depends(get_current_user)):
+    current_user = await recheck_store_pro(current_user)
+    await note_visit(current_user)
     return user_to_response(current_user)
 
 
@@ -709,6 +816,10 @@ async def update_preferences(body: PreferencesUpdate, current_user: dict = Depen
         if code not in localization.CURRENCIES:
             raise HTTPException(status_code=400, detail="Unsupported currency")
         update["currency"] = code
+    if body.usage_stats is not None:
+        update["usage_stats_off"] = not body.usage_stats
+        if not body.usage_stats:
+            await db.events.delete_many({"user_id": str(current_user["_id"])})
     if update:
         await db.users.update_one({"_id": current_user["_id"]}, {"$set": update})
         current_user.update(update)
@@ -826,7 +937,7 @@ class DeleteAccountRequest(BaseModel):
 USER_DATA_COLLECTIONS = (
     "transactions", "goals", "budgets", "categories",
     "recurring_payments", "recurring_dismissed", "imports", "import_sessions", "coach_answers",
-    "advisor_dismissed",
+    "advisor_dismissed", "events",
 )
 
 
@@ -980,6 +1091,7 @@ async def create_transaction(
 
     result = await db.transactions.insert_one(transaction_dict)
     transaction_dict["_id"] = result.inserted_id
+    await record_event(current_user, "first_transaction_added")
     return transaction_to_response(transaction_dict)
 
 
@@ -1927,6 +2039,7 @@ async def plan_response(current_user: dict, offset: int) -> dict:
 @api_router.get("/plan")
 async def get_plan(offset: int = UtcOffset, current_user: dict = Depends(get_current_user)):
     await process_due_recurring_safely(str(current_user["_id"]))
+    await note_visit(current_user)
     return await plan_response(current_user, offset)
 
 
@@ -1949,7 +2062,57 @@ async def save_plan(body: PlanUpdate, offset: int = UtcOffset, current_user: dic
     }
     await db.users.update_one({"_id": current_user["_id"]}, {"$set": {"money_plan": settings}})
     current_user["money_plan"] = settings
+    await record_event(current_user, "first_daily_budget_calculated")
     return await plan_response(current_user, offset)
+
+
+# ============= FREE DAYS WITH PRO (what was used, what to try next) =============
+
+async def trial_use(user: dict) -> dict:
+    """What this person really did during the free days. Counts only, straight from their data."""
+    user_id, until = str(user["_id"]), user["trial_until"]
+    inside = {"user_id": user_id, "created_at": {"$gte": until - timedelta(days=TRIAL_DAYS), "$lt": until}}
+    imports = await db.imports.find(inside, {"count": 1}).to_list(200)
+    usage = user.get("trial_usage") or {}
+    return {
+        "transactions": await db.transactions.count_documents({**inside, "recurring_id": None, "import_id": None}),
+        "imported": sum(i.get("count", 0) for i in imports),
+        "recurring": await db.recurring_payments.count_documents({**inside, "type": "expense"}),
+        "subscriptions": await db.coach_answers.count_documents({**inside, "key": {"$regex": "^sub:"}}),
+        "purchases": usage.get("purchases", 0),
+        "questions": usage.get("questions", 0),
+        "goals": await db.goals.count_documents(inside),
+    }
+
+
+@api_router.get("/trial")
+async def trial_overview(current_user: dict = Depends(get_current_user)):
+    """The summary of the free days and one tip, both from real activity."""
+    me = user_to_response(current_user)
+    active = me.pro_source == "trial"
+    if not current_user.get("trial_until") or not (active or me.trial_ended):
+        return {"active": False, "ended": False, "days_left": None, "used": {}, "tip": None}
+    used = await trial_use(current_user)
+    tip = None
+    if active:
+        user_id = str(current_user["_id"])
+        # Things set up before the free days began count as known too
+        known = {
+            "plan": bool(current_user.get("money_plan")),
+            "purchases": used["purchases"], "questions": used["questions"],
+            "transactions": await db.transactions.count_documents({"user_id": user_id}),
+            "imports": await imports_used(user_id),
+            "recurring": await db.recurring_payments.count_documents({"user_id": user_id, "type": "expense"}),
+            "goals": await db.goals.count_documents({"user_id": user_id}),
+        }
+        hidden = await db.advisor_dismissed.find(
+            {"user_id": user_id, "key": {"$regex": "^trial:"}, "until": {"$gt": datetime.utcnow()}}
+        ).to_list(20)
+        tip = events.trial_tip(TRIAL_DAYS - me.trial_days_left + 1, me.trial_days_left, known, [h["key"][6:] for h in hidden])
+    return {
+        "active": active, "ended": me.trial_ended, "days_left": me.trial_days_left, "tip": tip,
+        "used": {name: n for name, n in used.items() if n > 0},
+    }
 
 
 # ============= ADVISOR (checks, next steps, questions about one's own money) =============
@@ -2042,6 +2205,9 @@ async def advisor_ask(body: AdvisorQuestion, offset: int = UtcOffset, current_us
         raise HTTPException(status_code=403, detail="Daily advisor questions are used up")
     facts = await advisor_facts(current_user, offset)
     reply = advisor.answer(body.question, facts, localization.language_of(current_user), localization.currency_of(current_user))
+    await record_event(current_user, "assistant_first_use")
+    if reply["intent"] != "unknown":
+        await count_trial_use(current_user, "questions")
     # A question the advisor couldn't answer, or one that needs Pro, doesn't count
     if left is not None and reply["intent"] not in ("unknown", "pro"):
         used = FREE_ADVISOR_QUESTIONS - left + 1
@@ -2299,6 +2465,7 @@ async def import_commit(body: ImportCommitRequest, current_user: dict = Depends(
     for start in range(0, len(docs), 1000):
         await db.transactions.insert_many(docs[start:start + 1000])
     await db.import_sessions.delete_one({"_id": session["_id"]})
+    await record_event(current_user, "first_import_completed")
     logger.info(f"User {user_id} imported {len(docs)} transactions ({import_doc['source']})")
     return {"imported": len(docs), "import_id": import_id}
 
@@ -2440,6 +2607,10 @@ def _web_origin(origin_url: Optional[str]) -> str:
     return origin
 
 
+async def event_flags(user_id: str) -> dict:
+    return await db.users.find_one({"_id": ObjectId(user_id)}, {"usage_stats_off": 1, "is_admin": 1}) or {"usage_stats_off": True}
+
+
 async def activate_pro_from_session(session) -> bool:
     """Turn on Pro for the user a paid Checkout session belongs to. Safe to call more than once."""
     metadata = sget(session, "metadata", {})
@@ -2463,6 +2634,8 @@ async def activate_pro_from_session(session) -> bool:
     if subscription:
         updates["stripe_subscription_id"] = subscription if isinstance(subscription, str) else sget(subscription, "id")
     await db.users.update_one({"_id": ObjectId(user_id)}, {"$set": updates})
+
+    await record_event({"_id": ObjectId(user_id), **(await event_flags(user_id))}, "subscription_started", sget(session, "id"))
 
     amount_total = sget(session, "amount_total")
     await db.payment_transactions.update_one(
@@ -2494,8 +2667,37 @@ async def sync_subscription_status(subscription, deleted: bool) -> None:
             update["$unset"] = {"stripe_subscription_id": ""}
         await db.users.update_one({"_id": user["_id"]}, update)
         logger.info(f"Pro ended for user {user['_id']} (subscription {status_ or 'deleted'})")
-    elif not user.get("is_pro"):
+        await record_event(user, "subscription_expired", sub_id)
+        return
+    if not user.get("is_pro"):
         await db.users.update_one({"_id": user["_id"]}, {"$set": {"is_pro": True}})
+    if sget(subscription, "cancel_at_period_end") or sget(subscription, "cancel_at"):
+        await record_event(user, "subscription_cancelled", sub_id)
+
+
+_stripe_plans: dict = {"at": None, "plans": []}
+
+
+@api_router.get("/payments/plans")
+async def stripe_plans(current_user: dict = Depends(get_current_user)):
+    """The prices people will really pay, read from Stripe (kept for an hour)."""
+    now = datetime.utcnow()
+    if _stripe_plans["at"] and now - _stripe_plans["at"] < timedelta(hours=1):
+        return {"plans": _stripe_plans["plans"]}
+    plans = []
+    if stripe_ready():
+        for plan in ("yearly", "monthly"):
+            if not STRIPE_PRICES.get(plan):
+                continue
+            try:
+                price = await run_in_threadpool(stripe.Price.retrieve, STRIPE_PRICES[plan])
+            except Exception as e:
+                logger.error(f"Could not read the {plan} price: {e}")
+                raise HTTPException(status_code=502, detail="Prices are not available")
+            if sget(price, "active", True) and sget(price, "unit_amount"):
+                plans.append({"id": plan, "amount": sget(price, "unit_amount") / 100, "currency": str(sget(price, "currency", "pln")).upper()})
+    _stripe_plans.update(at=now, plans=plans)
+    return {"plans": plans}
 
 
 @api_router.post("/payments/checkout")
@@ -2776,6 +2978,9 @@ async def tally_webhook(request: Request):
 # The server never trusts the app: it asks RevenueCat what the user has paid for,
 # after a purchase (/payments/store/sync) and whenever RevenueCat sends a webhook.
 
+STORE_RECHECK_DAYS = 3
+
+
 def revenuecat_request(app_user_id: str, method: str) -> dict:
     import urllib.parse
     import urllib.request
@@ -2831,6 +3036,20 @@ async def refresh_store_pro(user_id: str) -> Optional[dict]:
     return await db.users.find_one({"_id": to_object_id(user_id, "User not found")})
 
 
+async def recheck_store_pro(user: dict) -> dict:
+    """A renewal can reach us late. Right after the paid time ends, ask the store before taking Pro away."""
+    until, now = user.get("store_pro_until"), datetime.utcnow()
+    checked = user.get("store_checked_at") or datetime.min
+    if not REVENUECAT_SECRET_KEY or not until or not until <= now < until + timedelta(days=STORE_RECHECK_DAYS):
+        return user
+    if checked > now - timedelta(minutes=15):
+        return user
+    try:
+        return await refresh_store_pro(str(user["_id"])) or user
+    except HTTPException:
+        return user
+
+
 @api_router.post("/payments/store/sync", response_model=UserResponse)
 async def sync_store_purchase(current_user: dict = Depends(get_current_user)):
     """Called by the app after a purchase or "Restore purchases"."""
@@ -2850,7 +3069,12 @@ async def revenuecat_webhook(request: Request):
     ids = {event.get("app_user_id"), event.get("original_app_user_id"), *(event.get("transferred_to") or [])}
     for user_id in ids:
         if user_id and ObjectId.is_valid(user_id) and await db.users.find_one({"_id": ObjectId(user_id)}, {"_id": 1}):
-            await refresh_store_pro(user_id)
+            user = await refresh_store_pro(user_id)
+            name = events.REVENUECAT_EVENTS.get(event.get("type"))
+            # Test purchases are not sales, and a sale counts only when RevenueCat confirms the access
+            bought = name in ("subscription_started", "subscription_renewed")
+            if user and name and event.get("environment") != "SANDBOX" and (not bought or store_pro_active(user)):
+                await record_event(user, name, str(event.get("id") or ""))
     return {"status": "ok"}
 
 
@@ -2881,6 +3105,10 @@ async def stripe_webhook(request: Request):
                 logger.info(f"Pro activated via webhook (session {sget(obj, 'id')})")
         elif event_type in ("customer.subscription.updated", "customer.subscription.deleted"):
             await sync_subscription_status(obj, deleted=event_type == "customer.subscription.deleted")
+        elif event_type == "invoice.paid" and sget(obj, "billing_reason") == "subscription_cycle":
+            payer = await db.users.find_one({"stripe_customer_id": sget(obj, "customer")})
+            if payer:
+                await record_event(payer, "subscription_renewed", sget(obj, "id", ""))
     except Exception as e:
         # Signature was valid, so answer 500 and let Stripe retry the event later
         logger.error(f"Webhook processing error: {e}")
@@ -2985,6 +3213,21 @@ async def admin_stats(admin: dict = Depends(require_admin)):
         },
         "generated_at": now,
     }
+
+
+@api_router.get("/admin/metrics")
+async def admin_metrics(days: int = Query(default=90, ge=7, le=365), admin: dict = Depends(require_admin)):
+    """Activation, retention and sales of the people who signed up in the last `days` days."""
+    now = datetime.utcnow()
+    since = now - timedelta(days=days)
+    users = await db.users.find(
+        {"created_at": {"$gte": since}, "is_admin": {"$ne": True}}, {"created_at": 1, "trial_until": 1}
+    ).to_list(None)
+    for u in users:
+        u["id"] = str(u["_id"])
+    rows = await db.events.find({"user_id": {"$in": [u["id"] for u in users]}}).to_list(None)
+    counts = await db.event_counts.find({"_id": {"$gte": f"registration_started:{since.date().isoformat()}"}}).to_list(None)
+    return {"days": days, "registration_started": sum(c["count"] for c in counts), **events.build_metrics(users, rows, now)}
 
 
 @api_router.get("/admin/users")
@@ -3214,6 +3457,17 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 @app.on_event("startup")
+async def prepare_database():
+    """Runs at every start, so each step has to be safe to repeat."""
+    try:
+        given = await give_missing_trials()
+        if given:
+            logger.info(f"Free Pro days given to {given} older accounts")
+    except Exception as e:
+        logger.error(f"Could not give the free Pro days: {e}")
+    await create_indexes()
+
+
 async def create_indexes():
     """Indexes keep lists and summaries fast as people import thousands of transactions."""
     try:
@@ -3224,8 +3478,8 @@ async def create_indexes():
         await db.imports.create_index([("user_id", 1), ("created_at", -1)])
         await db.import_sessions.create_index("created_at", expireAfterSeconds=2 * 3600)
         await db.rate_limits.create_index("until", expireAfterSeconds=0)
-        # Accounts from before the trial existed get it once, counted from the first start of this version
-        await db.users.update_many({"trial_until": {"$exists": False}}, {"$set": {"trial_until": trial_end(datetime.utcnow())}})
+        await db.events.create_index([("user_id", 1), ("name", 1), ("key", 1)], unique=True)
+        await db.events.create_index("at", expireAfterSeconds=events.KEEP_DAYS * 86400)
         await db.recurring_dismissed.create_index([("user_id", 1), ("key", 1)])
         await db.coach_answers.create_index([("user_id", 1), ("key", 1)], unique=True)
         await db.advisor_dismissed.create_index([("user_id", 1), ("key", 1)], unique=True)

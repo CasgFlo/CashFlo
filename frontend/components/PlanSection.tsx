@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, TextInput, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -8,7 +8,9 @@ import { formatCurrency, formatShortDate, parseAmount, parseDay, sanitizeAmountI
 import { t, plural, currencySymbol } from '../utils/i18n';
 import { brandText } from './brand';
 import { CountUp } from './motion';
-import { Card, ProBadge, tabular, space, radius } from './ui';
+import { proRoute, track } from '../utils/events';
+import { purchaseEffect } from '../utils/plan';
+import { Button, Card, ProBadge, tabular, space, radius } from './ui';
 
 /** Rounded down, so the app never promises more than there is. */
 const spendable = (amount: number) => formatCurrency(amount >= 10 ? Math.floor(amount) : amount, { hideZeroDecimals: true });
@@ -90,24 +92,40 @@ export function PlanHero({ plan, countUp = false }: { plan: SpendingPlan; countU
   );
 }
 
-/** Shown until the account balance is given. */
-export function PlanPrompt() {
+/**
+ * Shown until the account balance is given. The sum of the entries is not an account balance,
+ * so it is named as what it is and never shown as money someone has.
+ */
+export function SetupHero({ entries }: { entries: { balance: number; income: number; expenses: number } | null }) {
   const { colors } = useTheme();
   const router = useRouter();
   const styles = createStyles(colors);
   return (
-    <TouchableOpacity activeOpacity={0.8} onPress={() => router.push('/plan/settings')} accessibilityRole="button">
-      <Card style={[styles.promptCard, { borderColor: colors.accent }]}>
-        <View style={styles.promptIcon}>
-          <Ionicons name="sparkles" size={20} color={colors.onAccent} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.title}>{t('Ile możesz dziś wydać?')}</Text>
-          <Text style={styles.muted}>{t('Podaj stan konta. Odejmiemy rachunki i policzymy kwotę na każdy dzień do wypłaty.')}</Text>
-        </View>
-        <Ionicons name="chevron-forward" size={18} color={colors.textLight} />
-      </Card>
-    </TouchableOpacity>
+    <View style={styles.hero}>
+      <Text style={styles.setupTitle}>{t('Ile możesz dziś wydać?')}</Text>
+      <Text style={styles.heroDetail}>{t('Podaj stan konta i dzień wypłaty. Policzymy kwotę na każdy dzień.')}</Text>
+      <TouchableOpacity style={styles.setupButton} onPress={() => router.push('/setup')} activeOpacity={0.85} accessibilityRole="button">
+        <Text style={styles.setupButtonText}>{t('Oblicz moją kwotę na dziś')}</Text>
+      </TouchableOpacity>
+      {entries ? (
+        <>
+          <View style={styles.heroDivider} />
+          <View style={styles.heroRow}>
+            {[
+              { label: t('Przychody'), value: entries.income },
+              { label: t('Wydatki'), value: entries.expenses },
+              { label: t('Bilans wpisów'), value: entries.balance },
+            ].map((part) => (
+              <View key={part.label} style={styles.heroCol}>
+                <Text style={styles.heroColLabel}>{part.label}</Text>
+                <Text style={[styles.heroColValue, tabular]} numberOfLines={1} adjustsFontSizeToFit>{rounded(part.value)}</Text>
+              </View>
+            ))}
+          </View>
+          <Text style={styles.setupNote}>{t('To suma wpisów w Cashflo z tego miesiąca, a nie stan konta.')}</Text>
+        </>
+      ) : null}
+    </View>
   );
 }
 
@@ -230,7 +248,7 @@ export function WeekCard({ week }: { week: WeekSummary }) {
         </Text>
       ) : null}
       {week.locked ? (
-        <TouchableOpacity onPress={() => router.push('/pro/upgrade')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button">
+        <TouchableOpacity onPress={() => router.push(proRoute('week'))} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button">
           <Text style={styles.link}>{t('Zobacz w Pro, co wzrosło najbardziej')}</Text>
         </TouchableOpacity>
       ) : null}
@@ -239,59 +257,110 @@ export function WeekCard({ week }: { week: WeekSummary }) {
   );
 }
 
-/** "Can I buy this?": what a purchase would do to the daily amount. Nothing is saved. */
-export function PurchaseCheck({ plan, isPro }: { plan: SpendingPlan; isPro: boolean }) {
+/** "Can I buy this?": what a purchase would change. A simulation: nothing is saved until the person saves it. */
+export function PurchaseCheck({ plan, isPro, startOpen = false }: { plan: SpendingPlan; isPro: boolean; startOpen?: boolean }) {
   const { colors } = useTheme();
   const router = useRouter();
   const styles = createStyles(colors);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   const [price, setPrice] = useState('');
-  if (plan.status === 'short') return null;
+  const counted = useRef(new Set<number>());
 
   const amount = parseAmount(price);
-  const left = plan.free - amount;
-  const daysAfter = Math.max(plan.days_left - 1, 1);
-  const budget = plan.budget && !plan.budget.used_up ? plan.budget : null;
-  const pastBudget = budget ? amount - Math.max(budget.left, 0) : 0;
-  let answer: string | null = null;
-  if (Number.isFinite(amount) && amount > 0) {
-    if (left < 0) answer = t('Lepiej poczekać do wypłaty: zabraknie {amount}.', { amount: rounded(-left) });
-    else if (pastBudget >= 1) answer = t('Starczy pieniędzy, ale przekroczysz budżet na ten miesiąc o {amount}.', { amount: rounded(pastBudget) });
-    else if (plan.days_left === 1) answer = t('Zmieści się. Do wypłaty zostanie {amount}.', { amount: spendable(left) });
-    else answer = t('Zmieści się. Od jutra zostanie {amount} dziennie.', {
-      amount: spendable(Math.min(left / daysAfter, budget && budget.days > 1 ? (budget.left - amount) / (budget.days - 1) : Infinity)),
-    });
+  const valid = Number.isFinite(amount) && amount > 0;
+
+  // One check is a price someone stopped at, not every digit on the way. The price itself isn't sent.
+  useEffect(() => {
+    if (!open || !valid || counted.current.has(amount)) return;
+    const timer = setTimeout(() => {
+      counted.current.add(amount);
+      track('purchase_simulation_used');
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [open, valid, amount]);
+
+  const money = (value: number) => formatCurrency(value, { hideZeroDecimals: true });
+  const effect = valid ? purchaseEffect(plan, amount) : null;
+  let summary = '';
+  let serious = false;
+  if (effect) {
+    if (effect.missing > 0) {
+      summary = t('Przed wypłatą zabraknie {amount}.', { amount: money(effect.missing) });
+      serious = true;
+    } else if (effect.fromSavings > 0) {
+      summary = t('Ten zakup zabierze {amount} z odkładanych pieniędzy.', { amount: money(effect.fromSavings) });
+    } else if (effect.overBudget >= 1) {
+      summary = t('Pieniędzy starczy, ale przekroczysz budżet na ten miesiąc o {amount}.', { amount: money(effect.overBudget) });
+    } else {
+      summary = t('Ten zakup zmniejszy Twój dzienny budżet o {amount}.', { amount: money(effect.dailyBefore - effect.dailyAfter) });
+    }
   }
+  const rows = effect
+    ? [
+        { label: t('Dziennie'), before: effect.dailyBefore, after: effect.dailyAfter },
+        { label: t('Na życie do wypłaty'), before: effect.freeBefore, after: effect.freeAfter },
+        ...(effect.reservedBefore > 0 ? [{ label: t('Odkładasz'), before: effect.reservedBefore, after: effect.reservedAfter }] : []),
+      ]
+    : [];
 
   return (
     <Card>
       <TouchableOpacity
         style={styles.row}
-        onPress={() => (isPro ? setOpen(!open) : router.push('/pro/upgrade'))}
+        onPress={() => (isPro ? setOpen(!open) : router.push(proRoute('purchase')))}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
       >
         <Ionicons name="cart-outline" size={20} color={colors.primaryText} />
-        <Text style={styles.noticeTitle}>{t('Czy mogę to kupić?')}</Text>
+        <View style={{ flex: 1, marginLeft: space.sm }}>
+          <Text style={styles.title}>{t('Czy mogę to kupić?')}</Text>
+          {open ? null : <Text style={styles.muted}>{t('Zobacz skutki zakupu, zanim zapłacisz')}</Text>}
+        </View>
         {isPro ? <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textLight} /> : <ProBadge />}
       </TouchableOpacity>
-      {open ? (
+      {open && isPro ? (
         <>
           <View style={styles.priceBox}>
             <TextInput
               style={[styles.priceInput, tabular]}
               value={price}
               onChangeText={(value) => setPrice(sanitizeAmountInput(value))}
-              placeholder="0"
+              placeholder={t('Cena')}
               placeholderTextColor={colors.textLight}
               keyboardType="decimal-pad"
               accessibilityLabel={t('Cena')}
             />
             <Text style={styles.muted}>{currencySymbol()}</Text>
           </View>
-          <Text accessibilityLiveRegion="polite" style={[styles.text, answer !== null && left < 0 && { color: colors.error }]}>
-            {answer ?? t('Wpisz cenę. Niczego nie zapiszemy.')}
-          </Text>
+          {effect ? (
+            <>
+              <View style={[styles.effectRow, { marginTop: space.md }]}>
+                <Text style={[styles.effectHead, { flex: 1 }]} />
+                <Text style={[styles.effectHead, styles.effectCol]}>{t('Teraz')}</Text>
+                <Text style={[styles.effectHead, styles.effectCol]}>{t('Po zakupie')}</Text>
+              </View>
+              {rows.map((r) => (
+                <View key={r.label} style={[styles.effectRow, styles.effectLine]}>
+                  <Text style={styles.effectLabel}>{r.label}</Text>
+                  <Text style={[styles.effectCol, styles.effectBefore, tabular]} numberOfLines={1} adjustsFontSizeToFit>{money(r.before)}</Text>
+                  <Text style={[styles.effectCol, styles.effectAfter, tabular]} numberOfLines={1} adjustsFontSizeToFit>{money(r.after)}</Text>
+                </View>
+              ))}
+              <Text accessibilityLiveRegion="polite" style={[styles.text, styles.effectSummary, serious && { color: colors.error }]}>{summary}</Text>
+              <Button
+                title={t('Kupione? Zapisz wydatek')}
+                variant="secondary"
+                onPress={() => {
+                  router.push({ pathname: '/transaction/add', params: { amount: String(amount) } });
+                  // Already counted once it is saved, so the old price must not stay here
+                  setOpen(false);
+                  setPrice('');
+                }}
+                style={{ marginTop: space.md }}
+              />
+            </>
+          ) : null}
+          <Text style={[styles.muted, { marginTop: space.sm }]}>{t('To tylko symulacja. Nic nie zapisujemy.')}</Text>
         </>
       ) : null}
     </Card>
@@ -325,6 +394,18 @@ const createStyles = (colors: ThemeColors) =>
     title: { fontSize: 15, fontWeight: '700', color: colors.text, marginBottom: 2 },
     noticeTitle: { flex: 1, fontSize: 15, fontWeight: '700', color: colors.text, marginLeft: 6 },
     text: { fontSize: 14, color: colors.text, lineHeight: 20, marginTop: space.sm },
+    setupTitle: { ...brandText, color: colors.onPrimary, fontSize: 28, lineHeight: 34, letterSpacing: -0.6, marginBottom: 4 },
+    setupButton: { backgroundColor: colors.onPrimary, borderRadius: radius.md, minHeight: 50, alignItems: 'center', justifyContent: 'center', marginTop: space.lg, paddingHorizontal: space.md },
+    setupButtonText: { color: colors.primary, fontSize: 16, fontWeight: '700', textAlign: 'center' },
+    setupNote: { color: colors.onPrimary, opacity: 0.85, fontSize: 13, lineHeight: 18, marginTop: space.md },
+    effectRow: { flexDirection: 'row', alignItems: 'center' },
+    effectLine: { borderTopWidth: 1, borderTopColor: colors.divider, paddingVertical: space.sm + 2 },
+    effectHead: { fontSize: 12, fontWeight: '700', color: colors.textLight, marginBottom: space.xs },
+    effectLabel: { flex: 1, fontSize: 14, color: colors.textSecondary },
+    effectCol: { width: 96, textAlign: 'right' },
+    effectBefore: { fontSize: 15, color: colors.textSecondary },
+    effectAfter: { fontSize: 16, fontWeight: '800', color: colors.text },
+    effectSummary: { fontSize: 15, fontWeight: '600' },
     muted: { fontSize: 13, color: colors.textSecondary, lineHeight: 18 },
     priceBox: {
       flexDirection: 'row',

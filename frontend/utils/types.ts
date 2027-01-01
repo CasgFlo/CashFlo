@@ -11,12 +11,31 @@ export interface User {
   beta_pro_until?: string | null;
   /** End of the free first days with Pro; stays set after they have passed */
   trial_until?: string | null;
+  /** Counted by the server, so the phone's clock doesn't matter */
+  trial_days_left?: number | null;
+  /** The free days have passed and nothing was bought */
+  trial_ended?: boolean;
+  trial_summary_seen?: boolean;
+  /** Statistics of use are on (no amounts, questions or entries) */
+  usage_stats?: boolean;
   can_manage_subscription?: boolean;
   created_at: string;
   last_login?: string | null;
   login_count?: number;
   language?: 'pl' | 'en' | null;
   currency?: string | null;
+}
+
+/** How often each thing was really done during the free days; what wasn't done is left out. */
+export type TrialUse = Partial<Record<'transactions' | 'imported' | 'recurring' | 'subscriptions' | 'purchases' | 'questions' | 'goals', number>>;
+export type TrialTipKey = 'purchase' | 'ask' | 'import' | 'recurring' | 'goal' | 'ending';
+
+export interface TrialOverview {
+  active: boolean;
+  ended: boolean;
+  days_left: number | null;
+  tip: TrialTipKey | null;
+  used: TrialUse;
 }
 
 export interface Transaction {

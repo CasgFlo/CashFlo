@@ -6,11 +6,14 @@ import { t } from './i18n';
 
 export type ProPlan = 'monthly' | 'yearly' | 'lifetime';
 
-/** Plans sold through Stripe in the web version (prices as set in Stripe). */
-export const webPlans = (): { id: ProPlan; name: string; price: string; period: string; note?: string; badge?: string }[] => [
-  { id: 'yearly', name: t('Roczny'), price: '99,99 zł', period: t('na rok'), note: t('ok. 8,33 zł miesięcznie, 58% taniej niż miesięczny'), badge: t('Najlepsza cena') },
-  { id: 'monthly', name: t('Miesięczny'), price: '19,99 zł', period: t('na miesiąc'), note: t('Anulujesz w każdej chwili') },
-];
+/** A plan sold in the web version, with the price Stripe will really charge. */
+export interface WebPlan {
+  id: 'monthly' | 'yearly';
+  amount: number;
+  currency: string;
+}
+
+export const loadWebPlans = async (): Promise<WebPlan[]> => (await api.get('/payments/plans')).data.plans;
 
 /** "miesięczny", "roczny", "bezterminowy" */
 export function planName(plan: ProPlan): string {

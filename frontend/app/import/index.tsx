@@ -24,6 +24,7 @@ import { promptPro } from '../../utils/pro';
 import { brandText } from '../../components/brand';
 import { ScreenHeader, Card, Button, Chip, SegmentedControl, Sheet, IconBubble, tabular, space, radius, Toggle } from '../../components/ui';
 import { t, plural, dateLocale, getCurrency } from '../../utils/i18n';
+import { proRoute } from '../../utils/events';
 
 type Step = 'start' | 'loading' | 'preview' | 'columns' | 'saving' | 'done';
 type TxType = 'expense' | 'income';
@@ -73,7 +74,7 @@ export default function ImportScreen() {
   const [mapDescription, setMapDescription] = useState<number | null>(null);
   const [firstRowHeader, setFirstRowHeader] = useState(true);
 
-  const openPro = () => router.push('/pro/upgrade');
+  const openPro = () => router.push(proRoute('import'));
 
   const loadHistory = async () => {
     try {

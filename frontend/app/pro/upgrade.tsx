@@ -1,13 +1,13 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, ThemeColors } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { brandText } from '../../components/brand';
 import { ScreenHeader, Card, Button, space, radius } from '../../components/ui';
-import { webPlans, planName, ProPlan, startCheckout, openSubscriptionPortal, STRIPE_PURCHASES_ENABLED } from '../../utils/payments';
+import { loadWebPlans, planName, ProPlan, WebPlan, startCheckout, openSubscriptionPortal, STRIPE_PURCHASES_ENABLED } from '../../utils/payments';
 import {
   STORE_PURCHASES_ENABLED,
   StorePlan,
@@ -18,9 +18,11 @@ import {
   purchaseErrorMessage,
 } from '../../utils/purchases';
 import { apiErrorMessage } from '../../utils/format';
-import { proFeatures, betaProUntilLabel, trialDaysLeft, trialEnded, trialLeftLabel } from '../../utils/pro';
+import { proFeatures, betaProUntilLabel, trialDaysLeft, trialLeftLabel } from '../../utils/pro';
 import { showMessage } from '../../utils/confirm';
-import { t } from '../../utils/i18n';
+import { ProSource, track } from '../../utils/events';
+import { TrialUseList, trialUseLines, useTrial } from '../../components/Trial';
+import { getLanguage, t } from '../../utils/i18n';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -36,20 +38,37 @@ interface PlanOption {
   store?: StorePlan;
 }
 
-// Why people upgrade, in their words
+// The three things people get that the free plan doesn't have; the rest is in the table
 const highlights = (): { icon: IconName; text: string }[] => [
-  { icon: 'calculator-outline', text: t('Sprawdzasz przed zakupem, ile zostanie Ci na każdy dzień do wypłaty.') },
-  { icon: 'cloud-upload-outline', text: t('Importuj kolejne wyciągi bez limitu i sprawdzaj możliwe duplikaty.') },
-  { icon: 'repeat', text: t('Widzisz, ile naprawdę kosztują Cię subskrypcje i stałe opłaty w roku.') },
-  { icon: 'leaf-outline', text: t('Aplikacja pyta o nietypowe wydatki i liczy, ile udało się zaoszczędzić.') },
-  { icon: 'bulb-outline', text: t('Co miesiąc dostajesz konkretne wnioski: co wzrosło i gdzie możesz odłożyć.') },
+  { icon: 'cart-outline', text: t('Przed zakupem widzisz, ile zostanie Ci na każdy dzień do wypłaty.') },
+  { icon: 'chatbubble-ellipses-outline', text: t('Pytasz Asystenta bez limitu i dostajesz wszystkie kolejne kroki.') },
+  { icon: 'cloud-upload-outline', text: t('Wgrywasz wyciągi z banku bez limitu, a duplikaty wykrywamy za Ciebie.') },
 ];
+
+const savedPercent = (month?: number, year?: number) =>
+  month && year && month > 0 && year > 0 ? Math.floor(100 * (1 - year / (month * 12))) : 0;
+
+const inCurrency = (amount: number, currency: string) =>
+  new Intl.NumberFormat(getLanguage() === 'pl' ? 'pl-PL' : 'en-GB', { style: 'currency', currency }).format(amount);
+
+function webOptions(plans: WebPlan[]): PlanOption[] {
+  const find = (id: string) => plans.find((p) => p.id === id);
+  const month = find('monthly'), year = find('yearly');
+  const discount = month && year && month.currency === year.currency ? savedPercent(month.amount, year.amount) : 0;
+  return [month, year].filter((p): p is WebPlan => !!p).map((p) => ({
+    id: p.id,
+    name: p.id === 'yearly' ? t('Roczny') : t('Miesięczny'),
+    price: inCurrency(p.amount, p.currency),
+    period: p.id === 'yearly' ? t('na rok') : t('na miesiąc'),
+    note: p.id === 'yearly' ? t('tylko {amount} miesięcznie', { amount: inCurrency(p.amount / 12, p.currency) }) : t('Anulujesz w każdej chwili'),
+    badge: p.id === 'yearly' && discount > 0 ? t('−{n}%', { n: discount }) : null,
+  }));
+}
 
 function storeOptions(plans: StorePlan[]): PlanOption[] {
   const month = plans.find(p => p.id === 'monthly')?.pkg.product;
   const year = plans.find(p => p.id === 'yearly')?.pkg.product;
-  const discount = month && year && month.price > 0 && year.price > 0 && month.currencyCode === year.currencyCode
-    ? Math.floor(100 * (1 - year.price / (month.price * 12))) : 0;
+  const discount = month && year && month.currencyCode === year.currencyCode ? savedPercent(month.price, year.price) : 0;
   return [...plans].sort((a, b) => Number(a.id === 'yearly') - Number(b.id === 'yearly')).map((p) => ({
     id: p.id,
     name: p.id === 'yearly' ? t('Roczny') : t('Miesięczny'),
@@ -67,8 +86,8 @@ export default function ProUpgradeScreen() {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const { user, refreshUser } = useAuth();
-  const [plans, setPlans] = useState<PlanOption[]>(STRIPE_PURCHASES_ENABLED ? webPlans() : []);
-  const [plansLoading, setPlansLoading] = useState(STORE_PURCHASES_ENABLED);
+  const [plans, setPlans] = useState<PlanOption[]>([]);
+  const [plansLoading, setPlansLoading] = useState(STORE_PURCHASES_ENABLED || STRIPE_PURCHASES_ENABLED);
   const [selectedId, setSelectedId] = useState<string>('monthly');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -77,23 +96,32 @@ export default function ProUpgradeScreen() {
   // During the free days the plans are already for sale
   const trialLeft = trialDaysLeft(user);
   const hasPro = !!user?.is_pro && trialLeft === null;
-  const ended = trialEnded(user);
+  const ended = !!user?.trial_ended;
+  const trial = useTrial();
+  const { from } = useLocalSearchParams<{ from?: ProSource }>();
+  // Coming from the summary, people have just read it
+  const used = trial && from !== 'trial' && trialUseLines(trial.used).length > 0 ? trial.used : null;
+  const viewed = useRef(false);
   const canBuy = STORE_PURCHASES_ENABLED || STRIPE_PURCHASES_ENABLED;
   const plan = plans.find((p) => p.id === selectedId) || plans[0];
 
   useEffect(() => {
-    if (!STORE_PURCHASES_ENABLED || hasPro) return;
-    loadStorePlans()
-      .then((found) => {
-        setPlans(storeOptions(found));
-        if (found[0]) setSelectedId(found.find(p => p.id === 'monthly')?.id ?? found[0].id);
-      })
+    if (!user || hasPro || viewed.current) return;
+    viewed.current = true;
+    track('paywall_viewed', from ?? 'other');
+  }, [user, hasPro, from]);
+
+  // Prices always come from where the payment is made; without them there is nothing to buy
+  useEffect(() => {
+    if (!canBuy || hasPro) return;
+    (STORE_PURCHASES_ENABLED ? loadStorePlans().then(storeOptions) : loadWebPlans().then(webOptions))
+      .then(setPlans)
       .catch((e) => {
-        console.log('Loading store plans failed:', e);
-        setError(t('Nie udało się pobrać cen ze sklepu. Sprawdź internet i spróbuj ponownie.'));
+        console.log('Loading plans failed:', e);
+        setError(t('Nie udało się pobrać cen. Sprawdź internet i spróbuj ponownie.'));
       })
       .finally(() => setPlansLoading(false));
-  }, [hasPro]);
+  }, [hasPro, canBuy]);
 
   const handlePurchase = async () => {
     if (!plan) return;
@@ -145,6 +173,8 @@ export default function ProUpgradeScreen() {
       setBusy(false);
     }
   };
+
+  const close = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)'));
 
   const featureList = (
     <Card style={{ paddingVertical: space.sm }}>
@@ -209,21 +239,21 @@ export default function ProUpgradeScreen() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.xl }]}>
-        <ScreenHeader title="Cashflo Pro" onBack={() => router.back()} />
+        <ScreenHeader title="Cashflo Pro" onBack={close} />
 
         <View style={styles.hero}>
           <View style={styles.heroIcon}>
             <Ionicons name="star" size={28} color={colors.onAccent} />
           </View>
           <Text style={styles.heroTitle}>
-            {trialLeft !== null ? trialLeftLabel(trialLeft) : ended ? t('Twoje 10 dni Pro minęło') : t('Pełna kontrola nad pieniędzmi')}
+            {trialLeft !== null ? trialLeftLabel(trialLeft) : ended ? t('Twoje 10 dni Pro minęło') : t('Spokój do wypłaty, przy każdym zakupie')}
           </Text>
           <Text style={styles.heroText}>
             {trialLeft !== null
               ? t('Masz teraz wszystkie funkcje za darmo. Potem konto przejdzie na plan darmowy, chyba że wybierzesz Pro. Nic nie pobierze się samo.')
               : ended
               ? t('Masz teraz plan darmowy. Twoje dane zostały, a funkcje Pro wrócą od razu po zakupie.')
-              : t('Mniej wpisywania, więcej odpowiedzi na pytanie: gdzie znikają moje pieniądze?')}
+              : t('Wiesz, na co Cię stać, zanim zapłacisz.')}
           </Text>
         </View>
 
@@ -236,7 +266,12 @@ export default function ProUpgradeScreen() {
           ))}
         </Card>
 
-        {featureList}
+        {used ? (
+          <>
+            <Text style={styles.sectionLabel}>{t('Z tego już korzystasz')}</Text>
+            <TrialUseList used={used} />
+          </>
+        ) : null}
 
         {!canBuy || (!plansLoading && plans.length === 0 && !error) ? (
           <Card style={styles.guarantee}>
@@ -328,7 +363,10 @@ export default function ProUpgradeScreen() {
             </View>
           </>
         )}
-        {ended ? <Button title={t('Zostaję przy planie darmowym')} variant="ghost" onPress={() => router.back()} style={{ marginTop: space.md }} /> : null}
+        <Button title={t('Kontynuuj za darmo')} variant="ghost" onPress={close} style={{ marginTop: space.md }} />
+
+        <Text style={styles.sectionLabel}>{t('Darmowy i Pro')}</Text>
+        {featureList}
       </ScrollView>
     </View>
   );

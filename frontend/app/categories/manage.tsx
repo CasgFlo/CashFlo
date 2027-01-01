@@ -24,6 +24,7 @@ import { confirmAction, showMessage } from '../../utils/confirm';
 import { CATEGORY_ICON_CHOICES, CATEGORY_COLOR_CHOICES } from '../../utils/categories';
 import { ScreenHeader, SegmentedControl, Card, Button, IconBubble, space, radius } from '../../components/ui';
 import { t } from '../../utils/i18n';
+import { proRoute } from '../../utils/events';
 
 type CatType = 'expense' | 'income';
 
@@ -69,7 +70,7 @@ export default function ManageCategoriesScreen() {
 
   const openForm = () => {
     if (atLimit) {
-      router.push('/pro/upgrade');
+      router.push(proRoute('categories'));
       return;
     }
     setName('');
@@ -149,7 +150,7 @@ export default function ManageCategoriesScreen() {
         />
 
         {!user?.is_pro ? (
-          <TouchableOpacity activeOpacity={0.85} onPress={() => router.push('/pro/upgrade')}>
+          <TouchableOpacity activeOpacity={0.85} onPress={() => router.push(proRoute('categories'))}>
             <View style={styles.limitRow}>
               <Text style={styles.limitText}>
                 {t('Własne kategorie: {used} z {limit} w wersji darmowej', { used: Math.min(customCount, FREE_CUSTOM_CATEGORY_LIMIT), limit: FREE_CUSTOM_CATEGORY_LIMIT })}

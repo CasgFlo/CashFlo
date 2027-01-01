@@ -1,9 +1,11 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import api, { setUnauthorizedHandler } from '../utils/api';
 import { User } from '../utils/types';
 import { apiErrorMessage } from '../utils/format';
 import { clearToken, getToken, setToken } from '../utils/session';
 import { clearReminders } from '../utils/reminders';
+import { clearDraft } from '../utils/setup';
 import { setupPurchases } from '../utils/purchases';
 import { t, getLanguage, getCurrency } from '../utils/i18n';
 
@@ -20,6 +22,22 @@ interface AuthContextType {
   isAuthenticated: boolean;
 }
 
+// The last known account, so the app also opens without the internet. What someone may do is still
+// decided by the server with every request.
+const USER_CACHE = 'userCache';
+const readCachedUser = async (): Promise<User | null> => {
+  try {
+    return JSON.parse((await AsyncStorage.getItem(USER_CACHE)) || 'null');
+  } catch {
+    return null;
+  }
+};
+
+/** Nothing of the last person stays on the phone. */
+const forgetPerson = async () => {
+  await Promise.all([clearReminders(), clearDraft(), AsyncStorage.removeItem(USER_CACHE).catch(() => {})]);
+};
+
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
@@ -28,10 +46,17 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   useEffect(() => {
     // An expired or revoked session signs the user out everywhere
-    setUnauthorizedHandler(() => setUser(null));
+    setUnauthorizedHandler(() => {
+      forgetPerson();
+      setUser(null);
+    });
     checkAuth();
     return () => setUnauthorizedHandler(null);
   }, []);
+
+  useEffect(() => {
+    if (user) AsyncStorage.setItem(USER_CACHE, JSON.stringify(user)).catch(() => {});
+  }, [user]);
 
   // Store purchases belong to the signed-in user
   useEffect(() => {
@@ -45,9 +70,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         const response = await api.get('/auth/me');
         setUser(response.data);
       }
-    } catch (error) {
-      // A 401 already cleared the token in the API client; other errors (e.g. offline) keep it
+    } catch (error: any) {
+      // A 401 already cleared the token in the API client; without a connection the last known account is used
       console.log('Auth check failed:', error);
+      if (error?.response?.status !== 401) setUser(await readCachedUser());
     } finally {
       setLoading(false);
     }
@@ -82,7 +108,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const logout = async () => {
-    await clearReminders();
+    await forgetPerson();
     await clearToken();
     setUser(null);
   };
@@ -101,7 +127,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       }
       throw new Error(apiErrorMessage(error, t('Nie udało się usunąć konta. Spróbuj ponownie.')));
     }
-    await clearReminders();
+    await forgetPerson();
     await clearToken();
     setUser(null);
   };

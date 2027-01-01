@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Constants from 'expo-constants';
 import { useTheme, ThemeColors } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
-import { LargeTitle, Card, ProBadge, Sheet, ListRow, Toggle, space, radius } from '../../components/ui';
+import { LargeTitle, Card, ProBadge, Chip, Sheet, ListRow, Toggle, space, radius } from '../../components/ui';
 import { confirmAction, showMessage } from '../../utils/confirm';
 import { openSubscriptionPortal, planName, ProPlan, STRIPE_PURCHASES_ENABLED } from '../../utils/payments';
 import { apiErrorMessage, isProLimitError } from '../../utils/format';
@@ -17,7 +17,8 @@ import { usePreferences } from '../../contexts/PreferencesContext';
 import { openStoreSubscriptions } from '../../utils/purchases';
 import api from '../../utils/api';
 import { isLockOn, LOCK_AVAILABLE, setLockOn, unlockWithPhone } from '../../utils/lock';
-import { getReminders, hasEntryToday, REMINDERS_AVAILABLE, ReminderSettings, saveReminders } from '../../utils/reminders';
+import { DEFAULT_HOUR, getReminders, hasEntryToday, hourLabel, REMINDER_HOURS, REMINDERS_AVAILABLE, ReminderSettings, saveReminders } from '../../utils/reminders';
+import { proRoute } from '../../utils/events';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -28,10 +29,10 @@ export default function MoreScreen() {
   const { user, logout, refreshUser } = useAuth();
   const [portalBusy, setPortalBusy] = useState(false);
   const [exportBusy, setExportBusy] = useState(false);
-  const [picker, setPicker] = useState<'language' | 'currency' | null>(null);
+  const [picker, setPicker] = useState<'language' | 'currency' | 'hour' | null>(null);
   const { language, currency, setLanguage, setCurrency, amountsHidden, setAmountsHidden } = usePreferences();
   const [lock, setLock] = useState(false);
-  const [reminders, setReminders] = useState<ReminderSettings>({ daily: false, bills: false });
+  const [reminders, setReminders] = useState<ReminderSettings>({ daily: false, bills: false, hour: DEFAULT_HOUR });
   const styles = createStyles(colors);
   const version = Constants.expoConfig?.version || '1.0.0';
 
@@ -60,8 +61,8 @@ export default function MoreScreen() {
     setLock(!lock);
   };
 
-  const toggleReminder = async (key: keyof ReminderSettings) => {
-    const next = { ...reminders, [key]: !reminders[key] };
+  const changeReminders = async (change: Partial<ReminderSettings>) => {
+    const next = { ...reminders, ...change };
     setReminders(next);
     try {
       const [recurring, recent] = await Promise.all([api.get('/recurring'), api.get('/transactions?limit=5')]);
@@ -71,6 +72,15 @@ export default function MoreScreen() {
     } catch (error) {
       setReminders(reminders);
       showMessage(t('Błąd'), apiErrorMessage(error, t('Nie udało się zapisać przypomnień.')));
+    }
+  };
+
+  const toggleStats = async () => {
+    try {
+      await api.put('/auth/preferences', { usage_stats: user?.usage_stats === false });
+      await refreshUser();
+    } catch (error) {
+      showMessage(t('Błąd'), apiErrorMessage(error, t('Spróbuj ponownie za chwilę.')));
     }
   };
 
@@ -97,7 +107,7 @@ export default function MoreScreen() {
   const exportToExcel = async () => {
     if (!user?.is_pro) {
       promptPro(t('Pobierz wszystkie transakcje i podsumowania miesięcy w jednym pliku Excel. Eksport jest dostępny w Cashflo Pro.'), () =>
-        router.push('/pro/upgrade')
+        router.push(proRoute('export'))
       );
       return;
     }
@@ -106,7 +116,7 @@ export default function MoreScreen() {
       await downloadExcelExport();
     } catch (error) {
       if (isProLimitError(error)) {
-        promptPro(apiErrorMessage(error, ''), () => router.push('/pro/upgrade'));
+        promptPro(apiErrorMessage(error, ''), () => router.push(proRoute('export')));
       } else {
         showMessage(t('Błąd'), apiErrorMessage(error, t('Nie udało się przygotować pliku.')));
       }
@@ -198,7 +208,7 @@ export default function MoreScreen() {
 
       {/* Pro */}
       <Card style={[styles.group, !user?.is_pro && { borderColor: colors.accent }]}>
-        <Row icon="star" tint={colors.warning} title="Cashflo Pro" subtitle={proSubtitle} onPress={() => router.push('/pro/upgrade')} first />
+        <Row icon="star" tint={colors.warning} title="Cashflo Pro" subtitle={proSubtitle} onPress={() => router.push(proRoute('more'))} first />
         {user?.pro_source === 'store' || (STRIPE_PURCHASES_ENABLED && user?.can_manage_subscription) ? (
           <Row
             icon="card-outline"
@@ -262,6 +272,13 @@ export default function MoreScreen() {
             on={lock}
           />
         ) : null}
+        <Row
+          icon="bar-chart-outline"
+          title={t('Statystyki użycia')}
+          subtitle={t('Które funkcje działają, bez kwot i treści wpisów')}
+          onPress={toggleStats}
+          on={user?.usage_stats !== false}
+        />
       </Card>
 
       {REMINDERS_AVAILABLE ? (
@@ -271,16 +288,19 @@ export default function MoreScreen() {
             <Row
               icon="create-outline"
               title={t('Dopisz wydatki')}
-              subtitle={t('O 20:00, jeśli danego dnia nic nie dodasz')}
+              subtitle={t('O {hour}, jeśli danego dnia nic nie dodasz', { hour: hourLabel(reminders.hour) })}
               first
-              onPress={() => toggleReminder('daily')}
+              onPress={() => changeReminders({ daily: !reminders.daily })}
               on={reminders.daily}
             />
+            {reminders.daily ? (
+              <Row icon="time-outline" title={t('Godzina przypomnienia')} subtitle={hourLabel(reminders.hour)} onPress={() => setPicker('hour')} />
+            ) : null}
             <Row
               icon="notifications-outline"
               title={t('Nadchodzące rachunki')}
               subtitle={t('Dzień wcześniej o 18:00')}
-              onPress={() => toggleReminder('bills')}
+              onPress={() => changeReminders({ bills: !reminders.bills })}
               on={reminders.bills}
             />
           </Card>
@@ -309,6 +329,22 @@ export default function MoreScreen() {
           onPress={() => setPicker('currency')}
         />
       </Card>
+
+      <Sheet visible={picker === 'hour'} title={t('Godzina przypomnienia')} onClose={() => setPicker(null)}>
+        <View style={styles.hours}>
+          {REMINDER_HOURS.map((hour) => (
+            <Chip
+              key={hour}
+              label={hourLabel(hour)}
+              selected={hour === reminders.hour}
+              onPress={() => {
+                setPicker(null);
+                if (hour !== reminders.hour) changeReminders({ hour });
+              }}
+            />
+          ))}
+        </View>
+      </Sheet>
 
       <Sheet visible={picker === 'language'} title={t('Język')} onClose={() => setPicker(null)}>
         {LANGUAGES.map((l, i) => (
@@ -417,6 +453,7 @@ const createStyles = (colors: ThemeColors) =>
       marginLeft: space.xs,
     },
     row: { flexDirection: 'row', alignItems: 'center', minHeight: 56, paddingVertical: space.sm },
+    hours: { flexDirection: 'row', flexWrap: 'wrap', paddingBottom: space.md },
     rowDivider: { borderTopWidth: 1, borderTopColor: colors.divider },
     rowIcon: {
       width: 34,

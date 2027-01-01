@@ -12,6 +12,7 @@ import { showMessage } from '../../utils/confirm';
 import { brandText } from '../../components/brand';
 import { ScreenHeader, Card, Button, EmptyState, LetterBubble, SectionHeader, tabular, space, radius } from '../../components/ui';
 import { t, plural } from '../../utils/i18n';
+import { proRoute } from '../../utils/events';
 
 export default function RecurringScreen() {
   const router = useRouter();
@@ -26,7 +27,7 @@ export default function RecurringScreen() {
   const [suggestions, setSuggestions] = useState<RecurringSuggestion[]>([]);
   const [busyKey, setBusyKey] = useState<string | null>(null);
 
-  const openPro = () => router.push('/pro/upgrade');
+  const openPro = () => router.push(proRoute('recurring'));
 
   const load = async () => {
     try {

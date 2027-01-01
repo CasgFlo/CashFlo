@@ -8,15 +8,17 @@ import { useTheme, ThemeColors } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { usePreferences } from '../../contexts/PreferencesContext';
 import api from '../../utils/api';
-import { Transaction, MonthlyStats, Budget, Category, MonthlyReport, RecurringPayment, CoachOverview, PlanOverview, AdvisorStep } from '../../utils/types';
+import { Transaction, MonthlyStats, Budget, Category, MonthlyReport, RecurringPayment, CoachOverview, PlanOverview, AdvisorStep, TrialTipKey } from '../../utils/types';
 import { BudgetPlan } from '../../components/BudgetPlan';
 import { CoachSection } from '../../components/CoachSection';
-import { PlanHero, PlanNotice, PlanPrompt, PurchaseCheck, planNotice } from '../../components/PlanSection';
+import { PlanHero, PlanNotice, PurchaseCheck, SetupHero, planNotice } from '../../components/PlanSection';
 import { brandText } from '../../components/brand';
-import { CountUp, Rise } from '../../components/motion';
+import { Rise } from '../../components/motion';
 import { StepRow } from '../../components/Advisor';
 import { advisorUrl, planUrl } from '../../utils/plan';
-import { markTrialEndSeen, trialDaysLeft, trialEnded, trialLeftLabel, wasTrialEndSeen } from '../../utils/pro';
+import { trialDaysLeft, trialLeftLabel } from '../../utils/pro';
+import { proRoute } from '../../utils/events';
+import { TrialTip, useTrial } from '../../components/Trial';
 import { ReminderPrompt } from '../../components/ReminderPrompt';
 import { hasEntryToday, planReminders, reminderPromptDue } from '../../utils/reminders';
 import { budgetTone } from '../../utils/budget';
@@ -30,6 +32,10 @@ const SUMMARY_DAYS = 10;
 
 // The cards rise once per app start, not every time the tab is opened
 let introPlayed = false;
+// The end of the free days is said once; the server remembers it, this covers the time until it answers
+let trialEndShown = false;
+// How often the home screen asks whether Pro is still on
+const USER_REFRESH_MS = 10 * 60000;
 
 export default function DashboardScreen() {
   const router = useRouter();
@@ -50,6 +56,10 @@ export default function DashboardScreen() {
   const [upcoming, setUpcoming] = useState<RecurringPayment[]>([]);
   const [coach, setCoach] = useState<CoachOverview | null>(null);
   const [plan, setPlan] = useState<PlanOverview | null>(null);
+  const trial = useTrial();
+  const [closedTips, setClosedTips] = useState<string[]>([]);
+  const [checkOpened, setCheckOpened] = useState(0);
+  const userChecked = useRef(Date.now());
   const [askReminder, setAskReminder] = useState(false);
   const [step, setStep] = useState<AdvisorStep | null>(null);
 
@@ -66,31 +76,30 @@ export default function DashboardScreen() {
     return () => clearTimeout(timer);
   }, [loading]);
 
-  // The free days with Pro can end while the app is open
+  // The free days with Pro are over: what was done and what comes next, shown once
+  const showTrialEnd = !!user?.trial_ended && !user.trial_summary_seen;
   useEffect(() => {
-    if (!user) return;
-    if (user.pro_source === 'trial' && user.trial_until && parseServerDate(user.trial_until).getTime() <= Date.now()) {
-      refreshUser();
-    } else if (trialEnded(user)) {
-      // Said once, with the choice between the plans; later it waits in Więcej
-      wasTrialEndSeen(user.id).then((seen) => {
-        if (seen) return;
-        markTrialEndSeen(user.id);
-        router.push('/pro/upgrade');
-      });
-    }
-  }, [user, stats]);
+    if (!showTrialEnd || trialEndShown) return;
+    trialEndShown = true;
+    router.push('/pro/trial');
+  }, [showTrialEnd]);
 
   // Refresh data when screen comes into focus
   useFocusEffect(
     useCallback(() => {
       loadDashboardData();
+      // Pro can begin or end while the app is open
+      if (Date.now() - userChecked.current > USER_REFRESH_MS) {
+        userChecked.current = Date.now();
+        refreshUser();
+      }
       let day = format(new Date(), 'yyyy-MM-dd');
       const refreshDay = () => {
         const current = format(new Date(), 'yyyy-MM-dd');
         if (current !== day) {
           day = current;
           setBudget(null);
+          refreshUser();
           loadDashboardData();
         }
       };
@@ -189,7 +198,7 @@ export default function DashboardScreen() {
       {user?.is_pro ? (
         <TouchableOpacity
           style={styles.proPill}
-          onPress={() => router.push('/pro/upgrade')}
+          onPress={() => router.push(proRoute('home'))}
           disabled={trialLeft === null}
           hitSlop={{ top: 10, bottom: 10, left: 4, right: 10 }}
           accessibilityLabel={trialLeft !== null ? trialLeftLabel(trialLeft) : 'Cashflo Pro'}
@@ -214,7 +223,6 @@ export default function DashboardScreen() {
 
   const income = stats?.total_income || 0;
   const expenses = stats?.total_expenses || 0;
-  const monthName = format(new Date(), 'LLLL', { locale: dateLocale() });
 
   // Categories close to their limit (Pro)
   const categoryWarnings =
@@ -233,15 +241,25 @@ export default function DashboardScreen() {
   // One thing to know or do, the most pressing first. The rest waits in Asystent and Analizy.
   const notice = plan?.plan ? planNotice(plan.plan) : null;
   const pressing = notice === 'runs_out' || notice === 'over_budget' || notice === 'stale';
-  const tip: 'setup' | 'reminder' | 'plan' | 'summary' | 'question' | 'advisor' | null =
+  const trialTip = trial?.active && trial.tip && !closedTips.includes(trial.tip) ? trial.tip : null;
+  const tip: 'trial' | 'reminder' | 'plan' | 'summary' | 'question' | 'advisor' | null =
     pressing ? 'plan'
     : askReminder ? 'reminder'
-    : plan && !plan.plan ? 'setup'
+    : trialTip === 'ending' ? 'trial'
     : lastMonth ? 'summary'
+    : trialTip ? 'trial'
     : coach?.questions.length ? 'question'
     : step ? 'advisor'
     : notice ? 'plan'
     : null;
+  const openTip = (key: TrialTipKey) => {
+    if (key === 'purchase') setCheckOpened((n) => n + 1);
+    else router.push(({ ask: '/ask', import: '/import', recurring: '/recurring', goal: '/goal/add', ending: '/pro/trial' } as const)[key]);
+  };
+  const closeTip = (key: TrialTipKey) => {
+    setClosedTips((current) => [...current, key]);
+    api.post('/advisor/dismiss', { key: `trial:${key}` }).catch(() => {});
+  };
   const billsLeft = plan?.plan?.budget?.bills ?? 0;
 
   return (
@@ -252,7 +270,7 @@ export default function DashboardScreen() {
       >
         {greeting}
 
-        {loadError ? (
+        {loadError || !plan ? (
           <Card style={styles.errorCard}>
             <Ionicons name="cloud-offline-outline" size={20} color={colors.error} />
             <Text style={styles.errorText}>{t('Nie udało się pobrać danych. Przeciągnij w dół, aby spróbować ponownie.')}</Text>
@@ -263,41 +281,15 @@ export default function DashboardScreen() {
         <Rise order={0} enabled={intro}>
         {plan?.plan ? (
           <PlanHero plan={plan.plan} countUp={intro} />
-        ) : (
-          <View style={styles.hero}>
-            <Text style={styles.heroLabel}>{t('Twoje saldo')}</Text>
-            <CountUp
-              value={stats?.balance || 0}
-              format={(n) => formatCurrency(n)}
-              enabled={intro}
-              style={[styles.heroAmount, tabular]}
-              adjustsFontSizeToFit
-              numberOfLines={1}
-            />
-            <View style={styles.heroDivider} />
-            <Text style={styles.heroMonth}>{t('W tym miesiącu ({month})', { month: monthName })}</Text>
-            <View style={styles.heroRow}>
-              <View style={styles.heroCol}>
-                <View style={styles.heroColLabelRow}>
-                  <Ionicons name="arrow-down" size={14} color={colors.onPrimary} />
-                  <Text style={styles.heroColLabel}>{t('Przychody')}</Text>
-                </View>
-                <Text style={[styles.heroColValue, tabular]} numberOfLines={1}>{formatCurrency(income)}</Text>
-              </View>
-              <View style={styles.heroCol}>
-                <View style={styles.heroColLabelRow}>
-                  <Ionicons name="arrow-up" size={14} color={colors.onPrimary} />
-                  <Text style={styles.heroColLabel}>{t('Wydatki')}</Text>
-                </View>
-                <Text style={[styles.heroColValue, tabular]} numberOfLines={1}>{formatCurrency(expenses)}</Text>
-              </View>
-            </View>
-          </View>
+        ) : !plan ? null : (
+          <SetupHero entries={income > 0 || expenses > 0 ? { balance: income - expenses, income, expenses } : null} />
         )}
         </Rise>
 
         <Rise order={1} enabled={intro}>
-        {tip === 'setup' ? <PlanPrompt /> : null}
+        {tip === 'trial' && trialTip ? (
+          <TrialTip tip={trialTip} daysLeft={trial?.days_left ?? 1} onPress={() => openTip(trialTip)} onClose={() => closeTip(trialTip)} />
+        ) : null}
         {tip === 'reminder' ? <ReminderPrompt onDone={() => setAskReminder(false)} /> : null}
         {tip === 'plan' && plan?.plan ? <PlanNotice plan={plan.plan} /> : null}
         {tip === 'question' ? <CoachSection coach={coach} onChange={setCoach} questionOnly /> : null}
@@ -358,23 +350,10 @@ export default function DashboardScreen() {
               ))}
             </Card>
           </TouchableOpacity>
-        ) : plan?.plan ? null : (
-          <TouchableOpacity activeOpacity={0.8} onPress={() => router.push('/budget/settings')}>
-            <Card style={styles.promptCard}>
-              <View style={styles.promptIcon}>
-                <Ionicons name="wallet-outline" size={20} color={colors.primaryText} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.promptTitle}>{t('Ustaw miesięczny budżet')}</Text>
-                <Text style={styles.muted}>{t('Zobaczysz, ile zostało do końca miesiąca.')}</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={18} color={colors.textLight} />
-            </Card>
-          </TouchableOpacity>
-        )}
+        ) : null}
 
         {!loadError && !refreshing && user?.is_pro && !plan?.plan && budget?.plan && <BudgetPlan key={budget.plan.as_of} plan={budget.plan} />}
-        {plan?.plan ? <PurchaseCheck plan={plan.plan} isPro={!!user?.is_pro} /> : null}
+        {plan?.plan ? <PurchaseCheck key={checkOpened} plan={plan.plan} isPro={!!user?.is_pro} startOpen={checkOpened > 0} /> : null}
         </Rise>
 
         {/* Recurring payments due soon */}
@@ -400,8 +379,8 @@ export default function DashboardScreen() {
 
         </Rise>
 
-        {/* Recent transactions */}
-        <Rise order={4} enabled={intro}>
+        {/* Recent transactions; without a connection nobody is told they have none */}
+        {stats ? <Rise order={4} enabled={intro}>
         <SectionHeader
           title={t('Ostatnie transakcje')}
           actionLabel={recentTransactions.length > 0 ? t('Wszystkie') : undefined}
@@ -438,7 +417,7 @@ export default function DashboardScreen() {
             ))}
           </Card>
         )}
-        </Rise>
+        </Rise> : null}
       </ScrollView>
 
       <Button icon="add" title={t('Dodaj transakcję')} onPress={() => router.push('/transaction/add')}
@@ -465,36 +444,11 @@ const createStyles = (colors: ThemeColors) =>
     proPillText: { fontSize: 11, fontWeight: '800', color: colors.onAccent, marginLeft: 4, letterSpacing: 0.5 },
     errorCard: { flexDirection: 'row', alignItems: 'center', borderColor: colors.error + '55' },
     errorText: { flex: 1, marginLeft: space.sm, color: colors.text, fontSize: 14 },
-    hero: {
-      backgroundColor: colors.primary,
-      borderRadius: radius.lg,
-      padding: space.xl,
-      marginBottom: space.md,
-    },
-    heroLabel: { color: colors.onPrimary, opacity: 0.85, fontSize: 14, fontWeight: '600' },
-    heroAmount: { ...brandText, color: colors.onPrimary, fontSize: 42, letterSpacing: -1, marginTop: 4 },
-    heroDivider: { height: 1, backgroundColor: colors.onPrimary, opacity: 0.18, marginVertical: space.lg },
-    heroMonth: { color: colors.onPrimary, opacity: 0.85, fontSize: 13, fontWeight: '600', marginBottom: space.sm },
-    heroRow: { flexDirection: 'row' },
-    heroCol: { flex: 1 },
-    heroColLabelRow: { flexDirection: 'row', alignItems: 'center' },
-    heroColLabel: { color: colors.onPrimary, opacity: 0.85, fontSize: 13, marginLeft: 4 },
-    heroColValue: { color: colors.onPrimary, fontSize: 18, fontWeight: '700', marginTop: 2 },
     rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     cardLabel: { fontSize: 15, fontWeight: '700', color: colors.text },
     link: { fontSize: 14, fontWeight: '600', color: colors.primaryText },
     muted: { fontSize: 13, color: colors.textSecondary },
     budgetLeft: { fontSize: 22, fontWeight: '800', marginTop: space.sm, marginBottom: space.md },
-    promptCard: { flexDirection: 'row', alignItems: 'center' },
-    promptIcon: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
-      backgroundColor: colors.primarySoft,
-      alignItems: 'center',
-      justifyContent: 'center',
-      marginRight: space.md,
-    },
     promptTitle: { fontSize: 15, fontWeight: '700', color: colors.text, marginBottom: 2 },
     advisor: { paddingVertical: space.xs },
     eye: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: space.xs },

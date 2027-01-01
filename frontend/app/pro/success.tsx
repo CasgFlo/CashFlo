@@ -8,6 +8,7 @@ import api from '../../utils/api';
 import { brandText } from '../../components/brand';
 import { Button, space } from '../../components/ui';
 import { t } from '../../utils/i18n';
+import { proRoute } from '../../utils/events';
 
 type Status = 'checking' | 'success' | 'unfinished' | 'error';
 
@@ -89,7 +90,7 @@ export default function PaymentSuccessScreen() {
           </View>
           <Text style={styles.title}>{t('Płatność nie została dokończona')}</Text>
           <Text style={styles.text}>{t('Nic nie zostało pobrane. Możesz spróbować jeszcze raz.')}</Text>
-          <Button title={t('Wróć do planów')} onPress={() => router.replace('/pro/upgrade')} style={styles.button} />
+          <Button title={t('Wróć do planów')} onPress={() => router.replace(proRoute('other'))} style={styles.button} />
           <Button title={t('Nie teraz')} variant="ghost" onPress={() => router.replace('/(tabs)')} style={styles.button} />
         </View>
       ) : null}

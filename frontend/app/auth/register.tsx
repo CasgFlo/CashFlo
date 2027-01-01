@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, ScrollView, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -7,6 +7,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
 import { Button, space } from '../../components/ui';
 import { AuthBrand, createAuthStyles } from '../../components/auth';
+import { trackSignUpOpened } from '../../utils/events';
 import { t } from '../../utils/i18n';
 
 const MIN_PASSWORD = 8;
@@ -25,6 +26,10 @@ export default function RegisterScreen() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    trackSignUpOpened();
+  }, []);
+
   const handleRegister = async () => {
     if (!name.trim() || !email.trim() || !password) {
       setError(t('Uzupełnij imię, e-mail i hasło.'));
@@ -42,7 +47,7 @@ export default function RegisterScreen() {
     setLoading(true);
     try {
       await register(email, password, name);
-      router.replace('/(tabs)');
+      router.replace('/setup');
     } catch (e: any) {
       setError(e.message);
     } finally {

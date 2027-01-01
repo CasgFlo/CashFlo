@@ -32,7 +32,8 @@ def rec(id_, name, amount, kind="expense", subscription=False, day=28):
             "active": True, "category": "Rozrywka", "next_date": datetime(2026, 12, day, 12), "anchor_day": day}
 
 
-PLAN = {"free": 900, "days_left": 10, "per_day": 90, "left_today": 90, "status": "ok", "budget": None}
+PLAN = {"free": 900, "days_left": 10, "per_day": 90, "left_today": 90, "status": "ok", "budget": None,
+        "spent_today": 0, "reserved": 0, "current": 2700, "bills_total": 1800, "payday": "2026-12-30", "tomorrow_per_day": 100, "forecast": None}
 
 
 def facts(transactions=None, recurring=(), goals=(), budget=None, plan=None, set_aside=0, unused=(), answered=()):
@@ -184,11 +185,11 @@ def test_a_category_over_its_limit_is_mentioned():
 # ---------------------------------------------------------------- questions
 
 @pytest.mark.parametrize("question, expected", [
-    ("Czy stać mnie na 400 zł?", "Tak, stać Cię na to"),
+    ("Czy stać mnie na 300 zł?", "Zmieści się w planie Zostanie 60 zł dziennie do wypłaty zamiast 90 zł."),
     ("mogę wydać 850 zł na buty?", "Zmieści się, ale będzie ciasno"),
-    ("Czy stać mnie na 1 200 zł", "Nie teraz: zabraknie 300 zł"),
+    ("Czy stać mnie na 1 200 zł", "Przed wypłatą zabraknie 300 zł"),
     ("czy mogę kupić telefon za 2,5 tys?", "zabraknie 1 600 zł"),
-    ("400 zł?", "Tak, stać Cię na to"),
+    ("400 zł?", "Zmieści się, ale będzie ciasno"),
     ("Ile mogę odkładać?", "Bezpiecznie: 1 200 zł miesięcznie"),
     ("Gdzie mogę zaoszczędzić?", "Do odzyskania: ok. 1 440 zł rocznie"),
     ("Ile wydaję na jedzenie?", "Jedzenie i Picie: 400 zł"),
@@ -205,6 +206,58 @@ def test_a_category_over_its_limit_is_mentioned():
 ])
 def test_questions(question, expected):
     assert expected in text_of(answer(question, facts(plan=PLAN)))
+
+
+OWNERS_QUESTIONS = [
+    ("Ile mogę dzisiaj wydać?", "How much can I spend today?", "Dziś możesz wydać 90 zł"),
+    ("Czy wystarczy mi do wypłaty?", "Will my money last until payday?", "Wystarczy, jeśli wydasz do 90 zł dziennie"),
+    ("Ile zostało mi po odjęciu rachunków?", "How much is left after bills?", "Po rachunkach zostaje 900 zł"),
+    ("Gdzie wydaję najwięcej?", "Where do I spend the most?", "Dom i Rachunki: 1 800 zł"),
+    ("Ile kosztują mnie subskrypcje?", "How much do my subscriptions cost me?", "Subskrypcje kosztują 588 zł rocznie"),
+    ("Jak zmieniły się moje wydatki?", "How has my spending changed?", "Wydajesz o 200 zł mniej niż zwykle"),
+    ("Czy mogę pozwolić sobie na zakup za 300 zł?", "Can I afford a purchase of 300?", "Zmieści się w planie"),
+    ("Ile mogę odłożyć przy aktualnym tempie wydatków?", "How much can I save at my current pace of spending?", "Bezpiecznie: 1 200 zł miesięcznie"),
+]
+
+
+@pytest.mark.parametrize("polish, english, expected", OWNERS_QUESTIONS)
+def test_the_eight_main_questions(polish, english, expected):
+    f = facts(plan=PLAN, recurring=[rec("1", "Netflix", 49, subscription=True)])
+    assert expected in text_of(answer(polish, f))
+    # Both languages lead to the same number
+    digits = lambda reply: [c for c in reply["title"] if c.isdigit()]  # noqa: E731
+    assert digits(answer(english, f, "en", "PLN")) == digits(answer(polish, f))
+
+
+@pytest.mark.parametrize("polish, english, _", OWNERS_QUESTIONS)
+def test_without_data_the_main_questions_ask_for_it(polish, english, _):
+    for question, lang in ((polish, "pl"), (english, "en")):
+        reply = answer(question, facts([]), lang)
+        assert not any(c.isdigit() for c in reply["title"]), reply
+        assert reply["intent"] == "answer" and reply["action"] and reply["lines"]
+
+
+def test_will_it_last_uses_the_usual_pace():
+    short = {**PLAN, "forecast": {"pace": 120, "left_at_payday": -300, "runs_out": "2026-12-28"}}
+    said = text_of(answer("Czy wystarczy mi do wypłaty?", facts(plan=short)))
+    assert "zabraknie 300 zł" in said and "28.12" in said and "Przy 90 zł dziennie wystarczy" in said
+    fine = {**PLAN, "forecast": {"pace": 60, "left_at_payday": 300, "runs_out": None}}
+    assert "Wystarczy, zostanie ok. 300 zł" in text_of(answer("Czy wystarczy do wypłaty?", facts(plan=fine)))
+
+
+def test_a_purchase_shows_what_it_does_to_savings():
+    plan = {**PLAN, "reserved": 500}
+    assert "Zabierze 100 zł z odkładanych pieniędzy" in text_of(answer("Czy stać mnie na 1000 zł?", facts(plan=plan)))
+    assert "Przed wypłatą zabraknie 100 zł" in text_of(answer("Czy stać mnie na 1500 zł?", facts(plan=plan)))
+
+
+def test_daily_amount_after_a_purchase():
+    plan = {**PLAN, "free": 1152, "days_left": 12, "per_day": 96}
+    assert round(advisor.per_day_after(plan, 499), 2) == 54.42
+    # What was already spent today belongs to today's amount, as on the home screen
+    assert round(advisor.per_day_after({**plan, "free": 1122, "spent_today": 30}, 499), 2) == 54.42
+    budget = {"left": 300, "used_up": False, "days": 10}
+    assert advisor.per_day_after({**plan, "budget": budget}, 100) == 20
 
 
 def test_no_investment_advice():
@@ -248,7 +301,7 @@ def test_nothing_is_made_up_without_data():
 def test_english():
     f = facts(plan=PLAN)
     assert text_of(answer("Can I afford 400?", f, "en", "GBP")) == (
-        "Yes, you can afford it From tomorrow £56 a day would be left until payday (now £90). That equals about 4 days of everyday spending.")
+        "It fits, but it will be tight £50 a day would be left until payday instead of £90. That equals about 4 days of everyday spending.")
     assert answer("Where can I save money?", f, "en", "GBP")["title"] == "You could get back about £1,440 a year"
     english = facts([tx(11, 3, 40, "Food & Drinks", "Tesco"), tx(11, 2, 60, "Food & Drinks", "Pret")])
     assert answer("How much did I spend on food last month?", english, "en", "GBP")["title"] == "Food & Drinks: £100"

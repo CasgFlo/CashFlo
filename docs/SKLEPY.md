@@ -57,7 +57,7 @@ Szyfrowanie w drodze: tak. Możliwość usunięcia danych: tak. Udostępnianie i
 | Historia zakupów (Pro) | tak | nie | działanie aplikacji |
 | Zdjęcia (paragony) | tak | nie | działanie aplikacji |
 | Pliki i dokumenty (import) | tak | nie | działanie aplikacji |
-| Interakcje z aplikacją (daty logowań) | tak | tak | bezpieczeństwo, analityka |
+| Interakcje z aplikacją (daty logowań, użyte funkcje) | tak | nie (statystyki można wyłączyć w Więcej) | bezpieczeństwo, analityka |
 | Lokalizacja, kontakty, identyfikator reklamowy, dane biometryczne | nie | | |
 
 - **Funkcje finansowe:** „Financial advice”. Opis: „Automatic budgeting tips calculated from the user's own entries. No investment advice, no loans, no trading, no bank connection, no money is held or moved.”
@@ -72,14 +72,14 @@ Wszystko „powiązane z użytkownikiem”, nic „do śledzenia”:
 - Dane kontaktowe: imię, adres e-mail. Identyfikatory: ID użytkownika.
 - Informacje finansowe: inne informacje finansowe. Zakupy: historia zakupów.
 - Treści użytkownika: zdjęcia, inne treści (opisy i import).
-- Dane o użyciu: interakcje z produktem (daty logowań).
-- Cel: działanie aplikacji; daty logowań dodatkowo „analityka”.
+- Dane o użyciu: interakcje z produktem (daty logowań, użyte funkcje).
+- Cel: działanie aplikacji; dane o użyciu dodatkowo „analityka”.
 
 Szyfrowanie: tylko standardowe HTTPS, więc deklaracja eksportowa jest już ustawiona w aplikacji. Umowa licencyjna: w polu „License Agreement” wybierz własną i wklej treść z cashflo.cash/terms albo zostaw standardową Apple i dodaj link do regulaminu w opisie. Zrzuty: tylko iPhone (iPad wyłączony).
 
 ### Uwagi dla recenzenta (wklej w „App Review Information”)
 
-> Cashflo is a manual budgeting app. Users type in or import their own expenses. It does not connect to banks, hold or move money, offer loans, trading or investment products, or give investment advice. The "Advisor" tab shows automatic calculations from the user's own entries (for example how much is left until payday). It runs on our own server and uses no third-party AI.
+> Cashflo is a manual budgeting app. Users type in or import their own expenses. It does not connect to banks, hold or move money, offer loans, trading or investment products, or give investment advice. The "Assistant" tab shows automatic calculations from the user's own entries (for example how much is left until payday). It runs on our own server and uses no third-party AI.
 > Account deletion: More → Delete account.
 > App lock and reminders are off by default: More → Privacy / Reminders. Notifications are local only.
 > Demo account: see the sign-in fields above. It has sample data and Pro switched on.

@@ -224,7 +224,7 @@ export default function MoreScreen() {
       <Card style={styles.group}>
         <Row icon="wallet-outline" title={t('Budżet miesięczny')} onPress={() => router.push('/budget/settings')} first />
         <Row icon="repeat" title={t('Stałe płatności')} subtitle={t('Rachunki i subskrypcje')} onPress={() => router.push('/recurring')} />
-        <Row icon="flag-outline" title={t('Cele')} subtitle={t('Na co odkładasz i ile brakuje')} onPress={() => router.push('/(tabs)/goals')} />
+        <Row icon="flag-outline" title={t('Cele')} subtitle={t('Na co odkładasz i ile brakuje')} onPress={() => router.push('/(tabs)/goals?from=more')} />
         <Row icon="today-outline" title={t('Kwota na dziś')} subtitle={t('Stan konta, wypłata i oszczędności')} onPress={() => router.push('/plan/settings')} />
         <Row icon="pricetags-outline" title={t('Kategorie')} onPress={() => router.push('/categories/manage')} />
       </Card>

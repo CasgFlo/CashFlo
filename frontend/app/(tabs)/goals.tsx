@@ -12,7 +12,7 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
-import { useRouter, useFocusEffect } from 'expo-router';
+import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { format, differenceInCalendarDays } from 'date-fns';
@@ -43,6 +43,7 @@ export default function GoalsScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const { from } = useLocalSearchParams<{ from?: string }>();
   usePreferences(); // redraw when amounts are hidden or shown
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -153,7 +154,7 @@ export default function GoalsScreen() {
           />
         }
       >
-        <ScreenHeader title={t('Cele')} onBack={() => router.navigate('/(tabs)/advisor')} />
+        <ScreenHeader title={t('Cele')} onBack={() => router.navigate(from === 'home' ? '/(tabs)' : from === 'more' ? '/(tabs)/more' : '/(tabs)/advisor')} />
         <Text style={styles.subtitle}>
           {goals.length > 0 ? t('Odłożone łącznie: {amount}', { amount: formatCurrency(totalSaved) }) : t('Na co odkładasz?')}
         </Text>

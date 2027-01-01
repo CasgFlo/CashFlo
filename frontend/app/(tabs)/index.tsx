@@ -8,7 +8,7 @@ import { useTheme, ThemeColors } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { usePreferences } from '../../contexts/PreferencesContext';
 import api from '../../utils/api';
-import { Transaction, MonthlyStats, Budget, Category, MonthlyReport, RecurringPayment, CoachOverview, PlanOverview, AdvisorStep, TrialTipKey } from '../../utils/types';
+import { Transaction, MonthlyStats, Budget, Category, MonthlyReport, RecurringPayment, CoachOverview, PlanOverview, AdvisorStep, Goal, TrialTipKey } from '../../utils/types';
 import { BudgetPlan } from '../../components/BudgetPlan';
 import { CoachSection } from '../../components/CoachSection';
 import { PlanHero, PlanNotice, PurchaseCheck, SetupHero, planNotice } from '../../components/PlanSection';
@@ -19,6 +19,7 @@ import { advisorUrl, planUrl } from '../../utils/plan';
 import { trialDaysLeft, trialLeftLabel } from '../../utils/pro';
 import { proRoute } from '../../utils/events';
 import { TrialTip, useTrial } from '../../components/Trial';
+import { GoalsCard } from '../../components/GoalsCard';
 import { ReminderPrompt } from '../../components/ReminderPrompt';
 import { hasEntryToday, planReminders, reminderPromptDue } from '../../utils/reminders';
 import { budgetTone } from '../../utils/budget';
@@ -61,6 +62,7 @@ export default function DashboardScreen() {
   const [checkOpened, setCheckOpened] = useState(0);
   const userChecked = useRef(Date.now());
   const [askReminder, setAskReminder] = useState(false);
+  const [goals, setGoals] = useState<Goal[] | null>(null); // null until known
   const [step, setStep] = useState<AdvisorStep | null>(null);
 
   const styles = createStyles(colors);
@@ -136,7 +138,7 @@ export default function DashboardScreen() {
       // Extras: never block the home screen
       const today = new Date();
       const prev = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-      const [recurringRes, reportRes, coachRes, planRes, advisorRes] = await Promise.allSettled([
+      const [recurringRes, reportRes, coachRes, planRes, advisorRes, goalsRes] = await Promise.allSettled([
         api.get('/recurring'),
         today.getDate() <= SUMMARY_DAYS
           ? api.get(`/reports/monthly?year=${prev.getFullYear()}&month=${prev.getMonth() + 1}`)
@@ -144,7 +146,9 @@ export default function DashboardScreen() {
         api.get('/coach'),
         api.get(planUrl()),
         api.get(advisorUrl()),
+        api.get('/goals'),
       ]);
+      if (goalsRes.status === 'fulfilled') setGoals(goalsRes.value.data);
       setStep(advisorRes.status === 'fulfilled' ? advisorRes.value.data.steps[0] ?? null : null);
       setPlan(planRes.status === 'fulfilled' ? planRes.value.data : null);
       setCoach(coachRes.status === 'fulfilled' ? coachRes.value.data : null);
@@ -378,6 +382,8 @@ export default function DashboardScreen() {
         ) : null}
 
         </Rise>
+
+        {stats && goals ? <Rise order={3} enabled={intro}><GoalsCard goals={goals} from="home" /></Rise> : null}
 
         {/* Recent transactions; without a connection nobody is told they have none */}
         {stats ? <Rise order={4} enabled={intro}>

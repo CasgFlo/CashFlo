@@ -8,9 +8,9 @@ import { usePreferences } from '../../contexts/PreferencesContext';
 import api from '../../utils/api';
 import { advisorUrl } from '../../utils/plan';
 import { AdvisorOverview, Goal } from '../../utils/types';
-import { formatCurrency } from '../../utils/format';
+import { GoalsCard } from '../../components/GoalsCard';
 import { AskBar, ChecksCard, MainStep, StepRow } from '../../components/Advisor';
-import { Card, EmptyState, LargeTitle, LockedCard, ProgressBar, SectionHeader, tabular, space } from '../../components/ui';
+import { Card, EmptyState, LargeTitle, LockedCard, space } from '../../components/ui';
 import { t, plural } from '../../utils/i18n';
 import { proRoute } from '../../utils/events';
 
@@ -95,32 +95,7 @@ export default function AdvisorScreen() {
 
             <ChecksCard checks={data.checks} />
 
-            <SectionHeader title={t('Cele')} actionLabel={goals.length > 0 ? t('Wszystkie') : undefined} onAction={() => router.push('/(tabs)/goals')} />
-            {goals.length === 0 ? (
-              <TouchableOpacity activeOpacity={0.8} onPress={() => router.push('/(tabs)/goals')}>
-                <Card style={styles.goalEmpty}>
-                  <Ionicons name="flag-outline" size={22} color={colors.primaryText} />
-                  <Text style={[styles.text, { flex: 1, marginHorizontal: space.md, marginTop: 0 }]}>{t('Na co odkładasz? Ustaw cel, a policzymy, kiedy go osiągniesz.')}</Text>
-                  <Ionicons name="chevron-forward" size={18} color={colors.textLight} />
-                </Card>
-              </TouchableOpacity>
-            ) : (
-              <TouchableOpacity activeOpacity={0.8} onPress={() => router.push('/(tabs)/goals')}>
-                <Card>
-                  {goals.slice(0, 3).map((g, i) => (
-                    <View key={g.id} style={i > 0 && styles.goalGap}>
-                      <View style={styles.goalTop}>
-                        <Text style={styles.goalName} numberOfLines={1}>{g.name}</Text>
-                        <Text style={[styles.text, tabular, { marginTop: 0 }]}>
-                          {formatCurrency(g.current_amount, { hideZeroDecimals: true })} / {formatCurrency(g.target_amount, { hideZeroDecimals: true })}
-                        </Text>
-                      </View>
-                      <ProgressBar value={g.target_amount > 0 ? g.current_amount / g.target_amount : 0} color={colors.primaryText} />
-                    </View>
-                  ))}
-                </Card>
-              </TouchableOpacity>
-            )}
+            <GoalsCard goals={goals} from="advisor" />
 
             <Text style={styles.note}>
               {t('To wyliczenia z Twoich wpisów, a nie doradztwo inwestycyjne. Nic nie trafia do zewnętrznej AI.')}
@@ -142,9 +117,5 @@ const createStyles = (colors: ThemeColors) =>
     text: { fontSize: 14, lineHeight: 20, color: colors.textSecondary, marginTop: 2 },
     list: { paddingBottom: space.xs },
     listTitle: { fontSize: 17, fontWeight: '700', color: colors.text },
-    goalEmpty: { flexDirection: 'row', alignItems: 'center' },
-    goalGap: { marginTop: space.lg },
-    goalTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: space.sm, gap: space.md },
-    goalName: { flex: 1, fontSize: 15, fontWeight: '700', color: colors.text },
     note: { fontSize: 13, lineHeight: 18, color: colors.textSecondary, textAlign: 'center', marginTop: space.sm },
   });

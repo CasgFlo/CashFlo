@@ -64,7 +64,7 @@ ${message}
   const faqItems = [
     {
       question: t('Jak dodać transakcję?'),
-      answer: t('Na ekranie głównym lub w zakładce Transakcje kliknij przycisk + i wpisz kwotę.'),
+      answer: t('Na ekranie głównym albo w zakładce Historia dotknij „Dodaj transakcję” i wpisz kwotę.'),
     },
     {
       question: t('Jak poprawić albo usunąć transakcję?'),
@@ -72,7 +72,7 @@ ${message}
     },
     {
       question: t('Jak ustawić cel oszczędnościowy?'),
-      answer: t('Przejdź do zakładki Cele i kliknij przycisk +, aby utworzyć nowy cel.'),
+      answer: t('Cele są na ekranie głównym, w Asystencie i w Więcej → Cele. Otwórz je i dotknij +, aby dodać nowy.'),
     },
     {
       question: t('Jak zmienić budżet miesięczny?'),

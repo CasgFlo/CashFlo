@@ -8,7 +8,7 @@ import { format } from 'date-fns';
 import { useTheme, ThemeColors } from '../../contexts/ThemeContext';
 import api from '../../utils/api';
 import { amountToInput, parseAmount, sanitizeAmountInput, apiErrorMessage } from '../../utils/format';
-import { ScreenHeader, Button, space, radius, tabular } from '../../components/ui';
+import { ScreenHeader, Button, SegmentedControl, space, radius, tabular } from '../../components/ui';
 import { t, dateLocale, currencySymbol } from '../../utils/i18n';
 import { proRoute } from '../../utils/events';
 
@@ -27,6 +27,7 @@ export default function AddGoalScreen() {
   const [name, setName] = useState(example.name ?? '');
   const [targetAmount, setTargetAmount] = useState(Number(example.target) > 0 ? amountToInput(Number(example.target)).replace(/[.,]00$/, '') : '');
   const [currentAmount, setCurrentAmount] = useState('');
+  const [place, setPlace] = useState<'here' | 'elsewhere'>('here');
   const [deadline, setDeadline] = useState<Date | null>(null);
   const [showDatePicker, setShowDatePicker] = useState(false);
 
@@ -54,6 +55,7 @@ export default function AddGoalScreen() {
         target_amount: target,
         current_amount: current,
         deadline: deadline ? deadline.toISOString() : null,
+        on_account: place === 'here',
       });
       router.back();
     } catch (e: any) {
@@ -120,6 +122,16 @@ export default function AddGoalScreen() {
           <Text style={styles.currency}>{currencySymbol()}</Text>
         </View>
 
+        <Text style={styles.label}>{t('Gdzie trzymasz te pieniądze?')}</Text>
+        <SegmentedControl<'here' | 'elsewhere'>
+          value={place}
+          onChange={setPlace}
+          options={[{ value: 'here', label: t('Na głównym koncie') }, { value: 'elsewhere', label: t('Osobno') }]}
+        />
+        <Text style={styles.placeHint}>
+          {place === 'here' ? t('Odejmiemy je od kwoty, którą możesz wydać.') : t('Np. konto oszczędnościowe lub gotówka. Nie liczymy ich w stanie konta.')}
+        </Text>
+
         {Platform.OS !== 'web' ? (
           <>
             <Text style={styles.label}>{t('Do kiedy? (opcjonalnie)')}</Text>
@@ -171,6 +183,7 @@ const createStyles = (colors: ThemeColors) =>
     screen: { flex: 1, backgroundColor: colors.background },
     content: { paddingHorizontal: space.lg },
     label: { fontSize: 14, fontWeight: '700', color: colors.textSecondary, marginTop: space.lg, marginBottom: space.sm },
+    placeHint: { fontSize: 13, lineHeight: 18, color: colors.textSecondary, marginTop: space.sm },
     textInput: {
       backgroundColor: colors.surface,
       borderRadius: radius.md,

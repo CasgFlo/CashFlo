@@ -19,6 +19,7 @@ import { advisorUrl, planUrl } from '../../utils/plan';
 import { trialDaysLeft, trialLeftLabel } from '../../utils/pro';
 import { proRoute } from '../../utils/events';
 import { TrialTip, useTrial } from '../../components/Trial';
+import { MoneyMap } from '../../components/MoneyMap';
 import { GoalsCard } from '../../components/GoalsCard';
 import { ReminderPrompt } from '../../components/ReminderPrompt';
 import { hasEntryToday, planReminders, reminderPromptDue } from '../../utils/reminders';
@@ -325,6 +326,8 @@ export default function DashboardScreen() {
 
         </Rise>
 
+        {plan?.plan ? <MoneyMap plan={plan.plan} undecided={!!goals?.some((g) => g.on_account == null && g.current_amount > 0)} /> : null}
+
         {/* Budget */}
         <Rise order={2} enabled={intro}>
         {budget && budget.monthly_limit > 0 ? (
@@ -383,7 +386,8 @@ export default function DashboardScreen() {
 
         </Rise>
 
-        {stats && goals ? <Rise order={3} enabled={intro}><GoalsCard goals={goals} from="home" /></Rise> : null}
+        {/* Goals already shown with the money above aren't repeated */}
+        {stats && goals && !(plan?.plan && goals.length > 0 && goals.every((g) => plan.plan?.goals.some((m) => m.id === g.id))) ? <Rise order={3} enabled={intro}><GoalsCard goals={goals} from="home" /></Rise> : null}
 
         {/* Recent transactions; without a connection nobody is told they have none */}
         {stats ? <Rise order={4} enabled={intro}>

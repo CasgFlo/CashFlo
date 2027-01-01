@@ -296,12 +296,15 @@ class GoalCreate(BaseModel):
     target_amount: float = Field(gt=0, lt=100_000_000)
     current_amount: float = Field(default=0, ge=0, lt=100_000_000)
     deadline: Optional[datetime] = None
+    # Is the money in the account the daily amount is counted from? None: not said yet (older goals)
+    on_account: Optional[bool] = None
 
 class GoalUpdate(BaseModel):
     name: Optional[str] = Field(default=None, min_length=1, max_length=60)
     target_amount: Optional[float] = Field(default=None, gt=0, lt=100_000_000)
     current_amount: Optional[float] = Field(default=None, ge=0, lt=100_000_000)
     deadline: Optional[datetime] = None
+    on_account: Optional[bool] = None
 
 class GoalResponse(BaseModel):
     id: str
@@ -311,6 +314,7 @@ class GoalResponse(BaseModel):
     current_amount: float
     deadline: Optional[datetime] = None
     progress: float
+    on_account: Optional[bool] = None
     created_at: datetime
 
 
@@ -1063,7 +1067,7 @@ async def create_transaction(
 
     # "Repeat every month": this transaction is the first payment, the next ones are added automatically
     if transaction.is_recurring:
-        await ensure_can_add_recurring(current_user)
+        await ensure_can_add_recurring(current_user, transaction.type)
         first_day = transaction.date.date()
         anchor = transaction.recurring_day or first_day.day
         if transaction.type != "expense":
@@ -1515,22 +1519,25 @@ async def create_goal(
         "target_amount": goal.target_amount,
         "current_amount": goal.current_amount,
         "deadline": goal.deadline,
+        "on_account": goal.on_account,
         "created_at": datetime.utcnow()
     }
     
     result = await db.goals.insert_one(goal_dict)
-    
-    progress = (goal.current_amount / goal.target_amount * 100) if goal.target_amount > 0 else 0
-    
+    return goal_to_response({**goal_dict, "_id": result.inserted_id})
+
+
+def goal_to_response(g: dict) -> GoalResponse:
     return GoalResponse(
-        id=str(result.inserted_id),
-        user_id=goal_dict["user_id"],
-        name=goal_dict["name"],
-        target_amount=goal_dict["target_amount"],
-        current_amount=goal_dict["current_amount"],
-        deadline=goal_dict["deadline"],
-        progress=progress,
-        created_at=goal_dict["created_at"]
+        id=str(g["_id"]),
+        user_id=g["user_id"],
+        name=g["name"],
+        target_amount=g["target_amount"],
+        current_amount=g["current_amount"],
+        deadline=g.get("deadline"),
+        progress=(g["current_amount"] / g["target_amount"] * 100) if g["target_amount"] > 0 else 0,
+        on_account=g.get("on_account"),
+        created_at=g["created_at"],
     )
 
 
@@ -1540,19 +1547,7 @@ async def get_goals(current_user: dict = Depends(get_current_user)):
         {"user_id": str(current_user["_id"])}
     ).to_list(100)
     
-    return [
-        GoalResponse(
-            id=str(g["_id"]),
-            user_id=g["user_id"],
-            name=g["name"],
-            target_amount=g["target_amount"],
-            current_amount=g["current_amount"],
-            deadline=g.get("deadline"),
-            progress=(g["current_amount"] / g["target_amount"] * 100) if g["target_amount"] > 0 else 0,
-            created_at=g["created_at"]
-        )
-        for g in goals
-    ]
+    return [goal_to_response(g) for g in goals]
 
 
 @api_router.get("/goals/count")
@@ -1581,28 +1576,18 @@ async def update_goal(
     if not update_data:
         raise HTTPException(status_code=400, detail="No data to update")
     
-    result = await db.goals.update_one(
-        {"_id": to_object_id(goal_id, "Goal not found"), "user_id": str(current_user["_id"])},
-        {"$set": update_data}
-    )
-    
-    if result.matched_count == 0:
+    goal_key = {"_id": to_object_id(goal_id, "Goal not found"), "user_id": str(current_user["_id"])}
+    before = await db.goals.find_one_and_update(goal_key, {"$set": update_data})
+    if before is None:
         raise HTTPException(status_code=404, detail="Goal not found")
-    
-    updated_goal = await db.goals.find_one({"_id": to_object_id(goal_id, "Goal not found")})
-    
-    progress = (updated_goal["current_amount"] / updated_goal["target_amount"] * 100) if updated_goal["target_amount"] > 0 else 0
-    
-    return GoalResponse(
-        id=str(updated_goal["_id"]),
-        user_id=updated_goal["user_id"],
-        name=updated_goal["name"],
-        target_amount=updated_goal["target_amount"],
-        current_amount=updated_goal["current_amount"],
-        deadline=updated_goal.get("deadline"),
-        progress=progress,
-        created_at=updated_goal["created_at"]
-    )
+    goal = {**before, **update_data}
+
+    # Money put on a goal comes from what was set aside, and leaves the account if the goal is kept elsewhere
+    delta = round(goal["current_amount"] - before["current_amount"], 2)
+    if delta and goal.get("on_account") is not None:
+        move = {"at": datetime.utcnow(), "amount": delta, "out": not goal["on_account"]}
+        await db.users.update_one({"_id": current_user["_id"]}, {"$push": {"money_moves": {"$each": [move], "$slice": -300}}})
+    return goal_to_response(goal)
 
 
 @api_router.delete("/goals/{goal_id}")
@@ -1752,10 +1737,11 @@ def recurring_to_response(r: dict) -> RecurringResponse:
     )
 
 
-async def ensure_can_add_recurring(current_user: dict) -> None:
-    if is_pro_user(current_user):
+async def ensure_can_add_recurring(current_user: dict, type_: str = "expense") -> None:
+    # A salary is needed to count the daily amount, so it doesn't use up the free plan's limit
+    if type_ == "income" or is_pro_user(current_user):
         return
-    count = await db.recurring_payments.count_documents({"user_id": str(current_user["_id"]), "active": True})
+    count = await db.recurring_payments.count_documents({"user_id": str(current_user["_id"]), "active": True, "type": "expense"})
     if count >= FREE_RECURRING_LIMIT:
         raise HTTPException(
             status_code=403,
@@ -1784,13 +1770,13 @@ async def list_recurring(current_user: dict = Depends(get_current_user)):
             "active_count": len(active),
         },
         "limit": None if pro else FREE_RECURRING_LIMIT,
-        "can_add": pro or len(active) < FREE_RECURRING_LIMIT,
+        "can_add": pro or len(expenses) < FREE_RECURRING_LIMIT,
     }
 
 
 @api_router.post("/recurring", response_model=RecurringResponse)
 async def create_recurring(body: RecurringCreate, current_user: dict = Depends(get_current_user)):
-    await ensure_can_add_recurring(current_user)
+    await ensure_can_add_recurring(current_user, body.type)
     user_id = str(current_user["_id"])
     first_day = body.next_date.date()
     doc = {
@@ -1989,6 +1975,8 @@ class PlanUpdate(BaseModel):
     set_aside: float = Field(default=0, ge=0, lt=100_000_000)
     # Only needed when there is no regular income
     payday: Optional[date] = None
+    # How much comes on that day; it becomes a regular income and is added by itself
+    income_amount: Optional[float] = Field(default=None, gt=0, lt=100_000_000)
 
 
 async def plan_response(current_user: dict, offset: int) -> dict:
@@ -2009,7 +1997,8 @@ async def plan_response(current_user: dict, offset: int) -> dict:
         t["date"] = spending.to_local(t["date"], offset)
         t["created_at"] = t.get("created_at") or t["date"]
 
-    plan = spending.build_plan(settings, transactions, recurring, today) if settings else None
+    goals = await db.goals.find({"user_id": user_id}).to_list(200)
+    plan = spending.build_plan(settings, transactions, recurring, today, goals, current_user.get("money_moves") or []) if settings else None
     if plan:
         month = None
         budget = await db.budgets.find_one({"user_id": user_id})
@@ -2020,7 +2009,7 @@ async def plan_response(current_user: dict, offset: int) -> dict:
             month = build_plan(today, budget["monthly_limit"], round(sum(g["total"] for g in groups), 2), bills)
         plan = spending.fit_budget(plan, month)
     payday = spending.find_payday(recurring, (settings or {}).get("payday"), today)
-    goals = await db.goals.find({"user_id": user_id}).to_list(200)
+    income = spending.main_income(recurring)
     return {
         "configured": plan is not None,
         "plan": plan,
@@ -2032,6 +2021,8 @@ async def plan_response(current_user: dict, offset: int) -> dict:
             "payday": payday["date"].isoformat() if payday else None,
             "payday_day": payday["anchor"] if payday else None,
             "payday_from": payday["name"] if payday else None,
+            "payday_amount": payday["amount"] if payday else None,
+            "payday_id": str(income["_id"]) if income else None,
         },
     }
 
@@ -2053,6 +2044,23 @@ async def save_plan(body: PlanUpdate, offset: int = UtcOffset, current_user: dic
     if body.payday is None and spending.main_income(recurring) is None:
         raise HTTPException(status_code=400, detail="Payday is required")
     now = datetime.utcnow()
+    if body.income_amount and spending.main_income(recurring) is None:
+        # Always the next payday: the one that has passed is already in the balance
+        next_payday = spending.find_payday([], body.payday, spending.to_local(now, offset).date())["date"]
+        await db.recurring_payments.insert_one({
+            "user_id": user_id,
+            "name": localization.category_name("Wypłata", localization.language_of(current_user)),
+            "amount": round(body.income_amount, 2),
+            "type": "income",
+            "category": localization.category_name("Wypłata", localization.language_of(current_user)),
+            "frequency": "monthly",
+            "anchor_day": body.payday.day,
+            "next_date": insights.at_noon(next_payday),
+            "is_subscription": False,
+            "active": True,
+            "source": "plan",
+            "created_at": now,
+        })
     settings = {
         "balance": round(body.balance, 2),
         "balance_at": now,

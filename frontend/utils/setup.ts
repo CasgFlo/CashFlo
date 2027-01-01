@@ -9,18 +9,28 @@ export interface DraftBill {
   subscription: boolean;
 }
 
+/** Money in the account that already has a purpose. */
+export interface DraftGoal {
+  key: string;
+  name: string;
+  amount: string;
+  target: string;
+}
+
 export interface SetupDraft {
   step: number;
   balance: string;
   overdrawn: boolean;
   payday: number | null; // day of the month
+  income: string; // how much comes on that day
   bills: DraftBill[];
+  goals: DraftGoal[];
   aside: string;
 }
 
 const KEY = 'setupDraft';
 
-export const emptyDraft: SetupDraft = { step: 0, balance: '', overdrawn: false, payday: null, bills: [], aside: '' };
+export const emptyDraft: SetupDraft = { step: 0, balance: '', overdrawn: false, payday: null, income: '', bills: [], goals: [], aside: '' };
 
 export async function loadDraft(userId: string): Promise<SetupDraft | null> {
   try {

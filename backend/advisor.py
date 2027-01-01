@@ -368,7 +368,12 @@ def build_steps(facts: dict, dismissed: Sequence[str] = (), lang: str = "pl", cu
     in_trouble = plan.get("status") == "short" or bool(forecast.get("runs_out"))
     if plan.get("status") == "short":
         missing = m(-plan["free"])
-        if plan.get("covers_bills") and facts["set_aside"]:
+        if plan.get("covers_bills") and plan.get("goals_total") and -plan["free"] > (plan.get("reserved") or 0):
+            add(f"short:{plan['payday']}", "alert-circle", T(f"Cele zajmują o {missing} za dużo", f"Your goals take up {missing} too much"),
+                T("Na rachunki wystarczy, ale pieniądze na cele są już częściowo wydane. Popraw kwoty celów albo stan konta.",
+                  "There is enough for the bills, but part of the goal money is already spent. Correct the goals or the balance."),
+                _route(T("Zobacz cele", "See goals"), "/goals"))
+        elif plan.get("covers_bills") and facts["set_aside"]:
             add(f"short:{plan['payday']}", "alert-circle", T(f"Odłóż w tym miesiącu o {missing} mniej", f"Save {missing} less this month"),
                 T("Na rachunki wystarczy, ale nie na całe oszczędności. Lepiej odłożyć mniej, niż pożyczać przed wypłatą.",
                   "There is enough for the bills but not for all the savings. Saving less beats borrowing before payday."),
@@ -556,6 +561,8 @@ def answer(question: str, facts: dict, lang: str = "pl", currency: str = "PLN") 
         return _afford(amount, facts, T, m, lang)
     if has("stac", "kupi", "afford") and facts["pro"]:
         return _reply(T("Podaj kwotę", "Tell me the amount"), [T("Napisz na przykład: czy stać mnie na 400 zł?", "For example: can I afford 400?")])
+    if has("nadwyzk", "surplus") or re.search(r"(na co|po co) (ja )?(mam|sa|jest)|what is (my|this|the) money for|ile (mam )?woln", text):
+        return _purpose(facts, T, m)
     goal = _named_goal(words, facts)
     if goal or has("cel", "uzbier", "goal") or re.search(r"odloz\w* na|save (up )?for|saving for", text):
         return _goal(goal, facts, T, m, lang)
@@ -668,10 +675,11 @@ def _afford(amount: float, facts, T, m, lang) -> dict:
                  f"After bills and savings you have {m(max(plan['free'], 0))} until payday.")
         goal = _route(T("Zrób z tego cel", "Make it a goal"), "/goal/add", target=_plain(amount))
         # The money put aside can cover it, but then it isn't put aside any more
-        if plan["reserved"] and -left <= plan["reserved"]:
+        saved = plan["reserved"] + plan.get("goals_total", 0)
+        if saved and -left <= saved:
             return _reply(T(f"Zabierze {m(-left)} z odkładanych pieniędzy", f"It takes {m(-left)} out of your savings"), [have, wait], goal)
-        return _reply(T(f"Przed wypłatą zabraknie {m(-left - plan['reserved'])}", f"You would be {m(-left - plan['reserved'])} short before payday"),
-                      [have, T(f"W tym przepada {m(plan['reserved'])} odkładane na później.", f"That also uses up the {m(plan['reserved'])} you set aside.") if plan["reserved"] else None, wait], goal)
+        return _reply(T(f"Przed wypłatą zabraknie {m(-left - saved)}", f"You would be {m(-left - saved)} short before payday"),
+                      [have, T(f"W tym przepada {m(saved)} odłożone na później.", f"That also uses up the {m(saved)} you set aside.") if saved else None, wait], goal)
     budget = plan.get("budget")
     over = amount - max(budget["left"], 0) if budget and not budget["used_up"] else 0
     usual, per_day = plan["per_day"], per_day_after(plan, amount)
@@ -944,6 +952,32 @@ def _lasts(facts, T, m, lang) -> dict:
                   [T(f"Liczę ze zwykłego tempa {m(forecast['pace'])} dziennie. Wypłata {when}.", f"Based on your usual {m(forecast['pace'])} a day. Payday is {when}.")])
 
 
+def _purpose(facts, T, m) -> dict:
+    """What every part of the balance is for, and how much is really spare."""
+    plan = facts["plan"]
+    if plan is None:
+        return _need_balance(T)
+    lines = []
+    if plan["bills_total"]:
+        lines.append(T(f"Rachunki do wypłaty: {m(plan['bills_total'])}.", f"Bills before payday: {m(plan['bills_total'])}."))
+    lines += [f"{g['name']}: {m(g['amount'])}." for g in plan.get("goals", [])[:5]]
+    if plan["reserved"]:
+        lines.append(T(f"Do odłożenia: {m(plan['reserved'])}.", f"To put aside: {m(plan['reserved'])}."))
+    see = _route(T("Zobacz cele", "See goals"), "/goals")
+    if plan["free"] < 0:
+        return _reply(T(f"Brakuje {m(-plan['free'])}", f"{m(-plan['free'])} is missing"), lines, see)
+    forecast = plan.get("forecast")
+    if not forecast:
+        lines.append(T("Nadwyżkę policzę po dwóch tygodniach wpisów, gdy poznam Twoje zwykłe wydatki.", "I can work out the surplus after two weeks of entries, once I know your usual spending."))
+        return _reply(T(f"Wolne jest {m(plan['free'])}", f"{m(plan['free'])} is free"), lines, see)
+    surplus = max(forecast["left_at_payday"], 0)
+    lines.append(T(f"Zwykłe wydatki do wypłaty: ok. {m(plan['free'] - surplus)}.", f"Usual spending until payday: about {m(plan['free'] - surplus)}."))
+    if surplus < 1:
+        return _reply(T("Nie ma nadwyżki", "There is no surplus"), lines, see)
+    return _reply(T(f"Nadwyżka to ok. {m(surplus)}", f"The surplus is about {m(surplus)}"),
+                  [*lines, T("Możesz przeznaczyć ją na cel albo na przyjemności.", "You can put it towards a goal or spend it on something nice.")], see)
+
+
 def _after_bills(facts, T, m, lang) -> dict:
     plan = facts["plan"]
     if plan is None:
@@ -951,9 +985,10 @@ def _after_bills(facts, T, m, lang) -> dict:
     left = plan["current"] - plan["bills_total"]
     lines = [T(f"Stan konta {m(plan['current'])}, rachunki do wypłaty {m(plan['bills_total'])}.",
                f"Your balance is {m(plan['current'])} and bills before payday come to {m(plan['bills_total'])}.")]
-    if plan["reserved"]:
-        lines.append(T(f"Po odjęciu oszczędności ({m(plan['reserved'])}) na życie jest {m(max(plan['free'], 0))}.",
-                       f"After savings ({m(plan['reserved'])}) {m(max(plan['free'], 0))} is left to live on."))
+    saved = plan["reserved"] + plan.get("goals_total", 0)
+    if saved:
+        lines.append(T(f"Po odjęciu oszczędności i celów ({m(saved)}) na życie jest {m(max(plan['free'], 0))}.",
+                       f"After savings and goals ({m(saved)}) {m(max(plan['free'], 0))} is left to live on."))
     if not facts["bills"]:
         lines.append(T("Nie masz zapisanych rachunków. Dodaj je, a wynik będzie dokładny.", "No bills are saved. Add them to get an exact result."))
     action = _route(T("Zobacz rachunki", "See the bills") if facts["bills"] else T("Dodaj rachunki", "Add bills"), "/recurring")
@@ -1020,6 +1055,8 @@ def suggested_questions(facts: dict, lang: str = "pl", currency: str = "PLN") ->
         questions.insert(1, T(f"Czy stać mnie na {m(400)}?", f"Can I afford {m(400)}?"))
     if facts["has_transactions"]:
         questions.append(T("Gdzie wydaję najwięcej?", "Where do I spend the most?"))
+    if facts["plan"]:
+        questions.insert(1, T("Na co mam te pieniądze?", "What is my money for?"))
     if facts["months"]:
         questions += [T("Gdzie mogę zaoszczędzić?", "Where can I save money?"), T("Ile mogę odkładać?", "How much can I save each month?"),
                       T("Dlaczego wydaję więcej?", "Am I spending more than usual?")]

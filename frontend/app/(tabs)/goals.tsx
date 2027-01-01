@@ -22,7 +22,7 @@ import api from '../../utils/api';
 import { Goal } from '../../utils/types';
 import { formatCurrency, parseAmount, sanitizeAmountInput, apiErrorMessage, parseServerDate } from '../../utils/format';
 import { confirmAction, showMessage } from '../../utils/confirm';
-import { ScreenHeader, Card, ProgressBar, Fab, Button, IconBubble, tabular, space, radius } from '../../components/ui';
+import { ScreenHeader, Card, ProgressBar, Fab, Button, Chip, IconBubble, tabular, space, radius } from '../../components/ui';
 import { Rise } from '../../components/motion';
 import { brandText } from '../../components/brand';
 import * as Haptics from 'expo-haptics';
@@ -50,6 +50,7 @@ export default function GoalsScreen() {
   const [goals, setGoals] = useState<Goal[]>([]);
   const [selectedGoal, setSelectedGoal] = useState<Goal | null>(null);
   const [amountToAdd, setAmountToAdd] = useState('');
+  const [taking, setTaking] = useState(false); // the sheet takes money back instead of adding
   const [amountError, setAmountError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [canAddMore, setCanAddMore] = useState(true);
@@ -77,6 +78,22 @@ export default function GoalsScreen() {
     }
   };
 
+  const openSheet = (goal: Goal, take: boolean) => {
+    setTaking(take);
+    setSelectedGoal(goal);
+  };
+
+  const setPlace = async (goal: Goal, onAccount: boolean) => {
+    const change = (value?: boolean | null) => setGoals((current) => current.map((g) => (g.id === goal.id ? { ...g, on_account: value } : g)));
+    change(onAccount);
+    try {
+      await api.put(`/goals/${goal.id}`, { on_account: onAccount });
+    } catch (error) {
+      change(goal.on_account);
+      showMessage(t('Błąd'), apiErrorMessage(error, t('Spróbuj ponownie za chwilę.')));
+    }
+  };
+
   const closeAddAmount = () => {
     setSelectedGoal(null);
     setAmountToAdd('');
@@ -91,9 +108,14 @@ export default function GoalsScreen() {
       return;
     }
 
+    if (taking && amount > selectedGoal.current_amount) {
+      setAmountError(t('Na tym celu masz {amount}.', { amount: formatCurrency(selectedGoal.current_amount) }));
+      return;
+    }
+
     setSaving(true);
     try {
-      const newAmount = Math.round((selectedGoal.current_amount + amount) * 100) / 100;
+      const newAmount = Math.round((selectedGoal.current_amount + (taking ? -amount : amount)) * 100) / 100;
       await api.put(`/goals/${selectedGoal.id}`, { current_amount: newAmount });
       setGoals((current) =>
         current.map((g) =>
@@ -101,7 +123,7 @@ export default function GoalsScreen() {
         )
       );
       closeAddAmount();
-      if (newAmount >= selectedGoal.target_amount) {
+      if (!taking && newAmount >= selectedGoal.target_amount) {
         if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
         setReached({ ...selectedGoal, current_amount: newAmount });
       }
@@ -232,15 +254,18 @@ export default function GoalsScreen() {
                   <Text style={[styles.goalMeta, tabular]}>{done ? t('Cel osiągnięty') : t('Brakuje {amount}', { amount: formatCurrency(left) })}</Text>
                 </View>
 
-                {!done ? (
-                  <Button
-                    title={t('Odłóż kwotę')}
-                    icon="add"
-                    variant="secondary"
-                    onPress={() => setSelectedGoal(goal)}
-                    style={{ marginTop: space.md }}
-                  />
+                {goal.on_account == null && goal.current_amount > 0 ? (
+                  <Text style={[styles.goalMeta, { marginTop: space.md }]}>{t('Czy te pieniądze są na koncie, z którego płacisz na co dzień?')}</Text>
                 ) : null}
+                <View style={styles.placeRow}>
+                  <Chip label={t('Na głównym koncie')} selected={goal.on_account === true} onPress={() => setPlace(goal, true)} />
+                  <Chip label={t('Osobno')} selected={goal.on_account === false} onPress={() => setPlace(goal, false)} />
+                </View>
+
+                <View style={styles.goalButtons}>
+                  {goal.current_amount > 0 ? <Button title={t('Wypłać')} variant={done ? 'primary' : 'ghost'} onPress={() => openSheet(goal, true)} style={{ flex: 1 }} /> : null}
+                  {!done ? <Button title={t('Odłóż kwotę')} icon="add" variant="secondary" onPress={() => openSheet(goal, false)} style={{ flex: 1.4 }} /> : null}
+                </View>
               </Card>
             );
           })
@@ -253,8 +278,11 @@ export default function GoalsScreen() {
       <Modal visible={!!selectedGoal} transparent animationType="slide" onRequestClose={closeAddAmount}>
         <KeyboardAvoidingView style={styles.overlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <View style={[styles.sheet, { paddingBottom: insets.bottom + space.lg }]}>
-            <Text style={styles.sheetTitle}>{t('Odłóż na cel')}</Text>
-            <Text style={styles.sheetSubtitle}>{selectedGoal?.name}</Text>
+            <Text style={styles.sheetTitle}>{taking ? t('Wypłać z celu') : t('Odłóż na cel')}</Text>
+            <Text style={styles.sheetSubtitle}>
+              {selectedGoal?.name}
+              {taking ? `. ${t('Pieniądze wrócą do kwoty na życie. Zakup dodaj potem jako wydatek.')}` : ''}
+            </Text>
             <View style={styles.sheetInputBox}>
               <TextInput
                 style={[styles.sheetInput, tabular]}
@@ -339,6 +367,8 @@ const createStyles = (colors: ThemeColors) =>
     exampleDivider: { borderTopWidth: 1, borderTopColor: colors.divider },
     exampleAmount: { fontSize: 15, fontWeight: '700', color: colors.text, marginRight: space.sm },
     reachedTitle: { ...brandText, fontSize: 28, color: colors.text, letterSpacing: -0.8, marginBottom: space.sm },
+    placeRow: { flexDirection: 'row', flexWrap: 'wrap', marginTop: space.md },
+    goalButtons: { flexDirection: 'row', gap: space.sm, marginTop: space.xs },
     goalHeader: { flexDirection: 'row', alignItems: 'center' },
     goalTitleBox: { flex: 1, marginHorizontal: space.md },
     goalName: { fontSize: 16, fontWeight: '700', color: colors.text },

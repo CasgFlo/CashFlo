@@ -30,13 +30,15 @@ export function PlanHero({ plan, countUp = false }: { plan: SpendingPlan; countU
   let reason: string | null = null;
   let detail =
     plural(plan.days_left, ['{n} dzień do wypłaty', '{n} dni do wypłaty', '{n} dni do wypłaty'], ['{n} day to payday', '{n} days to payday']) +
-    ` (${payday})`;
+    ` (${payday}${plan.payday_amount ? `, +${rounded(plan.payday_amount)}` : ''})`;
   if (plan.status === 'short') {
     label = t('Do wypłaty brakuje');
     value = -plan.free;
     show = rounded;
     detail = plan.covers_bills
-      ? t('Na rachunki wystarczy, ale nie na całą kwotę, którą chcesz odłożyć.')
+      ? plan.goals_total > 0 && -plan.free > plan.reserved
+        ? t('Na rachunki wystarczy, ale część pieniędzy na cele jest już wydana.')
+        : t('Na rachunki wystarczy, ale nie na całą kwotę, którą chcesz odłożyć.')
       : t('Rachunki do {date} są większe niż stan konta.', { date: payday });
   } else if (plan.status === 'over') {
     label = t('Dziś przekroczone o');
@@ -61,7 +63,7 @@ export function PlanHero({ plan, countUp = false }: { plan: SpendingPlan; countU
   const parts = [
     { label: t('Stan konta'), value: plan.current },
     { label: t('Rachunki'), value: plan.bills_total },
-    { label: t('Odkładasz'), value: plan.reserved },
+    { label: plan.goals_total > 0 ? t('Cele i oszczędności') : t('Odkładasz'), value: plan.reserved + plan.goals_total },
   ];
 
   return (
@@ -299,7 +301,7 @@ export function PurchaseCheck({ plan, isPro, startOpen = false }: { plan: Spendi
     ? [
         { label: t('Dziennie'), before: effect.dailyBefore, after: effect.dailyAfter },
         { label: t('Na życie do wypłaty'), before: effect.freeBefore, after: effect.freeAfter },
-        ...(effect.reservedBefore > 0 ? [{ label: t('Odkładasz'), before: effect.reservedBefore, after: effect.reservedAfter }] : []),
+        ...(effect.reservedBefore > 0 ? [{ label: t('Cele i oszczędności'), before: effect.reservedBefore, after: effect.reservedAfter }] : []),
       ]
     : [];
 

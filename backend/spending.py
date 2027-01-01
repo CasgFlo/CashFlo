@@ -91,6 +91,20 @@ def paydays_between(payday: dict, start: date, end: date) -> int:
     return count
 
 
+def period_start(payday: dict, day: date) -> date:
+    """The last payday on or before `day`: when the current stretch between two paydays began."""
+    step = 1
+    while step <= 600:
+        if payday["frequency"] == "weekly":
+            start = payday["date"] - timedelta(days=7 * step)
+        else:
+            start = add_months(payday["date"], -step, payday["anchor"])
+        if start <= day:
+            return start
+        step += 1
+    return day
+
+
 def bills_before(recurring: Sequence[dict], payday: date) -> List[dict]:
     """Every regular payment still to come before payday (a weekly one can be there several times)."""
     bills = []
@@ -137,10 +151,15 @@ def daily_pace(transactions: Sequence[dict], today: date) -> Optional[float]:
     return regular / days if regular > 0 else None
 
 
-def build_plan(settings: dict, transactions: Sequence[dict], recurring: Sequence[dict], today: date) -> Optional[dict]:
+def build_plan(
+    settings: dict, transactions: Sequence[dict], recurring: Sequence[dict], today: date,
+    goals: Sequence[dict] = (), moves: Sequence[dict] = (),
+) -> Optional[dict]:
     """The amount for today and what it is made of. None when the payday isn't known.
 
     `transactions`: dicts with date, created_at (datetime), amount, type, category, recurring_id, import_id.
+    `goals`: the savings goals; money of those marked `on_account` lies in this balance but isn't free.
+    `moves`: money put on goals (at, amount, out); `out` means it left for another account.
     """
     payday = find_payday(recurring, settings.get("payday"), today)
     if payday is None:
@@ -150,6 +169,8 @@ def build_plan(settings: dict, transactions: Sequence[dict], recurring: Sequence
     done = [t for t in later if t["date"].date() <= today]
 
     current = settings["balance"] + sum(t["amount"] if t["type"] == "income" else -t["amount"] for t in done)
+    # Savings sent to another account left this balance; money taken back from there came in
+    current -= sum(m["amount"] for m in moves if m["out"] and m["at"] > settings["balance_at"])
     bills = bills_before(recurring, payday["date"])
     # Expenses entered in advance with a date before payday
     bills += [
@@ -161,8 +182,13 @@ def build_plan(settings: dict, transactions: Sequence[dict], recurring: Sequence
     # Money put aside from earlier paydays is still in the balance, so it stays reserved
     set_aside = settings.get("set_aside") or 0
     reserved = set_aside * (1 + paydays_between(payday, balance_day, today))
+    # What already went to a goal in this time is not waiting to be put aside any more
+    since = period_start(payday, balance_day)
+    reserved = max(reserved - sum(m["amount"] for m in moves if m["amount"] > 0 and m["at"].date() >= since), 0)
+    kept = [g for g in goals if g.get("on_account") and g.get("current_amount", 0) > 0]
+    goals_total = sum(g["current_amount"] for g in kept)
 
-    free = current - bills_total - reserved
+    free = current - bills_total - reserved - goals_total
     spent_today = sum(
         t["amount"] for t in done
         if t["type"] == "expense" and not t.get("recurring_id") and t["date"].date() == today
@@ -193,6 +219,13 @@ def build_plan(settings: dict, transactions: Sequence[dict], recurring: Sequence
         "bills_total": round(bills_total, 2),
         "bills": bills[:20],
         "reserved": round(reserved, 2),
+        # Every part of the balance has a purpose: bills + put aside + goals + free = current
+        "goals": [
+            {"id": str(g.get("_id", "")), "name": g["name"], "amount": round(g["current_amount"], 2), "target": g["target_amount"]}
+            for g in sorted(kept, key=lambda g: -g["current_amount"])
+        ],
+        "goals_total": round(goals_total, 2),
+        "payday_amount": payday["amount"],
         "free": round(free, 2),
         # When short: do the bills at least fit, once the savings are left out?
         "covers_bills": current - bills_total >= 0,

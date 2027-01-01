@@ -850,3 +850,80 @@ def test_bill_due_today_is_taken_off_the_balance(client):
     plan = client.get("/api/plan", headers=h).json()["plan"]
     assert (plan["current"], plan["bills_total"], plan["reserved"], plan["free"]) == (1800, 348, 300, 1152)
     assert (plan["days_left"], plan["per_day"]) == (12, 96)
+
+
+def plan_of(client, h):
+    return client.get("/api/plan", headers=h).json()["plan"]
+
+
+def test_every_part_of_the_balance_has_a_purpose(client):
+    """The owner's example: 13 000 in the account, 4 000 of it a cushion and 4 000 for holidays."""
+    h = make_user(client, pro=True)
+    payday = (datetime.utcnow() + timedelta(days=10)).date().isoformat()
+    client.put("/api/plan", headers=h, json={"balance": 13000, "set_aside": 300, "payday": payday, "income_amount": 5200})
+    for name in ("Poduszka", "Wakacje"):
+        client.post("/api/goals", headers=h, json={"name": name, "target_amount": 6000, "current_amount": 4000, "on_account": True})
+    client.post("/api/goals", headers=h, json={"name": "Auto", "target_amount": 9000, "current_amount": 2000, "on_account": False})
+    client.post("/api/goals", headers=h, json={"name": "Stary", "target_amount": 9000, "current_amount": 1000})  # not said where
+    plan = plan_of(client, h)
+    assert [(g["name"], g["amount"]) for g in plan["goals"]] == [("Poduszka", 4000), ("Wakacje", 4000)]
+    assert (plan["current"], plan["goals_total"], plan["reserved"], plan["free"], plan["per_day"]) == (13000, 8000, 300, 4700, 470)
+    assert plan["current"] == plan["bills_total"] + plan["reserved"] + plan["goals_total"] + plan["free"]
+
+    # Putting this month's 300 on a goal changes nothing in what can be spent; more than that does
+    goals = {g["name"]: g for g in client.get("/api/goals", headers=h).json()}
+    put = lambda name, amount: client.put(f"/api/goals/{goals[name]['id']}", headers=h, json={"current_amount": amount})  # noqa: E731
+    assert put("Wakacje", 4300).status_code == 200
+    plan = plan_of(client, h)
+    assert (plan["goals_total"], plan["reserved"], plan["free"]) == (8300, 0, 4700)
+    put("Wakacje", 4500)
+    assert plan_of(client, h)["free"] == 4500
+    # A goal kept elsewhere: the money really leaves this account
+    put("Auto", 2500)
+    plan = plan_of(client, h)
+    assert (plan["current"], plan["free"]) == (12500, 4000)
+    # Taken back for a purchase, then spent: counted once
+    put("Wakacje", 3500)
+    assert plan_of(client, h)["free"] == 5000
+    client.post("/api/transactions", headers=h, json={"amount": 1000, "type": "expense", "category": "Zakupy", "description": "Hotel", "date": noon()})
+    plan = plan_of(client, h)
+    assert (plan["current"], plan["goals_total"], plan["free"]) == (11500, 7500, 4000)
+    # A new balance from the bank doesn't ask for the same 300 again
+    client.put("/api/plan", headers=h, json={"balance": 11500, "set_aside": 300})
+    assert plan_of(client, h)["free"] == 4000
+    said = client.post("/api/advisor/ask", headers=h, json={"question": "Na co mam te pieniądze?"}).json()
+    text = " ".join([said["title"], *said["lines"]]).replace("\u00a0", " ")
+    assert "Poduszka: 4 000 zł" in text and "Wakacje: 3 500 zł" in text and "Wolne jest 4 000 zł" in text
+
+
+def test_goals_bigger_than_the_account_are_said_plainly(client):
+    h = make_user(client, pro=True)
+    client.put("/api/plan", headers=h, json={"balance": 1000, "payday": (datetime.utcnow() + timedelta(days=10)).date().isoformat()})
+    client.post("/api/goals", headers=h, json={"name": "Wakacje", "target_amount": 4000, "current_amount": 1500, "on_account": True})
+    plan = plan_of(client, h)
+    assert plan["status"] == "short" and plan["free"] == -500 and plan["covers_bills"]
+    step = next(s for s in client.get("/api/advisor", headers=h).json()["steps"] if s["key"].startswith("short"))
+    assert "Cele" in step["title"] and step["action"]["to"] == "/goals"
+
+
+def test_payday_comes_with_its_amount(client):
+    h = make_user(client)  # free plan
+    day = (datetime.utcnow() + timedelta(days=10)).date()
+    body = {"balance": 2000, "payday": day.isoformat(), "income_amount": 5200}
+    data = client.put("/api/plan", headers=h, json=body).json()
+    assert data["plan"]["payday_amount"] == 5200 and data["plan"]["payday"] == day.isoformat() and data["plan"]["current"] == 2000
+    assert data["settings"]["payday_amount"] == 5200 and data["settings"]["payday_id"]
+    client.put("/api/plan", headers=h, json=body)  # saving again doesn't add a second salary
+    items = client.get("/api/recurring", headers=h).json()
+    assert [(i["type"], i["amount"]) for i in items["items"]] == [("income", 5200)]
+    # The salary doesn't take a place from the three bills of the free plan
+    for n in range(3):
+        assert client.post("/api/recurring", headers=h, json={
+            "name": f"R{n}", "amount": 10, "type": "expense", "category": "Inne", "frequency": "monthly", "next_date": noon(-20)}).status_code == 200
+    assert client.get("/api/recurring", headers=h).json()["can_add"] is False
+
+    # On payday the money comes in by itself
+    async def arrive():
+        await server.db.recurring_payments.update_many({"name": "Wypłata", "amount": 5200}, {"$set": {"next_date": datetime.utcnow()}})
+    client.portal.call(arrive)
+    assert plan_of(client, h)["current"] == 7200

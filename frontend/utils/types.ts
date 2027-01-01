@@ -73,6 +73,8 @@ export interface Goal {
   target_amount: number;
   current_amount: number;
   deadline?: string;
+  /** The money lies in the account the daily amount is counted from; null: not said yet */
+  on_account?: boolean | null;
   progress: number;
   created_at: string;
 }
@@ -298,6 +300,10 @@ export interface SpendingPlan {
   bills_total: number;
   bills: { name: string; amount: number; date: string }[];
   reserved: number;
+  /** Goal money lying in this account. bills_total + reserved + goals_total + free = current */
+  goals: { id: string; name: string; amount: number; target: number }[];
+  goals_total: number;
+  payday_amount: number | null;
   free: number;
   covers_bills: boolean;
   balance_stale: boolean;
@@ -333,6 +339,8 @@ export interface PlanOverview {
     payday: string | null;
     payday_day: number | null;
     payday_from: string | null; // name of the regular income the payday comes from
+    payday_amount: number | null;
+    payday_id: string | null;
   };
 }
 

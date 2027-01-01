@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, ThemeColors } from '../../contexts/ThemeContext';
 import api from '../../utils/api';
 import { PlanOverview } from '../../utils/types';
-import { amountToInput, apiErrorMessage, formatCurrency, parseAmount, sanitizeAmountInput } from '../../utils/format';
+import { amountToInput, apiErrorMessage, formatCurrency, formatShortDate, parseAmount, parseDay, sanitizeAmountInput } from '../../utils/format';
 import { planUrl } from '../../utils/plan';
 import { ScreenHeader, Card, ListRow, Button, SegmentedControl, space, radius, tabular } from '../../components/ui';
 import { t, currencySymbol } from '../../utils/i18n';
@@ -25,6 +25,7 @@ export default function PlanSettingsScreen() {
   const [overdrawn, setOverdrawn] = useState(false);
   const [setAside, setSetAside] = useState('');
   const [paydayDay, setPaydayDay] = useState('');
+  const [income, setIncome] = useState('');
 
   const filled = useRef(false);
   const { aside: advised } = useLocalSearchParams<{ aside?: string }>(); // suggested by the advisor
@@ -75,6 +76,11 @@ export default function PlanSettingsScreen() {
       setError(t('Podaj dzień wypłaty: liczbę od 1 do 31.'));
       return;
     }
+    const incomeAmount = income.trim() ? parseAmount(income) : null;
+    if (incomeAmount !== null && !(incomeAmount > 0)) {
+      setError(t('Sprawdź kwotę wypłaty.'));
+      return;
+    }
     setError(null);
     setSaving(true);
     try {
@@ -83,6 +89,7 @@ export default function PlanSettingsScreen() {
         set_aside: aside,
         // January has all 31 days; the server moves the date on to the next payday
         payday: incomeName ? null : `${new Date().getFullYear()}-01-${String(day).padStart(2, '0')}`,
+        income_amount: incomeName ? null : incomeAmount,
       });
       router.back();
     } catch (e) {
@@ -176,13 +183,40 @@ export default function PlanSettingsScreen() {
                 accessibilityLabel={t('Dzień miesiąca, w którym dostajesz wypłatę')}
               />
             </View>
+            <View style={[styles.box, { marginTop: space.sm }]}>
+              <Text style={styles.boxLabel}>{t('Kwota wypłaty')}</Text>
+              <TextInput
+                style={[styles.dayInput, styles.incomeInput, tabular]}
+                value={income}
+                onChangeText={(value) => {
+                  setIncome(sanitizeAmountInput(value));
+                  setError(null);
+                }}
+                placeholder="0"
+                placeholderTextColor={colors.textLight}
+                keyboardType="decimal-pad"
+                accessibilityLabel={t('Kwota wypłaty')}
+              />
+              <Text style={styles.currency}>{` ${currencySymbol()}`}</Text>
+            </View>
+            <Text style={styles.hint}>{t('W dniu wypłaty dodamy ją sami. Bywa różna? Zostaw puste.')}</Text>
             <View style={{ height: space.md }} />
           </>
         )}
+        {incomeName && overview?.settings.payday_id ? (
+          <Card style={{ paddingVertical: space.xs }}>
+            <ListRow
+              icon="wallet-outline"
+              title={`${incomeName}: ${formatCurrency(overview.settings.payday_amount ?? 0, { hideZeroDecimals: true })}`}
+              subtitle={t('Najbliższa: {date}. Dotknij, aby zmienić.', { date: overview.settings.payday ? formatShortDate(parseDay(overview.settings.payday)) : '' })}
+              onPress={() => router.push({ pathname: '/recurring/edit', params: { id: overview.settings.payday_id! } })}
+            />
+          </Card>
+        ) : null}
         <Card style={{ paddingVertical: space.xs }}>
           <ListRow
             icon="repeat"
-            title={incomeName ? t('Wypłata: {name}', { name: incomeName }) : t('Dodaj rachunki i pensję')}
+            title={t('Stałe płatności')}
             subtitle={t('Im więcej stałych płatności dodasz, tym dokładniejsza kwota.')}
             onPress={() => router.push('/recurring')}
           />
@@ -215,6 +249,7 @@ const createStyles = (colors: ThemeColors) =>
     input: { flex: 1, minWidth: 0, fontSize: 20, fontWeight: '700', color: colors.text, paddingVertical: 12 },
     big: { fontSize: 28, fontWeight: '800' },
     dayInput: { width: 56, fontSize: 20, fontWeight: '700', color: colors.text, paddingVertical: 12, textAlign: 'right' },
+    incomeInput: { width: 120 },
     currency: { fontSize: 18, fontWeight: '700', color: colors.textSecondary },
     hint: { fontSize: 13, color: colors.textSecondary, lineHeight: 18, marginTop: space.sm },
     errorText: { color: colors.error, fontSize: 14, marginTop: space.md },

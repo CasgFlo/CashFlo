@@ -679,6 +679,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     paddingVertical: space.xxl,
     paddingHorizontal: space.xl,
+    marginBottom: space.md,
   },
   emptyTitle: {
     fontSize: 17,

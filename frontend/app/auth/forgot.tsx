@@ -9,7 +9,7 @@ import { Button, ScreenHeader, space } from '../../components/ui';
 import { createAuthStyles } from '../../components/auth';
 import { t } from '../../utils/i18n';
 
-const MIN_PASSWORD = 6;
+const MIN_PASSWORD = 8;
 
 /** Two steps: send a 6-digit code to the e-mail, then set a new password with it. */
 export default function ForgotPasswordScreen() {

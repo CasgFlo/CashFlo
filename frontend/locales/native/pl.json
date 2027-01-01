@@ -1,0 +1,7 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "Cashflo robi zdjęcie paragonu tylko wtedy, gdy chcesz dołączyć je do wydatku.",
+    "NSPhotoLibraryUsageDescription": "Cashflo otwiera galerię, aby dołączyć wybrane przez Ciebie zdjęcie paragonu do wydatku.",
+    "NSFaceIDUsageDescription": "Face ID odblokowuje Cashflo, aby nikt inny nie widział Twoich finansów."
+  }
+}

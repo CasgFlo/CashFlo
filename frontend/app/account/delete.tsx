@@ -61,7 +61,7 @@ export default function DeleteAccountScreen() {
               {t('Usuniemy konto {email} oraz wszystkie zapisane w nim dane: transakcje, kategorie, budżet i cele oszczędnościowe.', { email: user?.email ?? '' })}
               {user?.can_manage_subscription ? t(' Twoja subskrypcja Pro zostanie anulowana, więc nie pobierzemy kolejnych opłat.') : ''}
               {user?.pro_source === 'store'
-                ? t(' Subskrypcję kupioną w sklepie anuluj w ustawieniach subskrypcji Google Play lub App Store. Usunięcie konta jej nie anuluje.')
+                ? t(' Subskrypcję kupioną w sklepie anuluj w ustawieniach subskrypcji sklepu. Usunięcie konta jej nie anuluje.')
                 : ''}
             </Text>
           </View>

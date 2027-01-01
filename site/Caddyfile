@@ -12,12 +12,14 @@
 		Referrer-Policy strict-origin-when-cross-origin
 		Permissions-Policy "camera=(), microphone=(), geolocation=()"
 	}
-	@pages path / /ankieta /ankieta/ /prywatnosc /prywatnosc/ /usun-konto /usun-konto/ /privacy /privacy/ /delete-account /delete-account/ /legal.css
+	@pages path / /ankieta /ankieta/ /prywatnosc /prywatnosc/ /usun-konto /usun-konto/ /privacy /privacy/ /delete-account /delete-account/ /regulamin /regulamin/ /terms /terms/ /legal.css
 	header @pages Cache-Control "no-cache"
 
 	# English pages (Google Play's declarations point at /privacy and /delete-account)
 	rewrite /privacy /privacy-en/index.html
 	rewrite /privacy/ /privacy-en/index.html
+	rewrite /terms /terms-en/index.html
+	rewrite /terms/ /terms-en/index.html
 	rewrite /delete-account /delete-account-en/index.html
 	rewrite /delete-account/ /delete-account-en/index.html
 

@@ -1,8 +1,8 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import api, { setUnauthorizedHandler } from '../utils/api';
 import { User } from '../utils/types';
 import { apiErrorMessage } from '../utils/format';
+import { clearToken, getToken, setToken } from '../utils/session';
 import { clearReminders } from '../utils/reminders';
 import { setupPurchases } from '../utils/purchases';
 import { t, getLanguage, getCurrency } from '../utils/i18n';
@@ -40,7 +40,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const checkAuth = async () => {
     try {
-      const token = await AsyncStorage.getItem('authToken');
+      const token = await getToken();
       if (token) {
         const response = await api.get('/auth/me');
         setUser(response.data);
@@ -57,7 +57,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     try {
       const response = await api.post('/auth/login', { email: email.trim().toLowerCase(), password });
       const { access_token, user: userData } = response.data;
-      await AsyncStorage.setItem('authToken', access_token);
+      await setToken(access_token);
       setUser(userData);
     } catch (error: any) {
       throw new Error(apiErrorMessage(error, t('Nie udało się zalogować. Spróbuj ponownie.')));
@@ -74,7 +74,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         currency: getCurrency(),
       });
       const { access_token, user: userData } = response.data;
-      await AsyncStorage.setItem('authToken', access_token);
+      await setToken(access_token);
       setUser(userData);
     } catch (error: any) {
       throw new Error(apiErrorMessage(error, t('Nie udało się utworzyć konta. Spróbuj ponownie.')));
@@ -83,7 +83,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const logout = async () => {
     await clearReminders();
-    await AsyncStorage.removeItem('authToken');
+    await clearToken();
     setUser(null);
   };
 
@@ -101,7 +101,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       }
       throw new Error(apiErrorMessage(error, t('Nie udało się usunąć konta. Spróbuj ponownie.')));
     }
-    await AsyncStorage.removeItem('authToken');
+    await clearReminders();
+    await clearToken();
     setUser(null);
   };
 
@@ -127,7 +128,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const refreshUser = React.useCallback(async () => {
     try {
-      const token = await AsyncStorage.getItem('authToken');
+      const token = await getToken();
       if (token) {
         const response = await api.get('/auth/me');
         setUser(response.data);

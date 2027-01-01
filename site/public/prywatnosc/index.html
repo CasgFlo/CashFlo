@@ -24,7 +24,7 @@
   </header>
 
   <main>
-    <span class="label">Obowiązuje od 14 grudnia 2026 · <a href="/privacy" lang="en">English</a></span>
+    <span class="label">Obowiązuje od 1 stycznia 2027 · <a href="/privacy" lang="en">English</a></span>
     <h1 style="margin-top:10px">Polityka prywatności aplikacji Cashflo</h1>
     <p class="lead">Krótko: zbieramy tylko to, czego aplikacja potrzebuje do działania. Nie łączymy się z Twoim bankiem, nie wyświetlamy reklam i nie sprzedajemy danych. Konto możesz usunąć w każdej chwili.</p>
 
@@ -51,7 +51,7 @@
     <h2 id="dane">2. Jakie dane zbieramy</h2>
     <h3>Dane, które podajesz</h3>
     <ul>
-      <li><strong>Konto:</strong> adres e-mail, imię lub nazwa oraz hasło. Hasła nie znamy, przechowujemy tylko jego zaszyfrowany skrót (bcrypt). Zapisujemy też wybrany język i walutę.</li>
+      <li><strong>Konto:</strong> adres e-mail, imię lub nazwa oraz hasło. Hasła nie znamy, przechowujemy tylko jego jednokierunkowy skrót (bcrypt). Zapisujemy też wybrany język i walutę.</li>
       <li><strong>Twoje finanse w aplikacji:</strong> transakcje (kwota, data, kategoria, opis), budżety i limity, cele oszczędnościowe, własne kategorie, stałe płatności, podany przez Ciebie stan konta i dzień wypłaty oraz Twoje odpowiedzi na pytania aplikacji o wydatki (np. czy korzystasz z danej subskrypcji).</li>
       <li><strong>Pytania do doradcy w aplikacji:</strong> odpowiedź liczy nasz serwer z Twoich wpisów. Treści pytań nie zapisujemy i nie wysyłamy do zewnętrznej AI. Zapamiętujemy tylko liczbę pytań w danym dniu i podpowiedzi odłożone na później.</li>
       <li><strong>Zdjęcia paragonów</strong>, jeśli sam je dodasz do wydatku.</li>
@@ -61,8 +61,12 @@
     <h3>Dane zapisywane automatycznie</h3>
     <ul>
       <li>Daty i liczba logowań (ostatnie 100), żeby chronić konto i liczyć, ile osób wraca do aplikacji.</li>
+      <li>Licznik prób logowania, żeby zatrzymać zgadywanie haseł. Zamiast adresu e-mail i IP zapisujemy ich skrót i usuwamy go po najwyżej godzinie od ostatniej serii prób.</li>
       <li>Adres IP i informacje techniczne o zapytaniach w logach serwera, potrzebne do bezpieczeństwa i usuwania błędów.</li>
     </ul>
+    <h3>Dane, które zostają w telefonie</h3>
+    <p>Przypomnienia, ukrywanie kwot i blokada aplikacji działają tylko w Twoim telefonie. Odcisk palca i twarz sprawdza system telefonu. Nie dostajemy tych danych.</p>
+    <p>Dane podajesz dobrowolnie, ale bez adresu e-mail i hasła nie założysz konta.</p>
     <h3>Płatności</h3>
     <p>W aplikacji na telefon Cashflo Pro kupujesz przez Google Play (a w przyszłości App Store). Płatność obsługuje sklep, a zakup potwierdza nam RevenueCat: dostajemy informację o planie i o tym, do kiedy Pro jest opłacone. W wersji przeglądarkowej płatność obsługuje Stripe; zapisujemy wtedy identyfikator klienta i subskrypcji w Stripe, plan oraz datę i kwotę płatności. W żadnym przypadku nie widzimy numeru Twojej karty.</p>
     <h3>Czego nie zbieramy</h3>
@@ -81,6 +85,8 @@
         </tbody>
       </table>
     </div>
+
+    <p>Doradca i podsumowania liczą automatycznie na Twoich wpisach. Nie podejmujemy na tej podstawie decyzji, które wywołują wobec Ciebie skutki prawne.</p>
 
     <h2 id="odbiorcy">4. Komu powierzamy dane</h2>
     <p>Nie sprzedajemy danych i nie przekazujemy ich nikomu do celów marketingowych. Korzystamy z firm, które przechowują lub przetwarzają dane w naszym imieniu:</p>
@@ -114,13 +120,13 @@
       <li>na stronie <a href="/usun-konto">cashflo.cash/usun-konto</a>, bez instalowania aplikacji,</li>
       <li>pisząc z adresu przypisanego do konta na <a class="mono" href="mailto:cashflo2026@gmail.com?subject=Usuni%C4%99cie%20konta">cashflo2026@gmail.com</a>. Usuniemy konto w ciągu 7 dni.</li>
     </ol>
-    <p>Usuwamy konto, transakcje, zdjęcia paragonów, budżety, cele, kategorie, stałe płatności i historię importów. Subskrypcję Pro kupioną przez Stripe anulujemy automatycznie. Subskrypcję kupioną w Google Play lub App Store anulujesz w ustawieniach subskrypcji sklepu, bo usunięcie konta jej nie zatrzymuje. Zostają tylko zapisy płatności bez danych, które pozwalają Cię zidentyfikować (punkt 6).</p>
+    <p>Usuwamy konto, transakcje, zdjęcia paragonów, budżety, cele, kategorie, stałe płatności i historię importów. Subskrypcję Pro kupioną przez Stripe anulujemy automatycznie. Subskrypcję kupioną w Google Play lub App Store anulujesz w ustawieniach subskrypcji sklepu, bo usunięcie konta jej nie zatrzymuje. Usuwamy też historię zakupów w RevenueCat. Zostają tylko zapisy płatności bez danych, które pozwalają Cię zidentyfikować (punkt 6).</p>
 
     <h2 id="prawa">8. Twoje prawa</h2>
     <p>Masz prawo do dostępu do swoich danych, ich poprawienia, usunięcia, ograniczenia przetwarzania i przeniesienia (w Cashflo Pro pobierzesz też sam wszystkie transakcje jako plik Excel). Możesz sprzeciwić się przetwarzaniu opartemu na prawnie uzasadnionym interesie. Napisz na adres z punktu 1, odpowiemy w ciągu miesiąca. Masz też prawo złożyć skargę do Prezesa Urzędu Ochrony Danych Osobowych.</p>
 
     <h2 id="bezpieczenstwo">9. Bezpieczeństwo</h2>
-    <p>Połączenia między aplikacją a serwerem są szyfrowane (HTTPS/TLS). Hasła przechowujemy jako skróty bcrypt. Dostęp do bazy danych ma tylko administrator. Aplikacja jest przeznaczona dla osób pełnoletnich.</p>
+    <p>Połączenia między aplikacją a serwerem są szyfrowane (HTTPS/TLS). Hasła przechowujemy jako skróty bcrypt, a dane logowania w telefonie trzymamy w jego szyfrowanej pamięci. Po wielu błędnych próbach logowanie jest czasowo blokowane. Dostęp do bazy danych ma tylko administrator. Aplikacja jest przeznaczona dla osób pełnoletnich.</p>
 
     <h2 id="strona">10. Strona cashflo.cash</h2>
     <p>Sama strona nie zapisuje Twoich danych i nie używa plików cookies do śledzenia ani reklam. Formularz zapisów dostarcza Tally, a czcionki Google Fonts, więc Twoja przeglądarka łączy się z ich serwerami. Zasady przetwarzania danych z formularza opisujemy pod formularzem na <a href="/#rodo">stronie głównej</a>.</p>

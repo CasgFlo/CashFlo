@@ -67,6 +67,8 @@ jobs:
           fi
       - name: Translations
         run: node scripts/check-translations.js
+      - name: Terms on the website match the app
+        run: node scripts/build-terms.js --check
       - name: Type check
         run: |
           set +e

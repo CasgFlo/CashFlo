@@ -77,6 +77,7 @@ export function apiErrorMessage(error: any, fallback: string): string {
   }
   const detail = error.response?.data?.detail;
   const known: Record<string, string> = {
+    'Too many attempts': t('Za dużo prób. Odczekaj kwadrans i spróbuj ponownie.'),
     'Invalid credentials': t('Nieprawidłowy e-mail lub hasło.'),
     'Email already registered': t('Konto z tym adresem e-mail już istnieje.'),
     'Invalid or expired code': t('Kod jest nieprawidłowy albo wygasł.'),

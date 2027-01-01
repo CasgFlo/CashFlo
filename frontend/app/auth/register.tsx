@@ -9,7 +9,7 @@ import { Button, space } from '../../components/ui';
 import { AuthBrand, createAuthStyles } from '../../components/auth';
 import { t } from '../../utils/i18n';
 
-const MIN_PASSWORD = 6;
+const MIN_PASSWORD = 8;
 
 export default function RegisterScreen() {
   const router = useRouter();

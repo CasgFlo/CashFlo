@@ -119,7 +119,7 @@ const en: Record<string, string> = {
   'Tej operacji nie da się cofnąć': 'This can\'t be undone',
   'Usuniemy konto {email} oraz wszystkie zapisane w nim dane: transakcje, kategorie, budżet i cele oszczędnościowe.': 'We will delete the account {email} and all its data: transactions, categories, budget and savings goals.',
   ' Twoja subskrypcja Pro zostanie anulowana, więc nie pobierzemy kolejnych opłat.': ' Your Pro subscription will be cancelled, so you won\'t be charged again.',
-  ' Subskrypcję kupioną w sklepie anuluj w ustawieniach subskrypcji Google Play lub App Store. Usunięcie konta jej nie anuluje.': ' Cancel a subscription bought in the store in your Google Play or App Store subscription settings. Deleting your account does not cancel it.',
+  ' Subskrypcję kupioną w sklepie anuluj w ustawieniach subskrypcji sklepu. Usunięcie konta jej nie anuluje.': ' Cancel a subscription bought in the store in the store\'s subscription settings. Deleting your account does not cancel it.',
   'Wpisz hasło, aby potwierdzić': 'Enter your password to confirm',
   'Hasło': 'Password',
   'Ukryj hasło': 'Hide password',
@@ -684,6 +684,7 @@ const en: Record<string, string> = {
   'Na resztę potrzeba więcej wpisów': 'The rest needs more entries',
   'Dodaj pierwsze wpisy, a wszystko policzymy': "Add your first entries and we'll work it all out",
   'Kolejne darmowe pytania jutro': 'More free questions tomorrow',
+  'Za dużo prób. Odczekaj kwadrans i spróbuj ponownie.': 'Too many attempts. Wait 15 minutes and try again.',
 };
 
 export default en;

@@ -1,3 +1,5 @@
+> **Wymagania sklepów, iOS i odpowiedzi do formularzy: [SKLEPY.md](SKLEPY.md)** (wersja 1.2.0).
+>
 > Dla testów w Polsce obowiązuje [checklista wersji 1.1.1](BETA-PL.md). Poniżej informacje o konfiguracji. Ceny poza miesięczną ceną w Polsce to propozycje.
 
 # Wydanie Cashflo dla wszystkich (Polska + świat)

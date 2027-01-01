@@ -1,0 +1,7 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "Cashflo takes a photo of a receipt only when you want to attach it to an expense.",
+    "NSPhotoLibraryUsageDescription": "Cashflo opens your photos so you can attach a receipt you choose to an expense.",
+    "NSFaceIDUsageDescription": "Face ID unlocks Cashflo so nobody else can see your finances."
+  }
+}

@@ -1,5 +1,5 @@
 import axios from 'axios';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { clearToken, getToken } from './session';
 import Constants from 'expo-constants';
 
 export const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL || Constants.expoConfig?.extra?.backendUrl;
@@ -22,7 +22,7 @@ export const setUnauthorizedHandler = (handler: (() => void) | null) => {
 // Add token to requests
 api.interceptors.request.use(
   async (config) => {
-    const token = await AsyncStorage.getItem('authToken');
+    const token = await getToken();
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -40,7 +40,7 @@ api.interceptors.response.use(
     const hadToken = !!error.config?.headers?.Authorization;
     if (error.response?.status === 401 && hadToken) {
       // Session expired, password changed or account removed
-      await AsyncStorage.removeItem('authToken');
+      await clearToken();
       onUnauthorized?.();
     }
     return Promise.reject(error);
@@ -52,7 +52,7 @@ api.interceptors.response.use(
  * Errors are shaped like axios errors, so apiErrorMessage() understands them.
  */
 export async function uploadFile<T>(path: string, form: FormData): Promise<T> {
-  const token = await AsyncStorage.getItem('authToken');
+  const token = await getToken();
   let response: Response;
   try {
     response = await fetch(`${BACKEND_URL}/api${path}`, {
@@ -71,7 +71,7 @@ export async function uploadFile<T>(path: string, form: FormData): Promise<T> {
   }
   if (!response.ok) {
     if (response.status === 401 && token) {
-      await AsyncStorage.removeItem('authToken');
+      await clearToken();
       onUnauthorized?.();
     }
     throw { response: { status: response.status, data } };

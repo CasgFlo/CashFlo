@@ -34,8 +34,9 @@ def make_user(client, pro=False):
     r = client.post("/api/auth/register", json={"email": email, "password": "haslo123", "name": "Test"})
     assert r.status_code == 200, r.text
     token = r.json()["access_token"]
-    if pro:
-        client.portal.call(server.db.users.update_one, {"email": email}, {"$set": {"is_pro": True}})
+    # Without Pro means after the free first days
+    change = {"is_pro": True} if pro else {"trial_until": datetime.utcnow() - timedelta(days=1)}
+    client.portal.call(server.db.users.update_one, {"email": email}, {"$set": change})
     return {"Authorization": f"Bearer {token}"}
 
 
@@ -640,3 +641,36 @@ def test_users_cannot_reach_each_others_data(client):
     assert client.get(f"/api/transactions/{tx['id']}", headers=other).status_code == 404
     assert client.get("/api/admin/users", headers=other).status_code == 403
     assert client.get(f"/api/transactions/{tx['id']}", headers=mine).status_code == 200
+
+
+def test_new_account_has_ten_days_of_pro_then_the_free_plan(client, monkeypatch):
+    monkeypatch.setattr(server, "BETA_PRO_UNTIL", None)
+    email = f"test-{uuid.uuid4().hex[:8]}@example.com"
+    r = client.post("/api/auth/register", json={"email": email, "password": "haslo123", "name": "Test"}).json()
+    h = {"Authorization": f"Bearer {r['access_token']}"}
+    me = client.get("/api/auth/me", headers=h).json()
+    assert (me["is_pro"], me["pro_source"]) == (True, "trial")
+    left = datetime.fromisoformat(me["trial_until"].replace("Z", "")) - datetime.utcnow()
+    assert timedelta(days=9, hours=23) < left <= timedelta(days=10)
+    goals = [client.post("/api/goals", headers=h, json={"name": n, "target_amount": 100}).status_code for n in ("A", "B")]
+    assert goals == [200, 200]
+
+    # After the trial: nothing is deleted, but the free limits apply
+    client.portal.call(server.db.users.update_one, {"email": email}, {"$set": {"trial_until": datetime.utcnow() - timedelta(minutes=1)}})
+    me = client.get("/api/auth/me", headers=h).json()
+    assert (me["is_pro"], me["pro_source"]) == (False, None) and me["trial_until"]
+    assert len(client.get("/api/goals", headers=h).json()) == 2
+    assert client.post("/api/goals", headers=h, json={"name": "C", "target_amount": 100}).status_code == 403
+    assert client.post("/api/export/link", headers=h).status_code == 403
+
+    # Paying brings Pro back
+    client.portal.call(server.db.users.update_one, {"email": email}, {"$set": {"store_pro_until": datetime.utcnow() + timedelta(days=30)}})
+    assert client.get("/api/auth/me", headers=h).json()["pro_source"] == "store"
+
+
+def test_trial_starts_after_the_test_period(monkeypatch):
+    now = datetime.utcnow()
+    monkeypatch.setattr(server, "BETA_PRO_UNTIL", now.date() + timedelta(days=3))
+    assert server.trial_end(now).date() == now.date() + timedelta(days=14)
+    monkeypatch.setattr(server, "BETA_PRO_UNTIL", now.date() - timedelta(days=3))
+    assert server.trial_end(now) == now + timedelta(days=10)

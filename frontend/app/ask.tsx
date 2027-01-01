@@ -90,7 +90,7 @@ export default function AskScreen() {
   return (
     <KeyboardAvoidingView style={[styles.screen, { paddingTop: insets.top }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={{ paddingHorizontal: space.lg }}>
-        <ScreenHeader title={t('Zapytaj doradcę')} onBack={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/advisor'))} />
+        <ScreenHeader title={t('Zapytaj asystenta')} onBack={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/advisor'))} />
       </View>
       <ScrollView ref={scroll} style={{ flex: 1 }} contentContainerStyle={styles.thread} keyboardShouldPersistTaps="handled">
         <View style={styles.intro}>

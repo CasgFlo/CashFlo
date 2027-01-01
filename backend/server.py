@@ -111,6 +111,10 @@ def read_date_setting(name: str) -> Optional[date]:
 # Used while the app is in closed testing on Google Play, before in-app purchases exist there.
 BETA_PRO_UNTIL = read_date_setting('BETA_PRO_UNTIL')
 
+# Every new account starts with the full version. No card is asked for and nothing is charged
+# afterwards: the account simply moves to the free plan unless the user buys Pro.
+TRIAL_DAYS = 10
+
 # Free plan limits
 FREE_GOAL_LIMIT = 1
 FREE_CUSTOM_CATEGORY_LIMIT = 3
@@ -189,9 +193,12 @@ class UserResponse(BaseModel):
     is_pro: bool = False
     is_admin: bool = False
     pro_plan: Optional[str] = None
-    # Why Pro is on: "paid" (or granted by an admin), "admin", "beta" (free test period), None when off
+    # Why Pro is on: "paid" (or granted by an admin), "admin", "beta" (free test period),
+    # "trial" (the first days of an account), None when off
     pro_source: Optional[str] = None
     beta_pro_until: Optional[str] = None
+    # End of the free days with the full version; stays set after they have passed
+    trial_until: Optional[datetime] = None
     can_manage_subscription: bool = False
     created_at: datetime
     last_login: Optional[datetime] = None
@@ -470,6 +477,7 @@ def user_to_response(user: dict) -> UserResponse:
         pro_plan=user.get("pro_plan"),
         pro_source=source,
         beta_pro_until=BETA_PRO_UNTIL.isoformat() if source == "beta" else None,
+        trial_until=user.get("trial_until"),
         can_manage_subscription=bool(user.get("stripe_customer_id") and user.get("stripe_subscription_id")),
         created_at=user["created_at"],
         last_login=user.get("last_login"),
@@ -498,7 +506,17 @@ def pro_source(user: dict) -> Optional[str]:
         return "admin"
     if beta_pro_active():
         return "beta"
+    if user.get("trial_until") and user["trial_until"] > datetime.utcnow():
+        return "trial"
     return None
+
+
+def trial_end(now: datetime) -> datetime:
+    """TRIAL_DAYS from now, or from the end of the test period when everyone has Pro anyway."""
+    start = now
+    if beta_pro_active():
+        start = max(now, datetime.combine(BETA_PRO_UNTIL + timedelta(days=1), datetime.min.time()))
+    return start + timedelta(days=TRIAL_DAYS)
 
 
 def is_pro_user(user: dict) -> bool:
@@ -614,6 +632,7 @@ async def register(user_data: UserCreate, request: Request):
         "language": language,
         "currency": currency,
         "is_pro": False,
+        "trial_until": trial_end(now),
         "is_admin": False,
         "created_at": now,
         "last_login": now,
@@ -3205,6 +3224,8 @@ async def create_indexes():
         await db.imports.create_index([("user_id", 1), ("created_at", -1)])
         await db.import_sessions.create_index("created_at", expireAfterSeconds=2 * 3600)
         await db.rate_limits.create_index("until", expireAfterSeconds=0)
+        # Accounts from before the trial existed get it once, counted from the first start of this version
+        await db.users.update_many({"trial_until": {"$exists": False}}, {"$set": {"trial_until": trial_end(datetime.utcnow())}})
         await db.recurring_dismissed.create_index([("user_id", 1), ("key", 1)])
         await db.coach_answers.create_index([("user_id", 1), ("key", 1)], unique=True)
         await db.advisor_dismissed.create_index([("user_id", 1), ("key", 1)], unique=True)

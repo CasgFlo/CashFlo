@@ -11,7 +11,7 @@ import { confirmAction, showMessage } from '../../utils/confirm';
 import { openSubscriptionPortal, planName, ProPlan, STRIPE_PURCHASES_ENABLED } from '../../utils/payments';
 import { apiErrorMessage, isProLimitError } from '../../utils/format';
 import { downloadExcelExport } from '../../utils/export';
-import { promptPro, betaProUntilLabel } from '../../utils/pro';
+import { promptPro, betaProUntilLabel, trialDaysLeft, trialLeftLabel } from '../../utils/pro';
 import { t, LANGUAGES, currencies } from '../../utils/i18n';
 import { usePreferences } from '../../contexts/PreferencesContext';
 import { openStoreSubscriptions } from '../../utils/purchases';
@@ -162,8 +162,11 @@ export default function MoreScreen() {
   const initial = (user?.name || user?.email || '?').trim().charAt(0).toUpperCase();
   const plan = user?.pro_plan as ProPlan | null | undefined;
   const betaUntil = betaProUntilLabel(user);
+  const trialLeft = trialDaysLeft(user);
   const proSubtitle = user?.is_pro
-    ? betaUntil
+    ? trialLeft !== null
+      ? t('{left}, za darmo i bez karty', { left: trialLeftLabel(trialLeft) })
+      : betaUntil
       ? t('Za darmo w testach do {date}', { date: betaUntil })
       : plan === 'lifetime'
       ? t('Aktywne na zawsze')

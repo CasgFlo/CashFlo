@@ -34,7 +34,7 @@ npx expo start
 | Funkcja | Darmowy | Pro |
 | --- | --- | --- |
 | Kwota na dziś i ostrzeżenie przed brakiem pieniędzy | tak | tak |
-| Doradca: kolejne kroki i pytania o własne finanse | 1 krok, 5 pytań dziennie | bez limitu |
+| Asystent: kolejne kroki i pytania o własne finanse | 1 krok, 5 pytań dziennie | bez limitu |
 | Symulacja zakupu, powód wzrostu wydatków w tygodniu | – | tak |
 | Import historii z banku (CSV) i arkuszy Excel (.xlsx) | 1 import (podgląd zawsze) | bez limitu |
 | Stałe płatności i wykrywanie subskrypcji | 3 aktywne | bez limitu |
@@ -45,7 +45,7 @@ npx expo start
 
 Limity są sprawdzane na serwerze (`FREE_*` w `backend/server.py`).
 
-- **Doradca** (`backend/advisor.py`): `GET /api/advisor`, `POST /api/advisor/ask` i `/dismiss`. Stałe reguły liczone na wpisach
+- **Asystent** (`backend/advisor.py`): `GET /api/advisor`, `POST /api/advisor/ask` i `/dismiss`. Stałe reguły liczone na wpisach
   użytkownika, bez zewnętrznej AI i bez porad inwestycyjnych. Treść pytań nie jest zapisywana.
 - **Przypomnienia i blokada** (`frontend/utils/reminders.ts`, `lock.ts`): działają tylko w telefonie, domyślnie wyłączone.
 - **Import** (`backend/importer.py`): rozpoznaje kolumny po nagłówkach (mBank, ING, PKO BP, Pekao, Millennium,
@@ -102,6 +102,7 @@ Uwaga: przed publikacją w App Store sprzedaż Pro na iPhonie trzeba dostosować
 - Paczkę do Sklepu Play (AAB) buduje profil `production` w `eas.json`. Ma ustawione `EXPO_PUBLIC_STORE=play`,
   więc ukrywa zakup Pro przez Stripe i zarządzanie subskrypcją (Google wymaga swoich płatności w aplikacji).
   Przy każdej nowej paczce podnieś `android.versionCode` w `app.json`.
+- Okres próbny: każde nowe konto ma Pro przez 10 dni od rejestracji (`TRIAL_DAYS` w `backend/server.py`), bez karty. Potem działa plan darmowy albo kupione Pro. Starsze konta dostają te 10 dni raz, przy pierwszym uruchomieniu nowej wersji serwera; przy włączonym `BETA_PRO_UNTIL` liczą się po jego zakończeniu.
 - Okres testów: `BETA_PRO_UNTIL=2026-12-31` na serwerze daje wszystkim Pro za darmo do tego dnia włącznie
   (`pro_source: "beta"` w `/api/auth/me`). Usuń zmienną, gdy będą płatności w Sklepie Play.
 - Wymagane adresy: polityka prywatności `https://cashflo.cash/prywatnosc`,

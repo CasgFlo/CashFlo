@@ -58,7 +58,7 @@ export default function RegisterScreen() {
       >
         <AuthBrand colors={colors} />
         <Text style={styles.title}>{t('Załóż konto')}</Text>
-        <Text style={styles.subtitle}>{t('Zobacz, dokąd idą Twoje pieniądze. Zajmie to minutę.')}</Text>
+        <Text style={styles.subtitle}>{t('Przez 10 dni masz wszystkie funkcje za darmo. Bez karty.')}</Text>
 
         <Text style={styles.label}>{t('Imię')}</Text>
         <View style={styles.inputBox}>

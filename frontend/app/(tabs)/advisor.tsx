@@ -54,11 +54,11 @@ export default function AdvisorScreen() {
           <RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} tintColor={colors.primary} colors={[colors.primary]} />
         }
       >
-        <LargeTitle title={t('Doradca')} subtitle={t('Liczy tylko na Twoich danych')} />
+        <LargeTitle title={t('Asystent')} subtitle={t('Liczy tylko na Twoich danych')} />
 
         {!data ? (
           failed ? (
-            <EmptyState icon="cloud-offline-outline" title={t('Nie udało się wczytać doradcy')} text={t('Przeciągnij w dół, aby spróbować ponownie.')} />
+            <EmptyState icon="cloud-offline-outline" title={t('Nie udało się wczytać asystenta')} text={t('Przeciągnij w dół, aby spróbować ponownie.')} />
           ) : (
             <ActivityIndicator style={{ marginTop: space.xxl }} color={colors.primaryText} />
           )
@@ -87,7 +87,7 @@ export default function AdvisorScreen() {
             {data.locked_count > 0 ? (
               <LockedCard
                 title={plural(data.locked_count, ['Jeszcze {n} krok dla Ciebie', 'Jeszcze {n} kroki dla Ciebie', 'Jeszcze {n} kroków dla Ciebie'], ['{n} more step for you', '{n} more steps for you'])}
-                text={t('W Cashflo Pro doradca pokazuje całą listę i odpowiada na pytania bez limitu.')}
+                text={t('W Cashflo Pro asystent pokazuje całą listę i odpowiada na pytania bez limitu.')}
                 onPress={() => router.push('/pro/upgrade')}
               />
             ) : null}

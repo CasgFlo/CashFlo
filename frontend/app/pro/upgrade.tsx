@@ -18,7 +18,7 @@ import {
   purchaseErrorMessage,
 } from '../../utils/purchases';
 import { apiErrorMessage } from '../../utils/format';
-import { proFeatures, betaProUntilLabel } from '../../utils/pro';
+import { proFeatures, betaProUntilLabel, trialDaysLeft, trialEnded, trialLeftLabel } from '../../utils/pro';
 import { showMessage } from '../../utils/confirm';
 import { t } from '../../utils/i18n';
 
@@ -74,11 +74,15 @@ export default function ProUpgradeScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const styles = createStyles(colors);
+  // During the free days the plans are already for sale
+  const trialLeft = trialDaysLeft(user);
+  const hasPro = !!user?.is_pro && trialLeft === null;
+  const ended = trialEnded(user);
   const canBuy = STORE_PURCHASES_ENABLED || STRIPE_PURCHASES_ENABLED;
   const plan = plans.find((p) => p.id === selectedId) || plans[0];
 
   useEffect(() => {
-    if (!STORE_PURCHASES_ENABLED || user?.is_pro) return;
+    if (!STORE_PURCHASES_ENABLED || hasPro) return;
     loadStorePlans()
       .then((found) => {
         setPlans(storeOptions(found));
@@ -89,7 +93,7 @@ export default function ProUpgradeScreen() {
         setError(t('Nie udało się pobrać cen ze sklepu. Sprawdź internet i spróbuj ponownie.'));
       })
       .finally(() => setPlansLoading(false));
-  }, [user?.is_pro]);
+  }, [hasPro]);
 
   const handlePurchase = async () => {
     if (!plan) return;
@@ -162,7 +166,7 @@ export default function ProUpgradeScreen() {
     </Card>
   );
 
-  if (user?.is_pro) {
+  if (user && hasPro) {
     const proPlan = user.pro_plan as ProPlan | null | undefined;
     const betaUntil = betaProUntilLabel(user);
     const canManage = user.pro_source === 'store' || (STRIPE_PURCHASES_ENABLED && user.can_manage_subscription);
@@ -211,8 +215,16 @@ export default function ProUpgradeScreen() {
           <View style={styles.heroIcon}>
             <Ionicons name="star" size={28} color={colors.onAccent} />
           </View>
-          <Text style={styles.heroTitle}>{t('Pełna kontrola nad pieniędzmi')}</Text>
-          <Text style={styles.heroText}>{t('Mniej wpisywania, więcej odpowiedzi na pytanie: gdzie znikają moje pieniądze?')}</Text>
+          <Text style={styles.heroTitle}>
+            {trialLeft !== null ? trialLeftLabel(trialLeft) : ended ? t('Twoje 10 dni Pro minęło') : t('Pełna kontrola nad pieniędzmi')}
+          </Text>
+          <Text style={styles.heroText}>
+            {trialLeft !== null
+              ? t('Masz teraz wszystkie funkcje za darmo. Potem konto przejdzie na plan darmowy, chyba że wybierzesz Pro. Nic nie pobierze się samo.')
+              : ended
+              ? t('Masz teraz plan darmowy. Twoje dane zostały, a funkcje Pro wrócą od razu po zakupie.')
+              : t('Mniej wpisywania, więcej odpowiedzi na pytanie: gdzie znikają moje pieniądze?')}
+          </Text>
         </View>
 
         <Card>
@@ -230,7 +242,7 @@ export default function ProUpgradeScreen() {
           <Card style={styles.guarantee}>
             <Ionicons name="time-outline" size={22} color={colors.primaryText} />
             <Text style={styles.guaranteeText}>
-              {t('Zakup Pro w aplikacji pojawi się wkrótce. Dopóki go nie ma, korzystasz z wersji darmowej bez żadnych opłat.')}
+              {t('Zakup Pro w aplikacji pojawi się wkrótce.')}
             </Text>
           </Card>
         ) : (
@@ -300,6 +312,10 @@ export default function ProUpgradeScreen() {
               </TouchableOpacity>
             ) : null}
 
+            {trialLeft !== null ? (
+              <Text style={styles.note}>{t('Jeśli kupisz teraz, płatność zacznie się dziś, a nie po darmowych dniach.')}</Text>
+            ) : null}
+
             <View style={styles.legalRow}>
               <Text style={styles.legalText}>{t('Kupując, akceptujesz')} </Text>
               <TouchableOpacity onPress={() => router.push('/terms')}>
@@ -312,6 +328,7 @@ export default function ProUpgradeScreen() {
             </View>
           </>
         )}
+        {ended ? <Button title={t('Zostaję przy planie darmowym')} variant="ghost" onPress={() => router.back()} style={{ marginTop: space.md }} /> : null}
       </ScrollView>
     </View>
   );

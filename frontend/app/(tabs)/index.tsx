@@ -16,12 +16,14 @@ import { brandText } from '../../components/brand';
 import { CountUp, Rise } from '../../components/motion';
 import { StepRow } from '../../components/Advisor';
 import { advisorUrl, planUrl } from '../../utils/plan';
-import { hasEntryToday, planReminders } from '../../utils/reminders';
+import { markTrialEndSeen, trialDaysLeft, trialEnded, trialLeftLabel, wasTrialEndSeen } from '../../utils/pro';
+import { ReminderPrompt } from '../../components/ReminderPrompt';
+import { hasEntryToday, planReminders, reminderPromptDue } from '../../utils/reminders';
 import { budgetTone } from '../../utils/budget';
 import { capitalizeFirst, formatCurrency, formatDayLabel, formatDueDate, parseServerDate } from '../../utils/format';
 import { makeCategoryLookup } from '../../utils/categories';
 import { Card, SectionHeader, ProgressBar, TransactionRow, EmptyState, Button, LetterBubble, tabular, space, radius } from '../../components/ui';
-import { t, dateLocale, maskAmounts } from '../../utils/i18n';
+import { t, dateLocale, maskAmounts, plural } from '../../utils/i18n';
 
 // The summary of last month is offered on the home screen during the first days of a new month
 const SUMMARY_DAYS = 10;
@@ -32,7 +34,7 @@ let introPlayed = false;
 export default function DashboardScreen() {
   const router = useRouter();
   const { colors } = useTheme();
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const { amountsHidden, setAmountsHidden } = usePreferences();
   const insets = useSafeAreaInsets();
   const [loading, setLoading] = useState(true);
@@ -48,6 +50,7 @@ export default function DashboardScreen() {
   const [upcoming, setUpcoming] = useState<RecurringPayment[]>([]);
   const [coach, setCoach] = useState<CoachOverview | null>(null);
   const [plan, setPlan] = useState<PlanOverview | null>(null);
+  const [askReminder, setAskReminder] = useState(false);
   const [step, setStep] = useState<AdvisorStep | null>(null);
 
   const styles = createStyles(colors);
@@ -62,6 +65,21 @@ export default function DashboardScreen() {
     const timer = setTimeout(() => setSlow(true), 700);
     return () => clearTimeout(timer);
   }, [loading]);
+
+  // The free days with Pro can end while the app is open
+  useEffect(() => {
+    if (!user) return;
+    if (user.pro_source === 'trial' && user.trial_until && parseServerDate(user.trial_until).getTime() <= Date.now()) {
+      refreshUser();
+    } else if (trialEnded(user)) {
+      // Said once, with the choice between the plans; later it waits in Więcej
+      wasTrialEndSeen(user.id).then((seen) => {
+        if (seen) return;
+        markTrialEndSeen(user.id);
+        router.push('/pro/upgrade');
+      });
+    }
+  }, [user, stats]);
 
   // Refresh data when screen comes into focus
   useFocusEffect(
@@ -123,6 +141,7 @@ export default function DashboardScreen() {
       setCoach(coachRes.status === 'fulfilled' ? coachRes.value.data : null);
       if (recurringRes.status === 'fulfilled') {
         planReminders(recurringRes.value.data.items, hasEntryToday(transactionsRes.data));
+        setAskReminder(await reminderPromptDue(transactionsRes.data));
         const weekAhead = Date.now() + 7 * 86400000;
         setUpcoming(
           (recurringRes.value.data.items as RecurringPayment[])
@@ -150,6 +169,7 @@ export default function DashboardScreen() {
     loadDashboardData();
   };
 
+  const trialLeft = trialDaysLeft(user);
   const greeting = (
     <View style={styles.greetingRow}>
       <View style={{ flex: 1 }}>
@@ -167,10 +187,18 @@ export default function DashboardScreen() {
         <Ionicons name={amountsHidden ? 'eye-off-outline' : 'eye-outline'} size={22} color={colors.textSecondary} />
       </TouchableOpacity>
       {user?.is_pro ? (
-        <View style={styles.proPill}>
+        <TouchableOpacity
+          style={styles.proPill}
+          onPress={() => router.push('/pro/upgrade')}
+          disabled={trialLeft === null}
+          hitSlop={{ top: 10, bottom: 10, left: 4, right: 10 }}
+          accessibilityLabel={trialLeft !== null ? trialLeftLabel(trialLeft) : 'Cashflo Pro'}
+        >
           <Ionicons name="star" size={12} color={colors.onAccent} />
-          <Text style={styles.proPillText}>PRO</Text>
-        </View>
+          <Text style={styles.proPillText}>
+            {trialLeft !== null ? plural(trialLeft, ['PRO · {n} dzień', 'PRO · {n} dni', 'PRO · {n} dni'], ['PRO · {n} day', 'PRO · {n} days']) : 'PRO'}
+          </Text>
+        </TouchableOpacity>
       ) : null}
     </View>
   );
@@ -202,12 +230,13 @@ export default function DashboardScreen() {
   const budgetLeft = budget ? budget.monthly_limit - budget.current_month_spending : 0;
   const budgetColor = budgetTone(budgetUsed, colors);
 
-  // One thing to know or do, the most pressing first. The rest waits in Doradca and Analizy.
+  // One thing to know or do, the most pressing first. The rest waits in Asystent and Analizy.
   const notice = plan?.plan ? planNotice(plan.plan) : null;
   const pressing = notice === 'runs_out' || notice === 'over_budget' || notice === 'stale';
-  const tip: 'setup' | 'plan' | 'summary' | 'question' | 'advisor' | null =
-    plan && !plan.plan ? 'setup'
-    : pressing ? 'plan'
+  const tip: 'setup' | 'reminder' | 'plan' | 'summary' | 'question' | 'advisor' | null =
+    pressing ? 'plan'
+    : askReminder ? 'reminder'
+    : plan && !plan.plan ? 'setup'
     : lastMonth ? 'summary'
     : coach?.questions.length ? 'question'
     : step ? 'advisor'
@@ -269,11 +298,12 @@ export default function DashboardScreen() {
 
         <Rise order={1} enabled={intro}>
         {tip === 'setup' ? <PlanPrompt /> : null}
+        {tip === 'reminder' ? <ReminderPrompt onDone={() => setAskReminder(false)} /> : null}
         {tip === 'plan' && plan?.plan ? <PlanNotice plan={plan.plan} /> : null}
         {tip === 'question' ? <CoachSection coach={coach} onChange={setCoach} questionOnly /> : null}
         {tip === 'advisor' && step ? (
           <Card style={styles.advisor}>
-            <StepRow step={step} onChange={loadDashboardData} from={t('Doradca')} />
+            <StepRow step={step} onChange={loadDashboardData} from={t('Asystent')} />
           </Card>
         ) : null}
         {/* Last month's summary, in the first days of a new month */}

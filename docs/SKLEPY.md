@@ -4,7 +4,7 @@ Stan na 1 stycznia 2027. To lista praktyczna, nie opinia prawna.
 
 ## Zanim cokolwiek wyślesz
 
-1. **Typ konta wydawcy.** Google wymaga konta organizacji od aplikacji z usługami finansowymi i zalicza do nich także spersonalizowane porady. Apple pisze, że aplikacje do zarządzania pieniędzmi powinna zgłaszać instytucja, która świadczy takie usługi, a branże regulowane: podmiot prawny, nie osoba prywatna. Budżetu domowego zwykle się tak nie traktuje, ale zakładka „Doradca” zwiększa ryzyko odrzucenia. Możliwości:
+1. **Typ konta wydawcy.** Google wymaga konta organizacji od aplikacji z usługami finansowymi i zalicza do nich także spersonalizowane porady. Apple pisze, że aplikacje do zarządzania pieniędzmi powinna zgłaszać instytucja, która świadczy takie usługi, a branże regulowane: podmiot prawny, nie osoba prywatna. Budżetu domowego zwykle się tak nie traktuje, ale zakładka „Asystent” zwiększa ryzyko odrzucenia. Możliwości:
    - firma i konta organizacji (numer D-U-N-S jest bezpłatny). Apple nie przyjmuje jednoosobowej działalności jako organizacji, tylko jako konto indywidualne,
    - łagodniejsza nazwa, np. „Asystent”. Funkcje zostają, a w deklaracji nadal opisujemy je zgodnie z prawdą.
 2. **Dane usługodawcy.** Regulamin i polityka muszą zawierać adres usługodawcy (oraz NIP i nazwę firmy, jeśli jest). Dopisz je w `frontend/locales/legal.ts` i w obu politykach na stronie, potem `node scripts/build-terms.js`. Apple wymaga w UE statusu przedsiębiorcy (DSA) i pokazuje adres, telefon i e-mail.
@@ -12,9 +12,20 @@ Stan na 1 stycznia 2027. To lista praktyczna, nie opinia prawna.
 4. **Konto dla recenzenta.** Załóż je w aplikacji, wpisz przykładowe dane i nadaj Pro. Login i hasło podaj tylko w panelach sklepów.
 5. **Serwer przed aplikacją.** Najpierw wdrożenie `api` i `www`, potem sprawdzenie `/api/health`, `/regulamin`, `/terms`, `/privacy` i `/delete-account`.
 
-## iPhone: wersja testowa
+## iPhone: test za darmo, tylko u siebie (Expo Go)
 
-Potrzebne jest płatne konto Apple Developer (99 USD rocznie). Bez niego Apple nie pozwala rozdać aplikacji na iPhone'y.
+Bez konta Apple Developer. Działa, dopóki aplikacja jest na Expo SDK 54: nowszych wersji Expo Go z App Store nie otwiera. Komputer musi być włączony.
+
+1. Na iPhonie zainstaluj **Expo Go** z App Store i zaloguj się na konto Expo.
+2. Na komputerze, na gałęzi `odswiezenie`, w folderze `frontend`: zainstaluj pakiety i utwórz `.env` z `EXPO_PUBLIC_BACKEND_URL` (README, część o uruchomieniu).
+3. `npx expo login` (to samo konto), potem `npx expo start --go`.
+4. iPhone w tej samej sieci Wi-Fi: zeskanuj kod aparatem. Gdy się nie łączy, użyj `npx expo start --go --tunnel`.
+
+W Expo Go nie sprawdzisz zakupów, ikony, ekranu startowego ani Face ID (blokada poprosi o kod). Serwer musi być w wersji 1.2.0, inaczej Asystent i okres próbny nie zadziałają.
+
+## iPhone: wersja testowa dla innych (TestFlight)
+
+Potrzebne jest płatne konto Apple Developer (99 USD rocznie).
 
 1. Zapisz się na developer.apple.com/programs/enroll.
 2. W App Store Connect utwórz aplikację: nazwa niżej, pakiet `cash.cashflo.mobile`, język główny polski.

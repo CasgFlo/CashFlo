@@ -21,7 +21,7 @@ Co jest gotowe w kodzie, a co trzeba kliknąć w panelach. Kolejność ma znacze
 
 ## Hasło i opis po polsku
 
-W sklepie reklamujemy Cashflo jako **asystenta budżetu**. Od wersji 1.2.0 w aplikacji jest zakładka „Doradca”, więc w deklaracji funkcji finansowych Google Play trzeba zaznaczyć także „Financial advice” (doradztwo finansowe) i opisać ją zgodnie z prawdą: automatyczne wyliczenia z wpisów użytkownika, bez porad inwestycyjnych.
+W sklepie reklamujemy Cashflo jako **asystenta budżetu**. Od wersji 1.2.0 w aplikacji jest zakładka „Asystent”, więc w deklaracji funkcji finansowych Google Play trzeba zaznaczyć także „Financial advice” (doradztwo finansowe) i opisać ją zgodnie z prawdą: automatyczne wyliczenia z wpisów użytkownika, bez porad inwestycyjnych.
 
 **Nazwa (30 znaków):** Cashflo: asystent budżetu
 
@@ -51,7 +51,7 @@ Najpierw musi być wgrana wersja aplikacji z RevenueCat (versionCode 5 albo nows
 1. **Zarabianie → Produkty → Subskrypcje → Utwórz**: identyfikator `cashflo_pro`, nazwa „Cashflo Pro”.
 2. Dwa abonamenty podstawowe (automatyczne odnawianie):
    - `monthly`, okres 1 miesiąc,
-   - `yearly`, okres 1 rok, z ofertą: bezpłatny okres próbny 7 dni dla nowych klientów.
+   - `yearly`, okres 1 rok. **Bez** okresu próbnego w sklepie: 10 dni Pro daje już sama aplikacja od rejestracji, a dwa okresy pod rząd myliłyby klientów.
 3. Ceny (Play przeliczy resztę krajów, potem można poprawić):
    - Polska: 19,99 zł miesięcznie, cena roczna do decyzji,
    - strefa euro: 7,99 € / 59,99 €,
@@ -98,6 +98,6 @@ Cashflo tells you how much you can spend today, without bank logins or spreadshe
 • Your currency and your language: English or Polish, pounds, euros, dollars, złoty and more.
 • Private by design. Cashflo never connects to your bank account, shows no ads and doesn't sell your data.
 
-Cashflo is free to use. Cashflo Pro unlocks unlimited imports, the full monthly summary, category limits, Excel export, unlimited goals and more questions about your spending. Pro is a monthly or yearly subscription with a free trial on the yearly plan; cancel anytime in Google Play.
+Cashflo is free to use. Cashflo Pro unlocks unlimited imports, the full monthly summary, category limits, Excel export, unlimited goals and more questions about your spending. Pro is a monthly or yearly subscription and every new account gets 10 days of Pro free, no card needed; cancel anytime in Google Play.
 
 Questions? cashflo2026@gmail.com

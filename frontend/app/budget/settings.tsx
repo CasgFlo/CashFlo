@@ -119,8 +119,8 @@ export default function BudgetSettingsScreen() {
             <Ionicons name="compass" size={22} color={colors.primaryText} />
             <Text style={styles.adviceText}>
               {suggested.category && isPro
-                ? t('Doradca wpisał limit dla kategorii „{name}”. Sprawdź go i zapisz.', { name: suggested.category })
-                : t('Doradca wpisał kwotę na podstawie Twoich wydatków. Sprawdź ją i zapisz.')}
+                ? t('Asystent wpisał limit dla kategorii „{name}”. Sprawdź go i zapisz.', { name: suggested.category })
+                : t('Asystent wpisał kwotę na podstawie Twoich wydatków. Sprawdź ją i zapisz.')}
             </Text>
           </Card>
         ) : null}

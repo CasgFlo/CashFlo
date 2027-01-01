@@ -170,7 +170,7 @@ export function AskBar({ questions }: { questions: string[] }) {
       {questions.length > 0 ? (
         <Questions questions={questions} onPick={(q) => router.push({ pathname: '/ask', params: { q } })} />
       ) : null}
-      <TouchableOpacity style={styles.ask} onPress={() => router.push('/ask')} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel={t('Zapytaj doradcę')}>
+      <TouchableOpacity style={styles.ask} onPress={() => router.push('/ask')} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel={t('Zapytaj asystenta')}>
         <Ionicons name="chatbubble-ellipses" size={20} color={colors.primaryText} />
         <Text style={styles.askText} numberOfLines={1}>{t('Zapytaj o swoje pieniądze')}</Text>
         <View style={styles.askGo}>

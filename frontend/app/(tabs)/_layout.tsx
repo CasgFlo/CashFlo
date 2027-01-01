@@ -55,7 +55,7 @@ export default function TabLayout() {
       />
       <Tabs.Screen
         name="advisor"
-        options={{ title: t('Doradca'), tabBarIcon: tabIcon('compass', 'compass-outline') }}
+        options={{ title: t('Asystent'), tabBarIcon: tabIcon('compass', 'compass-outline') }}
       />
       <Tabs.Screen
         name="stats"

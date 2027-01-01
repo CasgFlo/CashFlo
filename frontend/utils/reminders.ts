@@ -16,6 +16,7 @@ export interface ReminderSettings {
 export const REMINDERS_AVAILABLE = Platform.OS !== 'web';
 const KEY = 'reminders';
 const PLANNED_KEY = 'remindersPlanned';
+const PROMPT_KEY = 'reminderPromptDone';
 const CHANNEL = 'reminders';
 const MAX_BILLS = 20;
 // Planned ahead for two weeks and again at every visit, so an abandoned app goes quiet on its own
@@ -36,6 +37,14 @@ export async function getReminders(): Promise<ReminderSettings> {
 /** Whether the user typed anything in today; bills that add themselves don't count. */
 export const hasEntryToday = (recent: Transaction[]) =>
   recent.some((tx) => !tx.recurring_id && parseServerDate(tx.date).toDateString() === new Date().toDateString());
+
+/** Offer the evening reminder once: after the first entry the user typed in, if it was never set up. */
+export async function reminderPromptDue(recent: Transaction[]): Promise<boolean> {
+  if (!REMINDERS_AVAILABLE || !recent.some((tx) => !tx.recurring_id)) return false;
+  const [settings, done] = await Promise.all([AsyncStorage.getItem(KEY), AsyncStorage.getItem(PROMPT_KEY)]).catch(() => ['x', 'x']);
+  return settings === null && done === null;
+}
+export const closeReminderPrompt = () => AsyncStorage.setItem(PROMPT_KEY, '1').catch(() => {});
 
 /** Asks for permission when a reminder is switched on; returns false when the user says no. */
 export async function saveReminders(next: ReminderSettings, bills: RecurringPayment[], addedToday: boolean): Promise<boolean> {

@@ -1,556 +1,220 @@
 <!doctype html>
+<!-- Plik składa site/build.py z site/src. Nie edytuj go ręcznie. -->
 <html lang="pl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Cashflo – zobacz, dokąd idą twoje pieniądze</title>
-<meta name="description" content="Cashflo to prosta aplikacja do wydatków. Zobacz, na co wydajesz najwięcej i gdzie da się odłożyć więcej. Zapisz się na wczesny dostęp.">
+<title>CashFlo – aplikacja do budżetu domowego i kalkulator do wypłaty</title>
+<meta name="description" content="Sprawdź, ile możesz wydać dziennie, żeby wystarczyło do wypłaty. Darmowy kalkulator i aplikacja CashFlo do kontrolowania codziennych wydatków.">
+<link rel="canonical" href="https://cashflo.cash/">
 <meta property="og:type" content="website">
+<meta property="og:site_name" content="CashFlo">
 <meta property="og:url" content="https://cashflo.cash/">
-<meta property="og:title" content="Cashflo – zobacz, dokąd idą twoje pieniądze">
-<meta property="og:description" content="Prosta aplikacja do wydatków. Zapisz się na wczesny dostęp i pomóż nam ją dopracować.">
+<meta property="og:title" content="CashFlo – aplikacja do budżetu domowego i kalkulator do wypłaty">
+<meta property="og:description" content="Sprawdź, ile możesz wydać dziennie, żeby wystarczyło do wypłaty. Darmowy kalkulator i aplikacja CashFlo do kontrolowania codziennych wydatków.">
+<meta property="og:image" content="https://cashflo.cash/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 <meta property="og:locale" content="pl_PL">
-<meta name="theme-color" content="#0D6A54">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0d6a54">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Onest:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
-<style>
-*, *::before, *::after { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
-body { margin: 0; }
-img { max-width: 100%; }
-[hidden] { display: none !important; }
-
-/* Layout: wyciąg z markerem. Tekst po lewej, paragon miesiąca po prawej; niżej kolejne sekcje jak pozycje na wyciągu. */
-:root {
-  --paper: #F3F5F1;
-  --surface: #FFFFFF;
-  --ink: #15201B;
-  --muted: #55635C;
-  --line: #D3DCD6;
-  --accent: #0D6A54;
-  --accent-ink: #FFFFFF;
-  --marker: #F5C344;
-  --marker-ink: #15201B;
-  --receipt: #FFFFFF;
-  --shadow: rgba(21, 32, 27, 0.14);
-
-  --display: "Bricolage Grotesque", "Arial Narrow", system-ui, sans-serif;
-  --body: "Onest", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-  color-scheme: light;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --paper: #0E1412;
-    --surface: #161E1B;
-    --ink: #E5ECE8;
-    --muted: #9BA9A2;
-    --line: #2A3531;
-    --accent: #45C39F;
-    --accent-ink: #0A1310;
-    --marker: #E3B23A;
-    --marker-ink: #15201B;
-    --receipt: #1B2420;
-    --shadow: rgba(0, 0, 0, 0.5);
-    color-scheme: dark;
-  }
-}
-:root[data-theme="dark"] {
-  --paper: #0E1412;
-  --surface: #161E1B;
-  --ink: #E5ECE8;
-  --muted: #9BA9A2;
-  --line: #2A3531;
-  --accent: #45C39F;
-  --accent-ink: #0A1310;
-  --marker: #E3B23A;
-  --marker-ink: #15201B;
-  --receipt: #1B2420;
-  --shadow: rgba(0, 0, 0, 0.5);
-  color-scheme: dark;
-}
-
-body {
-  background: var(--paper);
-  color: var(--ink);
-  font: 400 1.0625rem/1.6 var(--body);
-  -webkit-font-smoothing: antialiased;
-}
-.page {
-  padding-left: max(16px, env(safe-area-inset-left, 0px));
-  padding-right: max(16px, env(safe-area-inset-right, 0px));
-  padding-top: max(20px, env(safe-area-inset-top, 0px));
-  padding-bottom: max(40px, env(safe-area-inset-bottom, 0px));
-}
-.wrap {
-  max-width: 1120px;
-  margin-inline: auto;
-  display: grid;
-  gap: clamp(64px, 10vw, 112px);
-}
-
-h1, h2, h3 { font-family: var(--display); margin: 0; text-wrap: balance; }
-h1 { font-size: clamp(2.5rem, 6.4vw, 4.4rem); line-height: 1.02; font-weight: 800; letter-spacing: -0.02em; }
-h2 { font-size: clamp(1.75rem, 3.6vw, 2.5rem); line-height: 1.1; font-weight: 800; letter-spacing: -0.01em; }
-h3 { font-size: 1.25rem; line-height: 1.25; font-weight: 600; }
-p { margin: 0; max-width: 62ch; }
-a { color: inherit; }
-
-.label {
-  font: 500 0.75rem/1.4 var(--mono);
-  text-transform: uppercase;
-  letter-spacing: 0.09em;
-  color: var(--muted);
-}
-
-/* Marker */
-mark {
-  color: var(--marker-ink);
-  background: linear-gradient(transparent 12%, var(--marker) 12%, var(--marker) 88%, transparent 88%) no-repeat 0 0 / 100% 100%;
-  padding-inline: 0.08em;
-  margin-inline: -0.04em;
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
-}
-.hero mark { animation: sweep 900ms 250ms cubic-bezier(.3,.7,.2,1) both; }
-@keyframes sweep { from { background-size: 0% 100%; } }
-
-/* Buttons */
-.cta {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  background: var(--accent);
-  color: var(--accent-ink);
-  font: 600 1.0625rem/1 var(--body);
-  text-decoration: none;
-  padding: 17px 24px;
-  border-radius: 10px;
-  transition: transform 150ms ease, filter 150ms ease;
-}
-.cta:hover { filter: brightness(1.08); transform: translateY(-1px); }
-.cta svg { width: 18px; height: 18px; flex: none; }
-a:focus-visible, .cta:focus-visible {
-  outline: 3px solid var(--marker);
-  outline-offset: 3px;
-  border-radius: 10px;
-}
-.textlink {
-  color: var(--ink);
-  font-weight: 500;
-  text-decoration: underline;
-  text-decoration-color: var(--marker);
-  text-decoration-thickness: 3px;
-  text-underline-offset: 5px;
-}
-
-/* Header */
-.top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16px;
-  max-width: 1120px;
-  margin: 0 auto clamp(40px, 7vw, 72px);
-}
-.brand {
-  font: 800 1.5rem/1 var(--display);
-  letter-spacing: -0.02em;
-  text-decoration: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-.brand .dot {
-  width: 12px; height: 12px; border-radius: 50%;
-  background: var(--marker);
-  box-shadow: 0 0 0 3px var(--accent);
-}
-.top .textlink { font-size: 0.95rem; }
-
-/* Hero */
-.hero {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 48px;
-  align-items: center;
-}
-.hero-text { display: grid; gap: 22px; min-width: 0; }
-.hero-text .lead { font-size: 1.1875rem; color: var(--muted); }
-.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px; padding-top: 6px; }
-.fine { font-size: 0.875rem; color: var(--muted); }
-
-@media (min-width: 880px) {
-  .hero { grid-template-columns: 1.15fr 0.85fr; gap: 64px; }
-}
-
-/* Receipt */
-.receipt-wrap {
-  filter: drop-shadow(0 18px 28px var(--shadow));
-  justify-self: center;
-  width: 100%;
-  max-width: 400px;
-  transform: rotate(1.2deg);
-}
-.receipt {
-  background: var(--receipt);
-  padding: 26px 24px 34px;
-  font-family: var(--mono);
-  font-size: 0.8125rem;
-  line-height: 1.5;
-  -webkit-mask: radial-gradient(circle 7px at 50% 100%, transparent 96%, #000 100%) 50% 0 / 16px 100% repeat-x;
-          mask: radial-gradient(circle 7px at 50% 100%, transparent 96%, #000 100%) 50% 0 / 16px 100% repeat-x;
-}
-.receipt header { text-align: center; display: grid; gap: 2px; padding-bottom: 14px; border-bottom: 1.5px dashed var(--line); }
-.receipt header strong { font-weight: 600; font-size: 0.9375rem; letter-spacing: 0.06em; }
-.receipt header span { color: var(--muted); }
-.receipt .sample {
-  justify-self: center;
-  margin-top: 8px;
-  font-size: 0.6875rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: 2px 10px;
-  color: var(--muted);
-}
-.receipt ul { list-style: none; margin: 0; padding: 14px 0; display: grid; gap: 6px; border-bottom: 1.5px dashed var(--line); }
-.receipt li { display: flex; align-items: baseline; gap: 6px; }
-.receipt li span { min-width: 0; }
-.receipt li i { flex: 1; min-width: 12px; border-bottom: 1.5px dotted var(--muted); opacity: 0.55; transform: translateY(-4px); }
-.receipt li b { font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.receipt li.leak { margin-inline: -6px; padding-inline: 6px; color: var(--marker-ink); background: var(--marker); border-radius: 2px; }
-.receipt li.leak i { border-color: var(--marker-ink); }
-.receipt .total { display: flex; justify-content: space-between; gap: 12px; padding-top: 12px; font-weight: 600; font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
-.receipt .note { margin-top: 16px; font-size: 0.8125rem; color: var(--muted); display: grid; gap: 4px; }
-.receipt .note strong { color: var(--ink); font-weight: 600; }
-
-/* Section heads */
-.section-head { display: grid; gap: 14px; max-width: 760px; }
-.section-head p { color: var(--muted); }
-
-/* Who */
-.who { display: grid; gap: 36px; }
-.who-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
-  gap: 0;
-  border-top: 2px solid var(--ink);
-}
-.who-item {
-  display: grid;
-  gap: 10px;
-  align-content: start;
-  padding: 22px 24px 26px 0;
-  border-bottom: 1px solid var(--line);
-  min-width: 0;
-}
-.who-item p { color: var(--muted); }
-@media (min-width: 900px) {
-  .who-item { border-bottom: 0; padding-right: 28px; }
-  .who-item + .who-item { border-left: 1px solid var(--line); padding-left: 28px; }
-}
-
-/* Sheet */
-.sheet {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 40px;
-  align-items: center;
-}
-@media (min-width: 900px) {
-  .sheet { grid-template-columns: 0.9fr 1.1fr; gap: 64px; }
-}
-.sheet-text { display: grid; gap: 16px; min-width: 0; }
-.sheet-text p { color: var(--muted); }
-.sheet-text ul { margin: 4px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
-.sheet-text li { display: flex; gap: 12px; align-items: baseline; }
-.sheet-text li::before {
-  content: "";
-  flex: none;
-  width: 10px; height: 10px;
-  background: var(--accent);
-  border-radius: 2px;
-  transform: translateY(-1px);
-}
-
-.xl {
-  min-width: 0;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  overflow: hidden;
-  font-family: var(--mono);
-  font-size: 0.8125rem;
-}
-.xl-bar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 14px;
-  border-bottom: 1px solid var(--line);
-  overflow-x: auto;
-  white-space: nowrap;
-}
-.xl-bar .fx { font-style: italic; font-weight: 600; color: var(--muted); flex: none; }
-.xl-bar code {
-  font: inherit;
-  text-decoration: line-through;
-  text-decoration-color: var(--accent);
-  text-decoration-thickness: 2px;
-}
-.xl-scroll { overflow-x: auto; }
-.xl table { border-collapse: collapse; width: 100%; min-width: 360px; font-variant-numeric: tabular-nums; }
-.xl th, .xl td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; white-space: nowrap; }
-.xl thead th, .xl tbody th { color: var(--muted); font-weight: 500; text-align: center; background: var(--paper); font-size: 0.75rem; }
-.xl tbody th { width: 34px; }
-.xl td.num { text-align: right; }
-.xl tr.head td { font-weight: 600; }
-.xl-cap { padding: 10px 14px; color: var(--muted); font-family: var(--body); font-size: 0.875rem; border-top: 1px solid var(--line); }
-
-/* How */
-.how { display: grid; gap: 36px; }
-.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 28px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); counter-reset: step; }
-.steps li { display: grid; gap: 10px; align-content: start; min-width: 0; counter-increment: step; }
-.steps li::before {
-  content: counter(step);
-  font: 800 2.75rem/1 var(--display);
-  color: var(--accent);
-}
-.steps p { color: var(--muted); }
-
-/* Signup */
-.signup {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  padding: clamp(28px, 5vw, 56px);
-  display: grid;
-  gap: 20px;
-  scroll-margin-top: 16px;
-}
-.signup > p { color: var(--muted); }
-/* The form has its own light theme, so it sits on a light card in both themes */
-.form-box {
-  background: #F3F5F1;
-  border-radius: 12px;
-  padding: 8px 12px;
-  width: 100%;
-  max-width: 680px;
-}
-.form-box iframe { display: block; width: 100%; border: 0; min-height: 420px; }
-.form-fallback { font-size: 0.875rem; color: var(--muted); }
-
-.privacy { font-size: 0.875rem; color: var(--muted); max-width: 62ch; width: 100%; }
-.privacy summary {
-  cursor: pointer;
-  color: var(--ink);
-  font-weight: 500;
-  text-decoration: underline;
-  text-decoration-color: var(--line);
-  text-decoration-thickness: 2px;
-  text-underline-offset: 4px;
-}
-.privacy summary:focus-visible { outline: 3px solid var(--marker); outline-offset: 3px; border-radius: 4px; }
-.privacy dl { display: grid; grid-template-columns: 1fr; gap: 10px; margin: 14px 0 0; }
-.privacy dt { color: var(--ink); font-weight: 600; }
-.privacy dd { margin: 2px 0 0; }
-.privacy .addr { font-family: var(--mono); color: var(--ink); user-select: all; }
-
-footer.foot {
-  max-width: 1120px;
-  margin: clamp(56px, 8vw, 88px) auto 0;
-  padding-top: 18px;
-  border-top: 1px solid var(--line);
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 8px 24px;
-  font-size: 0.875rem;
-  color: var(--muted);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
-  .hero mark { animation: none; }
-  .cta { transition: none; }
-  .cta:hover { transform: none; }
-}
-</style>
+<link rel="preload" href="/fonts/bricolage-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/onest-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/site.css">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite", "name": "CashFlo", "url": "https://cashflo.cash/", "inLanguage": "pl"}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Czym jest CashFlo?", "acceptedAnswer": {"@type": "Answer", "text": "To aplikacja na telefon do codziennego budżetu. Pamięta stan konta, rachunki i dzień wypłaty, a po każdym zapisanym wydatku pokazuje, ile możesz jeszcze dziś wydać."}}, {"@type": "Question", "name": "Od czego zaczyna się w aplikacji?", "acceptedAnswer": {"@type": "Answer", "text": "Od stanu konta i dnia wypłaty. To wystarczy, żeby zobaczyć pierwszą kwotę. Potem dodajesz stałe rachunki i zapisujesz wydatki na bieżąco."}}, {"@type": "Question", "name": "Ile to będzie kosztować?", "acceptedAnswer": {"@type": "Answer", "text": "Plan darmowy nic nie będzie kosztować. Pro będzie płatną subskrypcją, a cenę podamy przed premierą. Zapis na powiadomienie jest bezpłatny i do niczego nie zobowiązuje. Na start planujemy 10 dni CashFlo Pro. Bez karty. Bez automatycznych opłat."}}, {"@type": "Question", "name": "Czy Asystent to sztuczna inteligencja?", "acceptedAnswer": {"@type": "Answer", "text": "Nie. Asystent rozpoznaje pytanie i liczy odpowiedź według stałych zasad na podstawie Twoich wpisów. Nie wysyłamy pytań do zewnętrznej AI i nie zapisujemy ich treści."}}, {"@type": "Question", "name": "Czy muszę wpisywać każdy wydatek?", "acceptedAnswer": {"@type": "Answer", "text": "Nie. Możesz co jakiś czas wgrać historię rachunku albo własny arkusz w pliku CSV lub Excel. W planie darmowym wgrasz jeden plik, w Pro dowolnie wiele."}}, {"@type": "Question", "name": "Na jaki telefon jest aplikacja?", "acceptedAnswer": {"@type": "Answer", "text": "Przygotowujemy wersje na Androida i iPhone’a. Gdy będą gotowe, napiszemy do osób z listy."}}]}</script>
 </head>
-<body>
-<div class="page">
-  <header class="top">
-    <a class="brand" href="#top" aria-label="Cashflo, początek strony"><span class="dot" aria-hidden="true"></span>Cashflo</a>
-    <a class="textlink" href="#zapisy">Zapisz się</a>
-  </header>
+<body data-strona="start">
+<a class="skip" href="#tresc">Przejdź do treści</a>
+<header class="top"><div class="in">
+<a class="brand" href="/"><svg viewBox="0 0 750 750" aria-hidden="true"><rect width="750" height="750" rx="210" fill="#fff"/><path fill="#0d6a54" d="M216 148H590L568 247H317V307H492V399H317V539L216 602Z"/></svg>CashFlo</a>
+<nav class="szeroka" aria-label="Główna"><a href="/#kalkulator">Kalkulator</a><a href="/#demo">Jak to działa</a><a href="/#asystent">Asystent</a><a href="/#pro">CashFlo Pro</a><a href="/poradnik">Poradnik</a><a href="/#faq">FAQ</a></nav>
+<a class="btn small" data-cta="menu" href="https://tally.so/r/PdMV1d" target="_blank" rel="noopener">Powiadom mnie</a>
+<details class="menu"><summary aria-label="Menu"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></summary><nav aria-label="Menu"><a href="/#kalkulator">Kalkulator</a><a href="/#demo">Jak to działa</a><a href="/#asystent">Asystent</a><a href="/#pro">CashFlo Pro</a><a href="/poradnik">Poradnik</a><a href="/#faq">FAQ</a></nav></details>
+</div></header>
+<main id="tresc">
+<section class="hero field">
+  <div class="in">
+    <div class="hero-txt">
+      <h1 id="naglowek">Wiesz, ile masz. Wiesz, ile możesz.</h1>
+      <p class="lead">Sprawdź, ile możesz dziś wydać, kontroluj rachunki i podejmuj lepsze decyzje zakupowe z pomocą Twojego osobistego asystenta finansowego.</p>
+      <div class="row"><a class="btn" id="hero-cta" data-hero="kalkulator" href="/#kalkulator">Sprawdź swój budżet</a><a class="wtorny" data-hero="demo" href="/#demo">Zobacz, jak działa CashFlo</a></div>
+      <div class="proba"><p><strong>Na start planujemy 10 dni CashFlo Pro.</strong> Bez karty. Bez automatycznych opłat.</p><ul><li>10 dni Pro bezpłatnie</li><li>Bez podawania karty</li><li>Dostępny plan darmowy</li></ul></div>
+    </div>
+    <div class="hero-obraz" id="hero-obraz"><div class="phone"><img src="/img/kwota-na-dzis.webp" width="640" height="1296" fetchpriority="high" alt="Ekran główny aplikacji CashFlo na przykładowych danych: możesz dziś wydać 96 zł, 12 dni do wypłaty"></div></div>
+  </div>
+</section>
 
-  <main class="wrap" id="top">
-    <section class="hero">
-      <div class="hero-text">
-        <span class="label">Aplikacja na telefon · w przygotowaniu</span>
-        <h1>Zobacz, <mark>dokąd</mark> idą twoje pieniądze.</h1>
-        <p class="lead">Cashflo to prosta aplikacja do wydatków, nad którą pracujemy. Wpiszesz wydatek w kilka sekund, a na koniec miesiąca zobaczysz, na co wydajesz najwięcej i gdzie da się odłożyć więcej.</p>
-        <div class="actions">
-          <a class="cta" href="#zapisy">
-            Zapisz się na wczesny dostęp
-            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 10h11m-4-5 5 5-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </a>
-          <a class="textlink" href="#jak">Jak to będzie działać</a>
+<section class="band" id="kalkulator">
+  <div class="in">
+    <div class="head"><h2>Ile możesz wydać do wypłaty?</h2><p>Wystarczą trzy informacje. Bez rejestracji, a kwoty zostają w Twojej przeglądarce. Liczymy co do grosza.</p></div>
+    <div class="calc">
+      <form id="kalkulator-form" autocomplete="off" novalidate>
+        <div class="f"><label for="k-stan">Ile masz teraz na koncie?</label><div class="inp"><input id="k-stan" inputmode="decimal" enterkeyhint="next" placeholder="np. 2640" aria-describedby="k-stan-blad"><span>zł</span></div><small class="err" id="k-stan-blad"></small></div>
+        <div class="f"><label for="k-wyplata">Kiedy następna wypłata?</label><div class="inp"><input id="k-wyplata" type="date" aria-describedby="k-wyplata-blad"></div><div class="chips"><button type="button" data-dzien="10">10. dnia</button><button type="button" data-dzien="25">25. dnia</button><button type="button" data-dzien="0">ostatniego dnia</button></div><small class="err" id="k-wyplata-blad"></small></div>
+        <div class="f"><label for="k-rachunki">Ile rachunków zapłacisz do tego czasu?</label><div class="inp"><input id="k-rachunki" inputmode="decimal" enterkeyhint="done" placeholder="np. 1188" aria-describedby="k-rachunki-blad"><span>zł</span></div><small class="err" id="k-rachunki-blad"></small></div>
+        <details class="wiecej"><summary>Dokładniejszy wynik: oszczędności i codzienne wydatki</summary>
+          <div class="f"><label for="k-odkladam">Ile chcesz odłożyć?</label><div class="inp"><input id="k-odkladam" inputmode="decimal" placeholder="np. 300" aria-describedby="k-odkladam-blad"><span>zł</span></div><small class="err" id="k-odkladam-blad"></small></div>
+          <div class="f"><label for="k-zwykle">Ile zwykle wydajesz dziennie?</label><div class="inp"><input id="k-zwykle" inputmode="decimal" placeholder="np. 110" aria-describedby="k-zwykle-blad"><span>zł</span></div><small class="err" id="k-zwykle-blad"></small></div>
+        </details>
+        <p class="nastepny" id="k-nastepny"></p>
+        <div class="row"><button class="btn solid" type="submit">Pokaż wynik</button><button class="btn text" type="reset">Wyczyść</button></div>
+      </form>
+
+      <div class="wynik" id="wynik">
+        <p class="tag" id="k-przyklad">Przykład. Wpisz swoje kwoty, a wynik zmieni się od razu.</p>
+        <div class="coin" id="k-moneta">
+          <svg viewBox="0 0 240 240" aria-hidden="true"><g fill="none" stroke-width="16" transform="rotate(-90 120 120)"><circle cx="120" cy="120" r="110" stroke="#0a5443"/><circle id="r-rachunki" cx="120" cy="120" r="110" stroke="#04281f" pathLength="100" stroke-dasharray="45 100"/><circle id="r-odkladam" cx="120" cy="120" r="110" stroke="#8fd3bb" pathLength="100" stroke-dasharray="11.4 100" stroke-dashoffset="-45"/><circle id="r-zycie" cx="120" cy="120" r="110" stroke="#f5c344" pathLength="100" stroke-dasharray="43.6 100" stroke-dashoffset="-56.4"/></g><circle class="disc" cx="120" cy="120" r="90" fill="#f5c344"/></svg>
+          <p><span id="k-nad">Możesz wydawać</span><b id="k-kwota">96&nbsp;zł</b><span id="k-opis">dziennie, 12&nbsp;dni do wypłaty</span></p>
         </div>
-        <p class="fine">Napiszemy, gdy aplikacja będzie gotowa. Bez spamu.</p>
-      </div>
-
-      <div class="receipt-wrap" aria-label="Przykładowe podsumowanie miesiąca">
-        <div class="receipt">
-          <header>
-            <strong>PODSUMOWANIE MIESIĄCA</strong>
-            <span>październik</span>
-            <span class="sample">dane przykładowe</span>
-          </header>
-          <ul>
-            <li><span>Mieszkanie i rachunki</span><i></i><b>2&nbsp;150,00&nbsp;zł</b></li>
-            <li><span>Zakupy spożywcze</span><i></i><b>1&nbsp;180,40&nbsp;zł</b></li>
-            <li><span>Jedzenie na mieście</span><i></i><b>534,90&nbsp;zł</b></li>
-            <li><span>Transport</span><i></i><b>410,00&nbsp;zł</b></li>
-            <li><span>Subskrypcje</span><i></i><b>147,97&nbsp;zł</b></li>
-            <li class="leak"><span>Drobne zakupy po drodze</span><i></i><b>612,30&nbsp;zł</b></li>
-          </ul>
-          <div class="total"><span>RAZEM</span><span>5&nbsp;035,57&nbsp;zł</span></div>
-          <div class="note">
-            <span><strong>37 drobnych zakupów</strong> dało 12% wydatków miesiąca.</span>
-            <span>Odkładając połowę tej kwoty, masz ok. 3&nbsp;670&nbsp;zł w rok.</span>
-          </div>
+        <dl class="podzial">
+          <div><dt>Stan konta</dt><dd id="k-w-stan">2&nbsp;640&nbsp;zł</dd></div>
+          <div><dt><i style="background:#04281f"></i>Rachunki</dt><dd id="k-w-rachunki">1&nbsp;188&nbsp;zł</dd></div>
+          <div id="k-wiersz-odkladam"><dt><i style="background:#8fd3bb"></i>Oszczędności</dt><dd id="k-w-odkladam">300&nbsp;zł</dd></div>
+          <div class="razem"><dt><i style="background:#f5c344"></i><span id="k-w-dostepne-nazwa">Zostaje na życie</span></dt><dd id="k-w-dostepne">1&nbsp;152&nbsp;zł</dd></div>
+        </dl>
+        <p class="dzialanie" id="k-dzialanie">1&nbsp;152&nbsp;zł ÷ 12&nbsp;dni = 96&nbsp;zł</p>
+        <div class="diagnoza">
+          <h3 id="k-tytul">Przy obecnym tempie wydatków zabraknie Ci 168&nbsp;zł.</h3>
+          <div class="tempo" id="k-tempo"><div><span>Zwykle wydajesz</span><b id="k-t-zwykle">110&nbsp;zł</b><i id="k-t-zwykle-pasek" style="--w:100"></i></div><div><span>Wystarczy do wypłaty przy</span><b id="k-t-moze">96&nbsp;zł</b><i class="ok" id="k-t-moze-pasek" style="--w:87"></i></div></div>
+          <p id="k-wyjasnienie">Wystarczy ograniczyć wydatki średnio o 14&nbsp;zł dziennie, aby zmieścić się w planie.</p>
+          <div id="k-porada"></div>
         </div>
+        <div class="most" id="k-most"><h3 id="k-most-tytul">A co, jeśli jutro wydasz więcej?</h3><p id="k-most-opis">CashFlo pamięta rachunki i przelicza kwotę po każdym zapisanym wydatku.</p><a class="btn" data-cta="kalkulator" href="https://tally.so/r/PdMV1d" target="_blank" rel="noopener">Chcę mieć CashFlo w telefonie</a></div>
+        <p class="sr" id="k-glos" aria-live="polite"></p>
       </div>
-    </section>
+    </div>
+    <noscript><p>Kalkulator potrzebuje JavaScriptu. Sposób liczenia krok po kroku opisujemy w <a href="/poradnik/ile-wydac-do-wyplaty">poradniku</a>.</p></noscript>
+  </div>
+</section>
 
-    <section class="who" aria-labelledby="who-h">
-      <div class="section-head">
-        <h2 id="who-h">Dla każdego, kto chce mieć porządek w pieniądzach</h2>
+<section class="band soft" id="demo">
+  <div class="in">
+    <div class="head"><h2>Wypróbuj CashFlo</h2><p>Zobacz, jak jedna decyzja zmienia Twój budżet.</p></div>
+    <div class="demo" id="demo-srodek">
+      <div class="akcje">
+        <h3>Co się dzisiaj wydarzyło?</h3>
+        <div class="przyciski"><button type="button" data-akcja="kawa"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h12v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4zM16 10h2a2.5 2.5 0 0 1 0 5h-2M8 3v3M12 3v3"/></svg><span>Kawa</span><b>−15&nbsp;zł</b></button><button type="button" data-akcja="zakupy"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.4 11h10.2L20 7H6M9 20h.01M16 20h.01"/></svg><span>Zakupy spożywcze</span><b>−120&nbsp;zł</b></button><button type="button" data-akcja="przychod"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Dodatkowy przychód</span><b>+500&nbsp;zł</b></button><button type="button" data-akcja="rachunek"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg><span>Nowy rachunek</span><b>−49&nbsp;zł</b></button></div>
+        <p class="wyjasnienie" id="d-wyjasnienie" tabindex="-1">Wybierz, co się dzisiaj wydarzyło, i patrz na kwotę w telefonie.</p>
+        <button class="btn text" type="button" id="d-reset" hidden>Zacznij od nowa</button>
+        <div class="most jasny" id="d-cta" hidden><h3>Tak może wyglądać Twój codzienny budżet.</h3><a class="btn" data-cta="demo" href="https://tally.so/r/PdMV1d" target="_blank" rel="noopener">Powiadom mnie o premierze</a></div>
       </div>
-      <div class="who-grid">
-        <div class="who-item">
-          <h3>Pieniądze znikają i nie wiesz gdzie</h3>
-          <p>Po miesiącu wpisywania zobaczysz podział wydatków na kategorie. Łatwo wtedy wyłapać te, które rosną po cichu.</p>
-        </div>
-        <div class="who-item">
-          <h3>Chcesz zacząć odkładać</h3>
-          <p>Ustawisz cel, na przykład poduszkę finansową albo wakacje, i zobaczysz, ile realnie możesz odkładać co miesiąc.</p>
-        </div>
-        <div class="who-item">
-          <h3>Liczysz wszystko w Excelu</h3>
-          <p>Wgrasz swój arkusz i będziesz kontynuować w telefonie. Sumy i wykresy zrobią się same.</p>
-        </div>
-      </div>
-    </section>
+      <div class="phone demo-tel" id="demo-telefon" role="group" aria-label="Demonstracja ekranu głównego CashFlo"><div class="ekran">
+        <p class="czesc"><small>Demonstracja na przykładowych danych</small>Cześć, Ania</p>
+        <div class="karta"><span id="d-nazwa">Możesz dziś wydać</span><b id="d-kwota">96&nbsp;zł</b><small id="d-szczegol">12 dni do wypłaty</small><dl><div><dt>Stan konta</dt><dd id="d-stan">2&nbsp;640&nbsp;zł</dd></div><div><dt>Rachunki</dt><dd id="d-rachunki">1&nbsp;188&nbsp;zł</dd></div><div><dt>Odkładasz</dt><dd id="d-odkladasz">300&nbsp;zł</dd></div></dl></div>
+        <p class="ost">Dzisiaj</p><p class="pusto" id="d-pusto">Jeszcze nic nie dodano.</p><ul id="d-historia"></ul>
+      </div></div>
+    </div>
+  </div>
+</section>
 
-    <section class="sheet" aria-labelledby="sheet-h">
-      <div class="sheet-text">
-        <span class="label">Dla osób z arkuszem</span>
-        <h2 id="sheet-h">Masz już arkusz z wydatkami? Nie zaczniesz od zera.</h2>
-        <p>Wgrasz plik z Excela albo Arkuszy Google, a Cashflo rozpozna w nim daty, kategorie i kwoty.</p>
-        <ul>
-          <li>Wydatek dodasz w telefonie, stojąc jeszcze przy kasie.</li>
-          <li>Podsumowania i wykresy bez pisania formuł.</li>
-          <li>Dane w każdej chwili pobierzesz z powrotem do Excela.</li>
-        </ul>
-      </div>
+<section class="band deep" id="asystent">
+  <div class="in asy">
+    <div class="asy-txt">
+      <h2>Twoje finanse mają teraz własnego asystenta.</h2>
+      <p>Zadaj pytanie o swoje pieniądze i otrzymaj odpowiedź opartą na danych, które wprowadzasz do CashFlo.</p>
+      <div class="pytania" role="group" aria-label="Przykładowe pytania"><button type="button" data-pytanie="0" aria-pressed="true">Ile mogę dzisiaj wydać?</button><button type="button" data-pytanie="1" aria-pressed="false">Czy mogę kupić buty za 382 zł?</button><button type="button" data-pytanie="2" aria-pressed="false">Ile poszło na jedzenie w zeszłym miesiącu?</button><button type="button" data-pytanie="3" aria-pressed="false">Ile kosztują mnie wszystkie subskrypcje?</button></div>
+      <a class="btn" data-cta="asystent" href="https://tally.so/r/PdMV1d" target="_blank" rel="noopener">Powiadom mnie o premierze</a>
+    </div>
+    <div class="czat">
+      <p class="czat-gora"><svg viewBox="0 0 750 750" aria-hidden="true"><rect width="750" height="750" rx="210" fill="#0D6A54"/><path fill="#fff" d="M216 148H590L568 247H317V307H492V399H317V539L216 602Z"/></svg><span>Asystent<small>Demonstracja na przykładowych danych</small></span></p>
+      <div class="rozmowa" id="a-rozmowa" aria-live="polite"><p class="ja">Ile mogę dzisiaj wydać?</p><div class="on"><b>Dziś możesz wydać 96 zł</b><p>Do wypłaty zostało dni: 12. Po rachunkach i oszczędnościach masz 1 152 zł.</p></div></div>
+      <p class="czat-dol">Liczy tylko na Twoich wpisach, według stałych zasad. Nie zgaduje i nie doradza inwestycji.</p>
+    </div>
+  </div>
+</section>
 
-      <figure class="xl" style="margin:0">
-        <div class="xl-bar"><span class="fx">fx</span><code>=SUMA.JEŻELI(B2:B214;"Spożywcze";C2:C214)</code></div>
-        <div class="xl-scroll">
-          <table>
-            <thead><tr><th></th><th>A</th><th>B</th><th>C</th></tr></thead>
-            <tbody>
-              <tr class="head"><th>1</th><td>Data</td><td>Kategoria</td><td class="num">Kwota</td></tr>
-              <tr><th>2</th><td>01.10</td><td>Czynsz</td><td class="num">1&nbsp;800,00</td></tr>
-              <tr><th>3</th><td>02.10</td><td>Spożywcze</td><td class="num">84,20</td></tr>
-              <tr><th>4</th><td>02.10</td><td>Kawa na mieście</td><td class="num">14,50</td></tr>
-              <tr><th>5</th><td>04.10</td><td>Paliwo</td><td class="num">210,00</td></tr>
-              <tr><th>6</th><td>05.10</td><td>Subskrypcje</td><td class="num">49,99</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <figcaption class="xl-cap">Taki arkusz wgrasz w całości. Formuł jak ta na górze nie będzie już trzeba pisać.</figcaption>
-      </figure>
-    </section>
-
-    <section class="how" id="jak" aria-labelledby="how-h">
-      <div class="section-head">
-        <h2 id="how-h">Jak to będzie działać</h2>
+<section class="band" id="zakup">
+  <div class="in">
+    <div class="head"><h2>Zanim klikniesz „Kup teraz”, sprawdź, co będzie później.</h2><p>Funkcja „Czy mogę to kupić?” <span class="pro">CashFlo Pro</span></p></div>
+    <div class="zakup">
+      <div class="zak-lewo">
+        <div class="wybor" role="group" aria-label="Przykładowy zakup"><button type="button" data-zakup="499" data-nazwa="Słuchawki" aria-pressed="true">Słuchawki<b>499&nbsp;zł</b></button><button type="button" data-zakup="240" data-nazwa="Kurtka" aria-pressed="false">Kurtka<b>240&nbsp;zł</b></button><button type="button" data-zakup="1499" data-nazwa="Telefon" aria-pressed="false">Telefon<b>1&nbsp;499&nbsp;zł</b></button></div>
+        <p class="zak-dane">Przykład: dostępny budżet 1&nbsp;152&nbsp;zł, 12&nbsp;dni do wypłaty.</p>
+        <p class="zak-wynik" id="z-wynik" aria-live="polite">Jeden zakup zmniejszy Twój dzienny budżet o 41,59&nbsp;zł.</p>
+        <p class="zak-dz" id="z-dzialanie">(1152&nbsp;zł − 499&nbsp;zł) ÷ 12 dni = 54,41&nbsp;zł, zostaje 0,08&nbsp;zł</p>
+        <p class="note">Własne zakupy sprawdzisz w aplikacji, zanim zapłacisz.</p>
       </div>
-      <ol class="steps">
-        <li>
-          <h3>Dodajesz wydatek</h3>
-          <p>Kwota i kategoria. Zajmuje kilka sekund, więc zrobisz to od razu przy kasie.</p>
-        </li>
-        <li>
-          <h3>Sumy liczą się same</h3>
-          <p>Każdy wydatek trafia do swojej kategorii, a miesiąc układa się w czytelne podsumowanie.</p>
-        </li>
-        <li>
-          <h3>Widzisz, gdzie odłożyć</h3>
-          <p>Na koniec miesiąca dostajesz zestawienie: co urosło, co spadło i ile możesz przesunąć na oszczędności.</p>
-        </li>
-      </ol>
-    </section>
-
-    <section class="signup" id="zapisy" aria-labelledby="signup-h">
-      <span class="label">Wczesny dostęp</span>
-      <h2 id="signup-h">Zapisz się na listę</h2>
-      <p>Aplikacja będzie dostępna w subskrypcji w rozsądnej cenie. Dokładną cenę ustalimy razem z osobami z listy, dlatego w formularzu zapytamy, ile uważasz za uczciwe. Formularz zajmie około minuty.</p>
-      <div class="form-box">
-        <iframe data-tally-src="https://tally.so/embed/PdMV1d?alignLeft=1&amp;hideTitle=1&amp;dynamicHeight=1" loading="lazy" width="100%" height="1250" title="Cashflo: zapis na wczesny dostęp"></iframe>
+      <div class="monety" id="z-monety">
+        <div><div class="moneta"><b>96&nbsp;zł</b><small>dziennie</small></div><span>Przed zakupem</span></div>
+        <svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg>
+        <div><div class="moneta po" id="z-moneta" style="--s:.753"><b id="z-kwota">54,41&nbsp;zł</b><small id="z-opis">dziennie</small></div><span>Po zakupie</span></div>
       </div>
-      <p class="form-fallback">Formularz się nie wyświetla? <a class="textlink" href="https://tally.so/r/PdMV1d" target="_blank" rel="noopener">Otwórz go w nowym oknie</a>.</p>
-      <details class="privacy" id="rodo">
-        <summary>Informacja o przetwarzaniu danych</summary>
+    </div>
+  </div>
+</section>
+
+<section class="band field" id="pro"><div class="in">
+<div class="head"><h2>Więcej odpowiedzi. Mniej zgadywania.</h2><p>Plan darmowy pilnuje kwoty na dziś. CashFlo Pro odpowiada na resztę pytań: czy stać Cię na zakup, ile naprawdę kosztują subskrypcje i co zmieniło się w tym miesiącu.</p></div>
+<div class="pro-siatka"><div class="bilet"><p class="dni"><b>10</b> dni Pro na start</p>
+<ul><li>Zaczynasz bez podawania karty.</li><li>Po 10 dniach nic nie pobieramy.</li><li>Twoje dane zostają na koncie.</li><li>Dalej korzystasz z planu darmowego albo wybierasz Pro. Zakup jest dobrowolny.</li></ul>
+<p class="note">Tak planujemy start aplikacji. Cenę Pro podamy przed premierą.</p><a class="btn solid" data-cta="pro" href="https://tally.so/r/PdMV1d" target="_blank" rel="noopener">Powiadom mnie o premierze</a></div><div class="tabela"><table class="plan"><thead><tr><th scope="col">Funkcja</th><th scope="col">Darmowy</th><th scope="col">Pro</th></tr></thead><tbody><tr><th scope="row">Kwota na dziś i zapisywanie wydatków</th><td>Tak</td><td>Tak</td></tr><tr><th scope="row">Prywatny Asystent</th><td>1 krok, 5 pytań dziennie</td><td>Bez limitu</td></tr><tr><th scope="row">„Czy mogę to kupić?”</th><td><span aria-label="Nie">–</span></td><td>Tak</td></tr><tr><th scope="row">Import z banku i Excela</th><td>1 plik</td><td>Bez limitu</td></tr><tr><th scope="row">Stałe płatności i subskrypcje</th><td>3</td><td>Bez limitu</td></tr><tr><th scope="row">Podsumowanie miesiąca</th><td>Skrót</td><td>Pełne</td></tr><tr><th scope="row">Cele oszczędnościowe</th><td>1</td><td>Bez limitu</td></tr><tr><th scope="row">Limity dla kategorii</th><td><span aria-label="Nie">–</span></td><td>Tak</td></tr><tr><th scope="row">Eksport do Excela</th><td><span aria-label="Nie">–</span></td><td>Tak</td></tr></tbody></table></div></div>
+</div></section>
+
+<section class="band soft" id="bezpieczenstwo">
+  <div class="in">
+    <div class="head"><h2>Twoje finanse. Twoja kontrola.</h2></div>
+    <ul class="fakty">
+      <li><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3M12 15v2"/></svg><h3>Bez hasła do banku</h3><p>CashFlo nie łączy się z bankiem. Nie prosimy o login ani hasło i nie możemy wykonać przelewu.</p></li>
+      <li><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2.500h10v19H7zM11 18.500h2"/></svg><h3>Kalkulator liczy u Ciebie</h3><p>Kwoty z tej strony zostają w przeglądarce i znikają po jej zamknięciu.</p></li>
+      <li><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/></svg><h3>Ty decydujesz, co wpisać</h3><p>W aplikacji są tylko dane, które podasz albo wgrasz z pliku. Pytań do Asystenta nie zapisujemy.</p></li>
+      <li><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg><h3>Usuniesz konto, kiedy chcesz</h3><p>W aplikacji albo <a href="/usun-konto">na stronie</a>, razem z danymi. Nie sprzedajemy ich i nie wyświetlamy reklam. Więcej w <a href="/prywatnosc">polityce prywatności</a>.</p></li>
+    </ul>
+  </div>
+</section>
+
+<section class="band" id="nauka">
+  <div class="in">
+    <div class="split">
+      <div class="side"><h2>Od czego zacząć?</h2><p>Krótkie odpowiedzi na pytania, które prawie każdy ma o swoich pieniądzach.</p></div>
+      <div><details open><summary>Jak zacząć oszczędzać, gdy nic nie zostaje?</summary><p>Odłóż małą kwotę zaraz po wypłacie, a nie na koniec miesiąca. Nawet 50&nbsp;zł miesięcznie to 600&nbsp;zł w rok. Kiedy się przyzwyczaisz, podnieś kwotę. <a class="tl" href="/poradnik/jak-zaczac-oszczedzac">Zobacz plan na pierwszy miesiąc</a></p></details>
+<details><summary>Dlaczego pieniądze kończą się przed wypłatą?</summary><p>Często dlatego, że saldo wygląda lepiej niż sytuacja: część pieniędzy czeka już na rachunki. Odejmij je od razu i podziel resztę na dni. <a class="tl" href="/poradnik/ile-wydac-do-wyplaty">Policz to w trzech krokach</a></p></details>
+<details><summary>Na czym najłatwiej zaoszczędzić?</summary><p>Na tym, czego nie zauważasz: nieużywanych subskrypcjach i drobnych zakupach z przyzwyczajenia. Zacznij od historii konta z 30 dni i kwot poniżej 50&nbsp;zł. <a class="tl" href="/poradnik/male-wydatki">Znajdź swoje w 20 minut</a></p></details>
+</div>
+    </div>
+        <ul class="guides"><li><a href="/poradnik/jak-zaczac-oszczedzac"><h3>Jak zacząć oszczędzać, gdy pod koniec miesiąca nic nie zostaje</h3><p>Plan na pierwszy miesiąc: mała kwota, stały dzień i jeden konkretny cel.</p><small>Oszczędzanie, 4 min czytania</small></a></li><li><a href="/poradnik/ile-wydac-do-wyplaty"><h3>Ile możesz wydać do wypłaty? Policz to w trzech krokach</h3><p>Dlaczego stan konta myli i jak zamienić go na jedną kwotę na dzień.</p><small>Budżet domowy, 3 min czytania</small></a></li><li><a href="/poradnik/male-wydatki"><h3>Małe wydatki: gdzie znikają pieniądze i jak je znaleźć</h3><p>Ile kosztuje rok małych zakupów i jak znaleźć swoje w 20 minut.</p><small>Codzienne wydatki, 4 min czytania</small></a></li><li><a href="/poradnik/budzet-domowy-w-excelu"><h3>Budżet domowy w Excelu: prosty arkusz w 15 minut</h3><p>Cztery kolumny, jedna formuła i gotowy szablon do pobrania.</p><small>Budżet domowy, 4 min czytania</small></a></li></ul>
+    <p><a class="tl" href="/poradnik">Całe centrum wiedzy</a></p>
+  </div>
+</section>
+
+<section class="band soft" id="faq">
+  <div class="in split">
+    <h2>Pytania o aplikację</h2>
+    <div>
+<details open><summary>Czym jest CashFlo?</summary><p>To aplikacja na telefon do codziennego budżetu. Pamięta stan konta, rachunki i dzień wypłaty, a po każdym zapisanym wydatku pokazuje, ile możesz jeszcze dziś wydać.</p></details>
+<details><summary>Od czego zaczyna się w aplikacji?</summary><p>Od stanu konta i dnia wypłaty. To wystarczy, żeby zobaczyć pierwszą kwotę. Potem dodajesz stałe rachunki i zapisujesz wydatki na bieżąco.</p></details>
+<details><summary>Ile to będzie kosztować?</summary><p>Plan darmowy nic nie będzie kosztować. Pro będzie płatną subskrypcją, a cenę podamy przed premierą. Zapis na powiadomienie jest bezpłatny i do niczego nie zobowiązuje. Na start planujemy 10 dni CashFlo Pro. Bez karty. Bez automatycznych opłat.</p></details>
+<details><summary>Czy Asystent to sztuczna inteligencja?</summary><p>Nie. Asystent rozpoznaje pytanie i liczy odpowiedź według stałych zasad na podstawie Twoich wpisów. Nie wysyłamy pytań do zewnętrznej AI i nie zapisujemy ich treści.</p></details>
+<details><summary>Czy muszę wpisywać każdy wydatek?</summary><p>Nie. Możesz co jakiś czas wgrać historię rachunku albo własny arkusz w pliku CSV lub Excel. W planie darmowym wgrasz jeden plik, w Pro dowolnie wiele.</p></details>
+<details><summary>Na jaki telefon jest aplikacja?</summary><p>Przygotowujemy wersje na Androida i iPhone’a. Gdy będą gotowe, napiszemy do osób z listy.</p></details>
+      <details id="rodo"><summary>Co dzieje się z danymi z formularza?</summary>
         <dl>
-          <div><dt>Administrator danych</dt><dd>Dawid Trzeciak, kontakt: <span class="addr">cashflo2026@gmail.com</span></dd></div>
+          <div><dt>Administrator danych</dt><dd>Dawid Trzeciak, kontakt: cashflo2026@gmail.com</dd></div>
           <div><dt>Jakie dane</dt><dd>Adres e-mail i odpowiedzi podane w formularzu.</dd></div>
-          <div><dt>Cel</dt><dd>Powiadomienie o starcie aplikacji Cashflo oraz analiza odpowiedzi, żeby dopasować aplikację i jej cenę.</dd></div>
+          <div><dt>Cel</dt><dd>Powiadomienie o starcie aplikacji CashFlo oraz analiza odpowiedzi, żeby dopasować aplikację i jej cenę.</dd></div>
           <div><dt>Podstawa</dt><dd>Twoja zgoda (art. 6 ust. 1 lit. a RODO).</dd></div>
           <div><dt>Jak długo</dt><dd>Do startu aplikacji albo do wycofania zgody, jeśli nastąpi wcześniej.</dd></div>
           <div><dt>Kto ma dostęp</dt><dd>Oprócz administratora: Tally, dostawca formularza, przez który zbieramy zgłoszenia. Stronę udostępniamy przez Cloudflare i Railway; nie zapisujemy na niej żadnych danych z formularza.</dd></div>
           <div><dt>Twoje prawa</dt><dd>Możesz poprosić o dostęp do swoich danych, ich poprawienie lub usunięcie oraz w każdej chwili wycofać zgodę, pisząc na adres powyżej. Wycofanie zgody nie wpływa na wcześniejsze przetwarzanie. Masz też prawo złożyć skargę do Prezesa UODO.</dd></div>
         </dl>
       </details>
-    </section>
-  </main>
-
-  <footer class="foot">
-    <span>Cashflo · aplikacja w przygotowaniu</span>
-    <span>Kontakt: cashflo2026@gmail.com · <a href="#rodo">Dane z formularza</a> · <a href="/prywatnosc">Polityka prywatności</a> · <a href="/usun-konto">Usuń konto</a> · © 2026</span>
-  </footer>
-</div>
-
-<script>
-  // Opens the data-protection note when its link is used
-  (function () {
-    var rodo = document.getElementById("rodo");
-    document.querySelectorAll('a[href="#rodo"]').forEach(function (a) {
-      a.addEventListener("click", function () { rodo.open = true; });
-    });
-  })();
-
-  // Tally embed (official snippet): loads the form into the page and sizes it to its content
-  (function () {
-    var d = document, w = "https://tally.so/widgets/embed.js";
-    var v = function () {
-      if (typeof Tally !== "undefined") Tally.loadEmbeds();
-      else d.querySelectorAll("iframe[data-tally-src]:not([src])").forEach(function (e) { e.src = e.dataset.tallySrc; });
-    };
-    if (typeof Tally !== "undefined") v();
-    else if (d.querySelector('script[src="' + w + '"]') == null) {
-      var s = d.createElement("script");
-      s.src = w; s.onload = v; s.onerror = v;
-      d.body.appendChild(s);
-    }
-  })();
-</script>
+    </div>
+  </div>
+</section>
+<script type="application/json" id="asystent-dane">[{"pytanie": "Ile mogę dzisiaj wydać?", "tytul": "Dziś możesz wydać 96 zł", "wiersze": ["Do wypłaty zostało dni: 12. Po rachunkach i oszczędnościach masz 1 152 zł."]}, {"pytanie": "Czy mogę kupić buty za 382 zł?", "tytul": "Tak, stać Cię na to", "wiersze": ["Od jutra zostanie 70 zł dziennie do wypłaty (teraz 96 zł).", "To równowartość ok. 4 dni zwykłych wydatków."]}, {"pytanie": "Ile poszło na jedzenie w zeszłym miesiącu?", "tytul": "Jedzenie i Picie: 1 344 zł", "wiersze": ["W zeszłym miesiącu. Liczba transakcji: 28, średnio 48 zł.", "Zwykle to 1 344 zł miesięcznie, czyli 16 128 zł rocznie."]}, {"pytanie": "Ile kosztują mnie wszystkie subskrypcje?", "tytul": "Subskrypcje kosztują 2 232 zł rocznie", "wiersze": ["Miesięcznie: 186 zł. Najdroższe: Siłownia 119 zł, Serwis filmowy 43 zł, Muzyka 24 zł."]}]</script><section class="end band"><div class="in"><h2>Dowiedz się pierwszy, gdy wystartujemy.</h2><p>Aplikacja jest przed premierą. Zapis jest bezpłatny, do niczego nie zobowiązuje i zajmuje około minuty.</p><a class="btn solid" data-cta="koniec" href="https://tally.so/r/PdMV1d" target="_blank" rel="noopener">Powiadom mnie o premierze</a></div></section>
+</main>
+<footer class="foot"><div class="in">
+<a class="brand" href="/"><svg viewBox="0 0 750 750" aria-hidden="true"><rect width="750" height="750" rx="210" fill="#fff"/><path fill="#0d6a54" d="M216 148H590L568 247H317V307H492V399H317V539L216 602Z"/></svg>CashFlo</a>
+<ul><li><a href="/#kalkulator">Kalkulator</a></li><li><a href="/poradnik">Poradnik</a></li><li><a href="/prywatnosc">Polityka prywatności</a></li><li><a href="/#rodo">Dane z formularza</a></li><li><a href="/usun-konto">Usuń konto</a></li><li><a href="/privacy" lang="en" hreflang="en">Privacy policy</a></li></ul>
+<p>Aplikację tworzy Dawid Trzeciak. Kontakt: <a href="mailto:cashflo2026@gmail.com">cashflo2026@gmail.com</a></p>
+<p>© 2027 CashFlo. CashFlo nie jest bankiem i nie udziela porad inwestycyjnych, podatkowych ani prawnych.</p>
+</div></footer>
+<div class="pasek" id="pasek" inert><a class="btn" data-cta="pasek" href="https://tally.so/r/PdMV1d" target="_blank" rel="noopener">Powiadom mnie o premierze</a><button type="button" aria-label="Zamknij pasek"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<script type="application/json" id="konfiguracja">{"APP_STATUS": "prelaunch", "WAITLIST_URL": "https://tally.so/r/PdMV1d", "ANALYTICS_ENABLED": false, "SITE_VERSION": "2027-01b", "EXPERIMENT": "", "testy": {"A-naglowek": {"tekst": {"#naglowek": "Ile możesz dziś wydać, żeby wystarczyło Ci do wypłaty?"}}, "B-hero-cta": {"tekst": {"#hero-cta": "Oblicz, ile możesz wydać"}}, "C-demo-w-hero": {"klasa": "demo-w-hero"}, "D-cta-pobierz": {"tekst": {"[data-cta=koniec]": "Zacznij kontrolować wydatki"}}, "E-cta-po-wyniku": {"klasa": "cta-wyzej"}}}</script>
+<script src="/site.js"></script>
+<script src="/logika.js"></script>
+<script src="/kalkulator.js"></script>
+<script src="/demo.js"></script>
 </body>
 </html>

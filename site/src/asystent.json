@@ -1,0 +1,32 @@
+[
+  {
+    "pytanie": "Ile mogę dzisiaj wydać?",
+    "tytul": "Dziś możesz wydać 96 zł",
+    "wiersze": [
+      "Do wypłaty zostało dni: 12. Po rachunkach i oszczędnościach masz 1 152 zł."
+    ]
+  },
+  {
+    "pytanie": "Czy mogę kupić buty za 382 zł?",
+    "tytul": "Tak, stać Cię na to",
+    "wiersze": [
+      "Od jutra zostanie 70 zł dziennie do wypłaty (teraz 96 zł).",
+      "To równowartość ok. 4 dni zwykłych wydatków."
+    ]
+  },
+  {
+    "pytanie": "Ile poszło na jedzenie w zeszłym miesiącu?",
+    "tytul": "Jedzenie i Picie: 1 344 zł",
+    "wiersze": [
+      "W zeszłym miesiącu. Liczba transakcji: 28, średnio 48 zł.",
+      "Zwykle to 1 344 zł miesięcznie, czyli 16 128 zł rocznie."
+    ]
+  },
+  {
+    "pytanie": "Ile kosztują mnie wszystkie subskrypcje?",
+    "tytul": "Subskrypcje kosztują 2 232 zł rocznie",
+    "wiersze": [
+      "Miesięcznie: 186 zł. Najdroższe: Siłownia 119 zł, Serwis filmowy 43 zł, Muzyka 24 zł."
+    ]
+  }
+]

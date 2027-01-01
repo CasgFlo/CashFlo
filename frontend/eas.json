@@ -8,7 +8,7 @@
       "distribution": "internal",
       "android": {
         "buildType": "apk",
-        "image": "latest"
+        "image": "sdk-54"
       },
       "env": {
         "EXPO_PUBLIC_BACKEND_URL": "https://api-production-affb.up.railway.app"
@@ -21,17 +21,17 @@
       },
       "android": {
         "buildType": "app-bundle",
-        "image": "latest"
+        "image": "sdk-54"
       },
       "ios": {
-        "image": "latest"
+        "image": "sdk-54"
       }
     },
     "ios-simulator": {
       "extends": "preview",
       "ios": {
         "simulator": true,
-        "image": "latest"
+        "image": "sdk-54"
       }
     }
   },

@@ -1037,6 +1037,6 @@ async def month_extras(user: dict, offset: int, year: int, month: int, rows: Lis
         "confirmed_days": len(days), "against_plan": sum(d["plan"] - d["spent"] for d in days) / 100 if days else None,
         "next_month": {
             "bills": round(sum(insights.monthly_equivalent(r["amount"], r.get("frequency", "monthly")) for r in regular), 2),
-            "other": round(other / 100), "set_aside": (facts["settings"] or {}).get("set_aside") or 0,
+            "other": other / 100, "set_aside": (facts["settings"] or {}).get("set_aside") or 0,
         } if spent else None,
     }

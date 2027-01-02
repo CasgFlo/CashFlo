@@ -278,7 +278,7 @@ def build_monthly_report(
     def T(polish: str, english: str) -> str:
         return english if en else polish
 
-    def fm(amount: float, decimals: bool = False) -> str:
+    def fm(amount: float, decimals: Optional[bool] = None) -> str:
         return money(amount, currency, lang, decimals)
 
     days_in_month = calendar.monthrange(year, month)[1]

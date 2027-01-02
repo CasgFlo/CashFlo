@@ -35,6 +35,7 @@ CATEGORY_EN = {
     "Zdrowie": "Health",
     "Edukacja": "Education",
     "Inne": "Other",
+    "Oszczędności": "Savings",
 }
 
 # Folded names of categories people can't easily cut down on (no savings tips, no questions)

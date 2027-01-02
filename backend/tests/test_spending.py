@@ -184,11 +184,12 @@ def test_spending_over_the_budget_today():
     assert (fitted["status"], fitted["over_today"], fitted["left_today"], fitted["tomorrow_per_day"]) == ("over", 30, 0, 17)
 
 
-def test_a_roomy_used_up_or_missing_budget_keeps_the_amount_from_the_balance():
+def test_a_roomy_or_missing_budget_keeps_the_amount_and_a_used_up_one_leaves_nothing():
     plan = build_plan(settings(1000), [], [SALARY], TODAY)
     assert fit_budget(plan, month(left=5000, days=11))["left_today"] == 100
     used = fit_budget(plan, month(left=-40, days=11))
-    assert (used["left_today"], used["budget"]["used_up"], used["budget"]["limits_today"]) == (100, True, False)
+    assert (used["left_today"], used["budget"]["used_up"], used["budget"]["limits_today"]) == (0, True, True)
+    assert used["budget"]["by_balance"] == 100
     assert fit_budget(plan, None)["budget"] is None
 
 

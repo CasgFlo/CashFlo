@@ -14,8 +14,10 @@ from collections import defaultdict
 from datetime import date, datetime, timedelta
 from typing import List, Optional, Sequence
 
-from insights import add_months, monthly_equivalent, next_occurrence
+from importer import fold
+from insights import monthly_equivalent, next_occurrence, previous_occurrence
 from localization import is_essential
+from planner import cents
 
 PACE_DAYS = 28
 PACE_MIN_DAYS = 14
@@ -45,12 +47,13 @@ def to_local(moment: datetime, offset_minutes: int) -> datetime:
 # ---------------------------------------------------------------------------
 
 def main_income(recurring: Sequence[dict]) -> Optional[dict]:
-    """The biggest regular income: its next date is the payday."""
+    """The regular income the plan runs to: the one marked as main, otherwise the biggest."""
     incomes = [
         r for r in recurring
         if r.get("type") == "income" and r.get("active", True) and r.get("frequency", "monthly") != "yearly"
     ]
-    return max(incomes, key=lambda r: monthly_equivalent(r["amount"], r.get("frequency", "monthly")), default=None)
+    chosen = next((r for r in incomes if r.get("is_main")), None)
+    return chosen or max(incomes, key=lambda r: monthly_equivalent(r["amount"] or 0, r.get("frequency", "monthly")), default=None)
 
 
 def find_payday(recurring: Sequence[dict], manual_payday, today: date) -> Optional[dict]:
@@ -59,50 +62,69 @@ def find_payday(recurring: Sequence[dict], manual_payday, today: date) -> Option
     if income:
         day = income["next_date"].date()
         frequency, anchor = income.get("frequency", "monthly"), income.get("anchor_day")
+        # Moved by a few days this time only: the usual day stays for the next ones
+        postponed = parse_day(income.get("postponed_to"))
+        if postponed and postponed > today:
+            return {"date": postponed, "frequency": frequency, "anchor": anchor or day.day, "name": income.get("name"),
+                    "amount": income["amount"] or None, "usual": day}
     else:
         day = parse_day(manual_payday)
         if day is None:
             return None
         frequency, anchor = "monthly", day.day
     guard = 0
-    while day <= today and guard < 600:
+    while day <= today and guard < 6000:
         day = next_occurrence(day, frequency, anchor)
         guard += 1
     return {
         "date": day, "frequency": frequency, "anchor": anchor or day.day,
         "name": income.get("name") if income else None,
-        "amount": income["amount"] if income else None,
+        "amount": (income["amount"] or None) if income else None,
     }
 
 
 def paydays_between(payday: dict, start: date, end: date) -> int:
     """How many paydays there were after `start`, up to and including `end`."""
-    count, step = 0, 1
-    while step <= 600:
-        if payday["frequency"] == "weekly":
-            day = payday["date"] - timedelta(days=7 * step)
-        else:
-            day = add_months(payday["date"], -step, payday["anchor"])
+    count, day = 0, payday.get("usual") or payday["date"]
+    for _ in range(600):
+        day = previous_occurrence(day, payday["frequency"], payday["anchor"])
         if day <= start:
             break
         if day <= end:
             count += 1
-        step += 1
     return count
 
 
 def period_start(payday: dict, day: date) -> date:
     """The last payday on or before `day`: when the current stretch between two paydays began."""
-    step = 1
-    while step <= 600:
-        if payday["frequency"] == "weekly":
-            start = payday["date"] - timedelta(days=7 * step)
-        else:
-            start = add_months(payday["date"], -step, payday["anchor"])
+    start = payday.get("usual") or payday["date"]
+    for _ in range(600):
+        start = previous_occurrence(start, payday["frequency"], payday["anchor"])
         if start <= day:
             return start
-        step += 1
     return day
+
+
+def find_horizon(settings: dict, recurring: Sequence[dict], today: date) -> Optional[dict]:
+    """Until when the money has to last.
+
+    "payday": the next payday. "date": a day chosen by the user, so the days run down. "rolling": always
+    the same number of days ahead, a buffer that never gets shorter. Nothing is switched by itself.
+    """
+    chosen = settings.get("horizon") or {"kind": "payday"}
+    if chosen["kind"] == "rolling":
+        return {"kind": "rolling", "end": today + timedelta(days=chosen["days"]), "payday": None, "ended": False}
+    if chosen["kind"] == "date":
+        end = parse_day(chosen["until"])
+        # A finished plan isn't stretched: the user chooses the next one
+        return {"kind": "date", "end": max(end, today + timedelta(days=1)), "payday": None, "ended": end <= today}
+    payday = find_payday(recurring, settings.get("payday"), today)
+    return payday and {"kind": "payday", "end": payday["date"], "payday": payday, "ended": False}
+
+
+def open_amount(r: dict) -> int:
+    """What is still to pay of the nearest payment, in cents."""
+    return max(cents(r["amount"]) - cents(r.get("paid_part") or 0), 0)
 
 
 def bills_before(recurring: Sequence[dict], payday: date) -> List[dict]:
@@ -111,16 +133,24 @@ def bills_before(recurring: Sequence[dict], payday: date) -> List[dict]:
     for r in recurring:
         if r.get("type", "expense") != "expense" or not r.get("active", True):
             continue
-        day = r["next_date"].date()
+        day, first = r["next_date"].date(), True
         while day < payday and len(bills) < 500:
-            bills.append({"name": r.get("name") or r.get("category", ""), "amount": r["amount"], "date": day.isoformat()})
-            day = next_occurrence(day, r.get("frequency", "monthly"), r.get("anchor_day"))
+            amount = open_amount(r) if first else cents(r["amount"])
+            if amount:
+                bills.append({
+                    "id": str(r.get("_id") or r.get("id") or ""), "name": r.get("name") or r.get("category", ""),
+                    "amount": amount / 100, "date": day.isoformat(),
+                })
+            day, first = next_occurrence(day, r.get("frequency", "monthly"), r.get("anchor_day")), False
     return sorted(bills, key=lambda b: b["date"])
 
 
 # ---------------------------------------------------------------------------
-# Money
+# Money. Everything is added up in cents; only the result goes back to whole units.
 # ---------------------------------------------------------------------------
+
+MAIN = None  # account_id of the account the balance was typed in for
+
 
 def counts_after_balance(t: dict, balance_at: datetime, balance_day: date) -> bool:
     """Was this payment made after the user typed in the balance (so the balance doesn't include it yet)?"""
@@ -131,9 +161,45 @@ def counts_after_balance(t: dict, balance_at: datetime, balance_day: date) -> bo
     return day == balance_day and t["created_at"] > balance_at and not t.get("import_id")
 
 
+def planned_ahead(t: dict) -> bool:
+    """Typed in before its date: the money was already taken off as a bill, so its day isn't charged again."""
+    created = t.get("created_day") or t["created_at"].date()
+    return t["date"].date() > created
+
+
+def charged_to_day(t: dict) -> bool:
+    """Spending that uses up the amount for its day: no bills, no payments from a reserve, nothing planned ahead."""
+    return (
+        t.get("type") == "expense" and not t.get("recurring_id") and not t.get("reserve_id")
+        and not planned_ahead(t) and t.get("everyday_account", True) and not t.get("before_plan")
+    )
+
+
+def spent_on(transactions: Sequence[dict], day: date) -> int:
+    return sum(cents(t["amount"]) for t in transactions if charged_to_day(t) and t["date"].date() == day)
+
+
+def signed(t: dict) -> int:
+    return cents(t["amount"]) if t["type"] == "income" else -cents(t["amount"])
+
+
+def account_balance(base: dict, account_id, transactions: Sequence[dict], transfers: Sequence[dict], today: date) -> int:
+    """The balance typed in for an account, moved by everything entered after it."""
+    day = parse_day(base["balance_day"])
+    total = cents(base["balance"])
+    total += sum(
+        signed(t) for t in transactions
+        if t.get("account_id") == account_id and t["date"].date() <= today and counts_after_balance(t, base["balance_at"], day)
+    )
+    for move in transfers:
+        if move["at"] > base["balance_at"]:
+            total += cents(move["amount"]) * ((move["to"] == account_id) - (move["from"] == account_id))
+    return total
+
+
 def everyday(t: dict) -> bool:
     """Spending people decide about day by day: no bills, no regular payments."""
-    return t.get("type") == "expense" and not t.get("recurring_id") and not is_essential(t.get("category", ""))
+    return t.get("type") == "expense" and not t.get("recurring_id") and not t.get("reserve_id") and not is_essential(t.get("category", ""))
 
 
 def daily_pace(transactions: Sequence[dict], today: date) -> Optional[float]:
@@ -153,121 +219,192 @@ def daily_pace(transactions: Sequence[dict], today: date) -> Optional[float]:
 
 def build_plan(
     settings: dict, transactions: Sequence[dict], recurring: Sequence[dict], today: date,
-    goals: Sequence[dict] = (), moves: Sequence[dict] = (),
+    goals: Sequence[dict] = (), moves: Sequence[dict] = (), accounts: Sequence[dict] = (),
+    transfers: Sequence[dict] = (), reserves: Sequence[dict] = (),
 ) -> Optional[dict]:
-    """The amount for today and what it is made of. None when the payday isn't known.
+    """The one place where it is decided what can be spent. None when it isn't known how long the money must last.
 
-    `transactions`: dicts with date, created_at (datetime), amount, type, category, recurring_id, import_id.
-    `goals`: the savings goals; money of those marked `on_account` lies in this balance but isn't free.
-    `moves`: money put on goals (at, amount, out); `out` means it left for another account.
+    `transactions`: date, created_at, amount, type, category, recurring_id, import_id, account_id, reserve_id.
+    `goals`: money of those marked `on_account` lies in this balance but isn't free.
+    `moves`: money put on goals by hand (at, amount, out); `out` means it left for an account outside the app.
+    `accounts`: other accounts with a purpose ("spend", "savings", "business", "excluded").
+    `reserves`: money kept for taxes, costs or savings (group "business" or "savings").
     """
-    payday = find_payday(recurring, settings.get("payday"), today)
-    if payday is None:
+    horizon = find_horizon(settings, recurring, today)
+    if horizon is None:
         return None
+    payday, end = horizon["payday"], horizon["end"]
     balance_day = parse_day(settings["balance_day"])
-    later = [t for t in transactions if counts_after_balance(t, settings["balance_at"], balance_day)]
-    done = [t for t in later if t["date"].date() <= today]
+    later = [t for t in transactions if t.get("account_id") is MAIN and counts_after_balance(t, settings["balance_at"], balance_day)]
 
-    current = settings["balance"] + sum(t["amount"] if t["type"] == "income" else -t["amount"] for t in done)
-    # Savings sent to another account left this balance; money taken back from there came in
-    current -= sum(m["amount"] for m in moves if m["out"] and m["at"] > settings["balance_at"])
-    bills = bills_before(recurring, payday["date"])
-    # Expenses entered in advance with a date before payday
+    current = account_balance(settings, MAIN, transactions, transfers, today)
+    # Savings sent outside the app left this balance; money taken back from there came in
+    current -= sum(cents(m["amount"]) for m in moves if m["out"] and m["at"] > settings["balance_at"])
+    balances = {a["id"]: account_balance(a, a["id"], transactions, transfers, today) for a in accounts}
+    by_purpose = defaultdict(int)
+    for a in accounts:
+        by_purpose[a["purpose"]] += balances[a["id"]]
+    spendable = current + by_purpose["spend"]
+
+    bills = bills_before(recurring, end)
+    # Expenses entered in advance with a date before the end of the plan
     bills += [
-        {"name": t.get("description") or t.get("category", ""), "amount": t["amount"], "date": t["date"].date().isoformat()}
-        for t in later if t["type"] == "expense" and today < t["date"].date() < payday["date"]
+        {"id": "", "name": t.get("description") or t.get("category", ""), "amount": cents(t["amount"]) / 100, "date": t["date"].date().isoformat()}
+        for t in later if t["type"] == "expense" and today < t["date"].date() < end
     ]
     bills.sort(key=lambda b: b["date"])
-    bills_total = sum(b["amount"] for b in bills)
+    bills_total = sum(cents(b["amount"]) for b in bills)
+
     # Money put aside from earlier paydays is still in the balance, so it stays reserved
-    set_aside = settings.get("set_aside") or 0
-    reserved = set_aside * (1 + paydays_between(payday, balance_day, today))
+    set_aside, periods, since = cents(settings.get("set_aside") or 0), 1, balance_day
+    if payday:
+        income = main_income(recurring)
+        if income and settings.get("confirm_income"):
+            # A payday counts once the money is really there
+            key = str(income.get("_id") or income.get("id") or "")
+            periods += sum(1 for t in later if t["type"] == "income" and t.get("recurring_id") == key)
+        else:
+            periods += paydays_between(payday, balance_day, today)
+        since = period_start(payday, balance_day)
+    elif (settings.get("horizon") or {}).get("start"):
+        since = parse_day(settings["horizon"]["start"])
     # What already went to a goal in this time is not waiting to be put aside any more
-    since = period_start(payday, balance_day)
-    reserved = max(reserved - sum(m["amount"] for m in moves if m["amount"] > 0 and m["at"].date() >= since), 0)
-    kept = [g for g in goals if g.get("on_account") and g.get("current_amount", 0) > 0]
-    goals_total = sum(g["current_amount"] for g in kept)
+    moved = sum(cents(m["amount"]) for m in moves if m["amount"] > 0 and m["at"].date() >= since)
+    # `aside_extra`: savings from earlier paydays, carried over when only the balance was corrected
+    aside = max(set_aside * periods + cents(settings.get("aside_extra") or 0) - moved, 0)
 
-    free = current - bills_total - reserved - goals_total
-    spent_today = sum(
-        t["amount"] for t in done
-        if t["type"] == "expense" and not t.get("recurring_id") and t["date"].date() == today
-    )
-    days = (payday["date"] - today).days
-    per_day = max((free + spent_today) / days, 0)
+    kept = sorted((g for g in goals if g.get("on_account") and g.get("current_amount", 0) > 0), key=lambda g: -g["current_amount"])
+    goals_total = sum(cents(g["current_amount"]) for g in kept)
+    # Business money: reserves are covered by the business account first. Income not divided yet isn't private.
+    business = [r for r in reserves if r["group"] == "business" and cents(r["amount"]) > 0]
+    other = [r for r in reserves if r["group"] != "business" and cents(r["amount"]) > 0]
+    undivided = sum(cents(t["amount"]) for t in later if t["type"] == "income" and t.get("business") and not t.get("divided") and t["date"].date() <= today)
+    business_total = sum(cents(r["amount"]) for r in business)
+    from_private = max(business_total - max(by_purpose["business"], 0), 0) + undivided
+    other_total = sum(cents(r["amount"]) for r in other)
+
+    free = spendable - bills_total - aside - goals_total - from_private - other_total
+    spent_today = spent_on(transactions, today)
+    days = (end - today).days
+    # Rounded down, so the daily amounts never add up to more than there is; the rest stays for the last days
+    per_day = max(free + spent_today, 0) // days
+    if horizon["ended"]:
+        per_day = 0
     left_today = per_day - spent_today
-    tomorrow = max(free / (days - 1), 0) if days > 1 else None
+    tomorrow = max(free, 0) // (days - 1) if days > 1 else None
+    status = "short" if free < 0 else "over" if left_today < 0 else "ok"
 
-    if free < 0:
-        status = "short"
-    elif left_today < 0:
-        status = "over"
-    else:
-        status = "ok"
-
-    return {
+    u = lambda c: c / 100  # noqa: E731
+    plan = {
         "today": today.isoformat(),
         "status": status,
-        "left_today": round(max(left_today, 0), 2),
-        "over_today": round(max(-left_today, 0), 2),
-        "per_day": round(per_day, 2),
-        "tomorrow_per_day": round(tomorrow, 2) if tomorrow is not None else None,
-        "spent_today": round(spent_today, 2),
+        "left_today": u(max(left_today, 0)),
+        "over_today": u(max(-left_today, 0)),
+        "per_day": u(per_day),
+        "tomorrow_per_day": u(tomorrow) if tomorrow is not None else None,
+        "spent_today": u(spent_today),
         "days_left": days,
-        "payday": payday["date"].isoformat(),
-        "current": round(current, 2),
-        "bills_total": round(bills_total, 2),
-        "bills": bills[:20],
-        "reserved": round(reserved, 2),
-        # Every part of the balance has a purpose: bills + put aside + goals + free = current
+        "payday": end.isoformat(),
+        "horizon": horizon["kind"],
+        "ended": horizon["ended"],
+        "current": u(current),
+        "bills_total": u(bills_total),
+        "bills": bills[:40],
+        "reserved": u(aside),
+        "moved_to_goals": u(moved),
         "goals": [
-            {"id": str(g.get("_id", "")), "name": g["name"], "amount": round(g["current_amount"], 2), "target": g["target_amount"]}
-            for g in sorted(kept, key=lambda g: -g["current_amount"])
+            {"id": str(g.get("_id", "")), "name": g["name"], "amount": u(cents(g["current_amount"])), "target": g["target_amount"], "kind": g.get("kind")}
+            for g in kept
         ],
-        "goals_total": round(goals_total, 2),
-        "payday_amount": payday["amount"],
-        "free": round(free, 2),
-        # When short: do the bills at least fit, once the savings are left out?
-        "covers_bills": current - bills_total >= 0,
+        "goals_total": u(goals_total),
+        "reserves": [{k: r.get(k) for k in ("id", "name", "group", "kind", "amount", "due")} for r in business + other],
+        "business_total": u(from_private),
+        "undivided": u(undivided),
+        "savings_total": u(other_total),
+        "accounts": [{"id": a["id"], "name": a["name"], "purpose": a["purpose"], "balance": u(balances[a["id"]])} for a in accounts],
+        "total": u(spendable + by_purpose["savings"] + by_purpose["business"]),
+        "spendable": u(spendable),
+        "payday_amount": payday["amount"] if payday else None,
+        "free": u(free),
+        # When short: do the bills at least fit, once everything put aside is left out?
+        "covers_bills": spendable - bills_total >= 0,
         "balance_stale": (today - balance_day).days >= STALE_BALANCE_DAYS,
-        "forecast": build_forecast(free, spent_today, days, daily_pace(transactions, today), today),
+        "forecast": build_forecast(u(free), u(spent_today), days, daily_pace(transactions, today), today),
     }
+    plan["segments"] = build_segments(plan, by_purpose)
+    return plan
+
+
+def is_cushion(goal: dict) -> bool:
+    name = fold(goal["name"])
+    return goal.get("kind") == "cushion" or "poduszk" in name or "emergency" in name
+
+
+def build_segments(plan: dict, by_purpose: dict) -> List[dict]:
+    """Every part of the money with its purpose. Together they are the total, unless something is missing."""
+    forecast = plan["forecast"]
+    surplus = min(max(forecast["left_at_payday"], 0), plan["free"]) if forecast and plan["free"] > 0 else 0
+    cushion = [g for g in plan["goals"] if is_cushion(g)]
+    rest = [g for g in plan["goals"] if not is_cushion(g)]
+    line = lambda kind: lambda x: {"kind": kind, "id": x.get("id") or "", "name": x["name"], "amount": x["amount"], "date": x.get("date") or x.get("due")}  # noqa: E731
+    private = [r for r in plan["reserves"] if r["group"] == "business"]
+    segments = [
+        {"key": "bills", "amount": plan["bills_total"], "items": [line("bill")(b) for b in plan["bills"]]},
+        {"key": "cushion", "amount": sum(g["amount"] for g in cushion), "items": [line("goal")(g) for g in cushion]},
+        {"key": "goals", "amount": sum(g["amount"] for g in rest), "items": [line("goal")(g) for g in rest]},
+        {"key": "aside", "amount": plan["reserved"] + plan["savings_total"],
+         "items": [line("reserve")(r) for r in plan["reserves"] if r["group"] != "business"]},
+        {"key": "business", "amount": plan["business_total"], "items": [line("reserve")(r) for r in private]},
+        {"key": "savings_account", "amount": by_purpose["savings"] / 100,
+         "items": [line("account")({**a, "amount": a["balance"]}) for a in plan["accounts"] if a["purpose"] == "savings"]},
+        {"key": "business_account", "amount": by_purpose["business"] / 100,
+         "items": [line("account")({**a, "amount": a["balance"]}) for a in plan["accounts"] if a["purpose"] == "business"]},
+    ]
+    if surplus >= 1:
+        segments += [{"key": "usual", "amount": plan["free"] - surplus, "items": []}, {"key": "spare", "amount": surplus, "items": []}]
+    else:
+        segments.append({"key": "free", "amount": max(plan["free"], 0), "items": []})
+    for s in segments:
+        s["amount"] = round(s["amount"], 2)
+    return [s for s in segments if s["amount"]]
 
 
 def fit_budget(plan: dict, month: Optional[dict]) -> dict:
     """Keep the amount for today within the monthly budget, so both say the same.
 
-    `month` comes from planner.build_plan and is in cents: what is left of this month's budget once
-    its bills are paid. The budget only ever lowers the amount; the balance still sets the ceiling.
+    The budget covers every expense of the month, bills included, each of them once. `month` comes from
+    planner.build_plan and is in cents: what is left once the bills still to come are paid. It is a limit
+    chosen by the user, the balance is a limit of fact, and the lower one counts. A budget that is used up
+    leaves 0 to spend within the plan, however much is in the account.
     """
     if month is None:
         return {**plan, "budget": None}
-    left, days = month["left"] / 100, month["days"]
-    before_today = left + plan["spent_today"]
+    left, days, spent = month["left"], month["days"], cents(plan["spent_today"])
+    before_today = left + spent
+    per_day = max(before_today, 0) // days
     budget = {
-        "left": round(left, 2),
-        "bills": round(month["reserved"] / 100, 2),
+        "left": left / 100,
+        "bills": month["reserved"] / 100,
         "days": days,
         "limits_today": False,
         "used_up": before_today <= 0,
         "by_balance": plan["left_today"],
     }
-    per_day = before_today / days
-    if plan["status"] == "short" or before_today <= 0 or per_day >= plan["per_day"]:
+    if plan["status"] == "short" or plan["ended"] or per_day >= cents(plan["per_day"]):
         return {**plan, "budget": budget}
 
-    left_today = per_day - plan["spent_today"]
+    left_today = per_day - spent
     # On the last day of the month tomorrow already belongs to a new budget
     tomorrow = plan["tomorrow_per_day"]
     if tomorrow is not None and days > 1:
-        tomorrow = min(tomorrow, max(left / (days - 1), 0))
+        tomorrow = min(tomorrow, max(left, 0) // (days - 1) / 100)
     return {
         **plan,
         "status": "ok" if left_today >= 0 else "over",
-        "per_day": round(per_day, 2),
-        "left_today": round(max(left_today, 0), 2),
-        "over_today": round(max(-left_today, 0), 2),
-        "tomorrow_per_day": round(tomorrow, 2) if tomorrow is not None else None,
+        "per_day": per_day / 100,
+        "left_today": max(left_today, 0) / 100,
+        "over_today": max(-left_today, 0) / 100,
+        "tomorrow_per_day": tomorrow,
         "budget": {**budget, "limits_today": True},
     }
 

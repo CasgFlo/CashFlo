@@ -19,8 +19,10 @@ def build_plan(today: date, limit, spent, bills):
         if due <= today:
             # An overdue item may still be in the process of being booked.
             return None
+        paid = cents(bill.get("paid_part") or 0)
         while due <= last:
-            reserved += cents(bill["amount"])
+            reserved += max(cents(bill["amount"]) - paid, 0)
+            paid = 0
             count += 1
             due = next_occurrence(due, bill["frequency"], bill.get("anchor_day"))
     left = cents(limit) - cents(spent) - reserved

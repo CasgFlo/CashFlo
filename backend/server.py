@@ -7,19 +7,20 @@ import os
 import logging
 import math
 from pathlib import Path
-from pydantic import BaseModel, Field, EmailStr
+from pydantic import BaseModel, Field, EmailStr, model_validator
 from typing import Any, List, Optional, Dict
-from datetime import date, datetime, time as dtime, timedelta
+from datetime import date, datetime, time as dtime, timedelta, timezone
 from collections import Counter
 from passlib.context import CryptContext
 import jwt
 from bson import ObjectId
+from pymongo.errors import DuplicateKeyError
 from typing import Literal
 from fastapi.responses import HTMLResponse, Response
 from starlette.concurrency import run_in_threadpool
 import calendar
 from zoneinfo import ZoneInfo
-from planner import build_plan
+from planner import build_plan, cents as planner_cents
 import base64
 import hashlib
 import hmac
@@ -184,6 +185,8 @@ class UserCreate(BaseModel):
 class PreferencesUpdate(BaseModel):
     language: Optional[Literal["pl", "en"]] = None
     usage_stats: Optional[bool] = None
+    achievements: Optional[bool] = None
+    income_kind: Optional[Literal["fixed", "variable", "irregular", "business", "several", "none"]] = None
     currency: Optional[str] = Field(default=None, min_length=3, max_length=3)
 
 class UserLogin(BaseModel):
@@ -208,6 +211,9 @@ class UserResponse(BaseModel):
     trial_ended: bool = False
     trial_summary_seen: bool = False
     usage_stats: bool = True
+    income_kind: Optional[str] = None
+    achievements: bool = True
+    surplus_rule: Optional[dict] = None
     can_manage_subscription: bool = False
     created_at: datetime
     last_login: Optional[datetime] = None
@@ -232,6 +238,9 @@ class TokenResponse(BaseModel):
 
 
 # Transaction Models
+# The field of that name would hide the type
+date_type = date
+
 class TransactionCreate(BaseModel):
     amount: float = Field(gt=0, lt=100_000_000)
     type: Literal["expense", "income"]
@@ -243,6 +252,12 @@ class TransactionCreate(BaseModel):
     # With is_recurring: mark the payment as a subscription. None = guess from the name (Netflix, Spotify...)
     is_subscription: Optional[bool] = None
     receipt_image: Optional[str] = None  # data URL (base64)
+    # The calendar day where the person was, so a later trip or clock change can't move it
+    local_day: Optional[date_type] = None
+    account_id: Optional[str] = Field(default=None, max_length=40)  # None: the main account
+    business: bool = False
+    # Made by the app once per form: sending the same one again can't add a second transaction
+    op_id: Optional[str] = Field(default=None, min_length=8, max_length=64)
 
 class TransactionUpdate(BaseModel):
     amount: Optional[float] = Field(default=None, gt=0, lt=100_000_000)
@@ -254,6 +269,7 @@ class TransactionUpdate(BaseModel):
     recurring_day: Optional[int] = Field(default=None, ge=1, le=31)
     receipt_image: Optional[str] = None
     remove_receipt: bool = False
+    local_day: Optional[date_type] = None
 
 class TransactionResponse(BaseModel):
     id: str
@@ -270,6 +286,11 @@ class TransactionResponse(BaseModel):
     imported: bool = False               # added by importing a bank statement / spreadsheet
     receipt_image: Optional[str] = None
     has_receipt: bool = False
+    account_id: Optional[str] = None
+    business: bool = False
+    divided: bool = False
+    reserve_id: Optional[str] = None
+    local_day: Optional[str] = None
     created_at: datetime
 
 
@@ -298,6 +319,8 @@ class GoalCreate(BaseModel):
     deadline: Optional[datetime] = None
     # Is the money in the account the daily amount is counted from? None: not said yet (older goals)
     on_account: Optional[bool] = None
+    kind: Optional[Literal["cushion", "holiday", "car", "home", "renovation", "electronics", "debt", "other"]] = None
+    priority: Optional[int] = Field(default=None, ge=1, le=99)
 
 class GoalUpdate(BaseModel):
     name: Optional[str] = Field(default=None, min_length=1, max_length=60)
@@ -305,6 +328,8 @@ class GoalUpdate(BaseModel):
     current_amount: Optional[float] = Field(default=None, ge=0, lt=100_000_000)
     deadline: Optional[datetime] = None
     on_account: Optional[bool] = None
+    kind: Optional[Literal["cushion", "holiday", "car", "home", "renovation", "electronics", "debt", "other"]] = None
+    priority: Optional[int] = Field(default=None, ge=1, le=99)
 
 class GoalResponse(BaseModel):
     id: str
@@ -315,6 +340,10 @@ class GoalResponse(BaseModel):
     deadline: Optional[datetime] = None
     progress: float
     on_account: Optional[bool] = None
+    kind: Optional[str] = None
+    priority: Optional[int] = None
+    # Months to go at the pace of the last contributions; None while there are too few of them
+    months_left: Optional[float] = None
     created_at: datetime
 
 
@@ -495,6 +524,9 @@ def user_to_response(user: dict) -> UserResponse:
         trial_ended=source is None and bool(user.get("trial_until")) and user["trial_until"] <= datetime.utcnow(),
         trial_summary_seen=bool(user.get("trial_summary_seen")),
         usage_stats=not user.get("usage_stats_off", False),
+        income_kind=user.get("income_kind"),
+        achievements=not user.get("achievements_off", False),
+        surplus_rule=user.get("surplus_rule"),
         can_manage_subscription=bool(user.get("stripe_customer_id") and user.get("stripe_subscription_id")),
         created_at=user["created_at"],
         last_login=user.get("last_login"),
@@ -819,7 +851,14 @@ async def update_preferences(body: PreferencesUpdate, current_user: dict = Depen
         code = body.currency.upper()
         if code not in localization.CURRENCIES:
             raise HTTPException(status_code=400, detail="Unsupported currency")
+        # There is no exchange rate here: a new symbol on old amounts would make them false
+        if code != localization.currency_of(current_user) and await db.transactions.find_one({"user_id": str(current_user["_id"])}, {"_id": 1}):
+            raise HTTPException(status_code=409, detail="Currency can't be changed once there are transactions")
         update["currency"] = code
+    if body.income_kind:
+        update["income_kind"] = body.income_kind
+    if body.achievements is not None:
+        update["achievements_off"] = not body.achievements
     if body.usage_stats is not None:
         update["usage_stats_off"] = not body.usage_stats
         if not body.usage_stats:
@@ -941,7 +980,7 @@ class DeleteAccountRequest(BaseModel):
 USER_DATA_COLLECTIONS = (
     "transactions", "goals", "budgets", "categories",
     "recurring_payments", "recurring_dismissed", "imports", "import_sessions", "coach_answers",
-    "advisor_dismissed", "events",
+    "advisor_dismissed", "events", "accounts", "transfers", "balance_history", "reserves", "reserve_ops", "days",
 )
 
 
@@ -1038,8 +1077,18 @@ def transaction_to_response(t: dict, include_receipt: bool = True) -> Transactio
         imported=bool(t.get("import_id")),
         receipt_image=receipt if include_receipt else None,
         has_receipt=bool(receipt) if include_receipt else bool(t.get("has_receipt")),
+        account_id=t.get("account_id"),
+        business=bool(t.get("business")),
+        divided=bool(t.get("divided")),
+        reserve_id=t.get("reserve_id"),
+        local_day=t.get("local_day"),
         created_at=t["created_at"],
     )
+
+
+def checked_day(day: Optional[date], moment: datetime) -> Optional[str]:
+    """The day sent by the phone; ignored when it can't belong to that moment anywhere on Earth."""
+    return day.isoformat() if day and abs((day - moment.date()).days) <= 1 else None
 
 
 @api_router.post("/transactions", response_model=TransactionResponse)
@@ -1050,6 +1099,12 @@ async def create_transaction(
     validate_receipt(transaction.receipt_image)
     user_id = str(current_user["_id"])
     now = datetime.utcnow()
+    if transaction.op_id:
+        again = await db.transactions.find_one({"user_id": user_id, "op_id": transaction.op_id})
+        if again:
+            return transaction_to_response(again)
+    if transaction.account_id:
+        await money_routes.own_account(user_id, transaction.account_id)
 
     transaction_dict = {
         "user_id": user_id,
@@ -1062,8 +1117,13 @@ async def create_transaction(
         "recurring_day": None,
         "recurring_parent_id": None,
         "receipt_image": transaction.receipt_image,
+        "account_id": transaction.account_id,
+        "business": transaction.business,
+        "local_day": checked_day(transaction.local_day, transaction.date),
         "created_at": now,
     }
+    if transaction.op_id:
+        transaction_dict["op_id"] = transaction.op_id
 
     # "Repeat every month": this transaction is the first payment, the next ones are added automatically
     if transaction.is_recurring:
@@ -1093,7 +1153,10 @@ async def create_transaction(
         result = await db.recurring_payments.insert_one(recurring_doc)
         transaction_dict["recurring_id"] = str(result.inserted_id)
 
-    result = await db.transactions.insert_one(transaction_dict)
+    try:
+        result = await db.transactions.insert_one(transaction_dict)
+    except DuplicateKeyError:
+        return transaction_to_response(await db.transactions.find_one({"user_id": user_id, "op_id": transaction.op_id}))
     transaction_dict["_id"] = result.inserted_id
     await record_event(current_user, "first_transaction_added")
     return transaction_to_response(transaction_dict)
@@ -1164,6 +1227,10 @@ async def process_due_recurring(user_id: str) -> int:
         "active": True,
         "next_date": {"$lte": cutoff},
     }).to_list(500)
+    owner = await db.users.find_one({"_id": ObjectId(user_id)}, {"confirm_income": 1}) if ObjectId.is_valid(user_id) else None
+    if (owner or {}).get("confirm_income"):
+        # Expected money isn't in the account until the person says so
+        due = [r for r in due if r.get("type") != "income"]
     for rec in due:
         frequency = rec.get("frequency", "monthly")
         anchor = rec.get("anchor_day")
@@ -1175,15 +1242,22 @@ async def process_due_recurring(user_id: str) -> int:
         # Claim the payment first, so two requests at the same time can't add it twice
         claimed = await db.recurring_payments.update_one(
             {"_id": rec["_id"], "next_date": rec["next_date"]},
-            {"$set": {"next_date": insights.at_noon(current), "last_generated_at": datetime.utcnow()}},
+            {"$set": {"next_date": insights.at_noon(current), "last_generated_at": datetime.utcnow(), "paid_part": 0}},
         )
         if claimed.modified_count == 0 or not dates:
             continue
         now = datetime.utcnow()
+        # A part paid earlier is already a transaction
+        amounts = [spending.open_amount(rec) / 100] + [rec["amount"]] * (len(dates) - 1)
+        rows = [(day, amount) for day, amount in zip(dates, amounts) if amount > 0]
+        if not rows:
+            continue
         await db.transactions.insert_many([
             {
                 "user_id": user_id,
-                "amount": rec["amount"],
+                "amount": amount,
+                "occurrence": f"{rec['_id']}:{day.isoformat()}",
+                "business": bool(rec.get("business")),
                 "type": rec.get("type", "expense"),
                 "category": rec["category"],
                 "description": rec.get("name", ""),
@@ -1195,9 +1269,9 @@ async def process_due_recurring(user_id: str) -> int:
                 "receipt_image": None,
                 "created_at": now,
             }
-            for day in dates
+            for day, amount in rows
         ])
-        created += len(dates)
+        created += len(rows)
     return created
 
 
@@ -1275,6 +1349,10 @@ async def update_transaction(
     if not update_data:
         raise HTTPException(status_code=400, detail="No data to update")
 
+    if "date" in update_data or "local_day" in update_data:
+        update_data["local_day"] = checked_day(update_data.get("local_day"), update_data["date"]) if "date" in update_data else None
+        if "date" not in update_data:
+            update_data.pop("local_day")
     tx_id = to_object_id(transaction_id, "Transaction not found")
     result = await db.transactions.update_one(
         {"_id": tx_id, "user_id": str(current_user["_id"])},
@@ -1284,6 +1362,7 @@ async def update_transaction(
         raise HTTPException(status_code=404, detail="Transaction not found")
 
     updated_transaction = await db.transactions.find_one({"_id": tx_id})
+    await money_routes.after_edit(updated_transaction)
     return transaction_to_response(updated_transaction)
 
 
@@ -1299,6 +1378,7 @@ async def delete_transaction(
 
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Transaction not found")
+    await money_routes.after_delete(str(current_user["_id"]), transaction_id)
 
     return {"message": "Transaction deleted successfully"}
 
@@ -1520,6 +1600,8 @@ async def create_goal(
         "current_amount": goal.current_amount,
         "deadline": goal.deadline,
         "on_account": goal.on_account,
+        "kind": goal.kind,
+        "priority": goal.priority,
         "created_at": datetime.utcnow()
     }
     
@@ -1533,10 +1615,13 @@ def goal_to_response(g: dict) -> GoalResponse:
         user_id=g["user_id"],
         name=g["name"],
         target_amount=g["target_amount"],
-        current_amount=g["current_amount"],
+        current_amount=round(g["current_amount"], 2),
         deadline=g.get("deadline"),
         progress=(g["current_amount"] / g["target_amount"] * 100) if g["target_amount"] > 0 else 0,
         on_account=g.get("on_account"),
+        kind=g.get("kind"),
+        priority=g.get("priority"),
+        months_left=g.get("months_left"),
         created_at=g["created_at"],
     )
 
@@ -1547,6 +1632,8 @@ async def get_goals(current_user: dict = Depends(get_current_user)):
         {"user_id": str(current_user["_id"])}
     ).to_list(100)
     
+    await money_routes.add_forecasts(str(current_user["_id"]), goals)
+    goals.sort(key=lambda g: (g.get("priority") or 99, g["created_at"]))
     return [goal_to_response(g) for g in goals]
 
 
@@ -1584,6 +1671,8 @@ async def update_goal(
 
     # Money put on a goal comes from what was set aside, and leaves the account if the goal is kept elsewhere
     delta = round(goal["current_amount"] - before["current_amount"], 2)
+    if delta:
+        await money_routes.note_goal_change(current_user, goal_id, delta)
     if delta and goal.get("on_account") is not None:
         move = {"at": datetime.utcnow(), "amount": delta, "out": not goal["on_account"]}
         await db.users.update_one({"_id": current_user["_id"]}, {"$push": {"money_moves": {"$each": [move], "$slice": -300}}})
@@ -1680,23 +1769,44 @@ async def get_budget(current_user: dict = Depends(get_current_user)):
 
 class RecurringCreate(BaseModel):
     name: str = Field(min_length=1, max_length=60)
-    amount: float = Field(gt=0, lt=100_000_000)
+    amount: float = Field(ge=0, lt=100_000_000)  # 0 only for an income whose amount isn't known yet
     type: Literal["expense", "income"] = "expense"
     category: str = Field(min_length=1, max_length=60)
-    frequency: Literal["monthly", "weekly", "yearly"] = "monthly"
+    frequency: str = Field(default="monthly", pattern=insights.FREQUENCY_PATTERN)
     next_date: datetime
     is_subscription: bool = False
     # When adding a detected payment: its past transactions get linked to it
     suggestion_key: Optional[str] = Field(default=None, max_length=120)
+    variable: bool = False
+    amount_min: Optional[float] = Field(default=None, gt=0, lt=100_000_000)
+    amount_max: Optional[float] = Field(default=None, gt=0, lt=100_000_000)
+    is_main: bool = False
+    business: bool = False
+    remind: bool = True
+
+    @model_validator(mode="after")
+    def amounts_make_sense(self):
+        if self.type == "expense" and self.amount <= 0:
+            raise ValueError("Amount is required")
+        if self.amount_min and self.amount_max and self.amount_min > self.amount_max:
+            raise ValueError("The range is upside down")
+        return self
+
     link_transaction_ids: List[str] = Field(default_factory=list, max_length=60)
 
 
 class RecurringUpdate(BaseModel):
     name: Optional[str] = Field(default=None, min_length=1, max_length=60)
-    amount: Optional[float] = Field(default=None, gt=0, lt=100_000_000)
+    amount: Optional[float] = Field(default=None, ge=0, lt=100_000_000)
     type: Optional[Literal["expense", "income"]] = None
     category: Optional[str] = Field(default=None, min_length=1, max_length=60)
-    frequency: Optional[Literal["monthly", "weekly", "yearly"]] = None
+    frequency: Optional[str] = Field(default=None, pattern=insights.FREQUENCY_PATTERN)
+    variable: Optional[bool] = None
+    amount_min: Optional[float] = Field(default=None, gt=0, lt=100_000_000)
+    amount_max: Optional[float] = Field(default=None, gt=0, lt=100_000_000)
+    is_main: Optional[bool] = None
+    business: Optional[bool] = None
+    remind: Optional[bool] = None
     next_date: Optional[datetime] = None
     is_subscription: Optional[bool] = None
     active: Optional[bool] = None
@@ -1713,6 +1823,14 @@ class RecurringResponse(BaseModel):
     is_subscription: bool
     active: bool
     monthly_amount: float
+    variable: bool = False
+    amount_min: Optional[float] = None
+    amount_max: Optional[float] = None
+    is_main: bool = False
+    business: bool = False
+    remind: bool = True
+    paid_part: float = 0
+    postponed_to: Optional[str] = None
     created_at: datetime
 
 
@@ -1733,8 +1851,13 @@ def recurring_to_response(r: dict) -> RecurringResponse:
         is_subscription=bool(r.get("is_subscription")),
         active=bool(r.get("active", True)),
         monthly_amount=round(insights.monthly_equivalent(r["amount"], frequency), 2),
+        **{k: r[k] for k in ("variable", "amount_min", "amount_max", "is_main", "business", "remind", "paid_part", "postponed_to") if r.get(k) is not None},
         created_at=r.get("created_at") or r["next_date"],
     )
+
+
+async def only_one_main(user_id: str, rec_id: ObjectId) -> None:
+    await db.recurring_payments.update_many({"user_id": user_id, "_id": {"$ne": rec_id}}, {"$set": {"is_main": False}})
 
 
 async def ensure_can_add_recurring(current_user: dict, type_: str = "expense") -> None:
@@ -1789,6 +1912,12 @@ async def create_recurring(body: RecurringCreate, current_user: dict = Depends(g
         "anchor_day": first_day.day,
         "next_date": insights.at_noon(first_day),
         "is_subscription": body.is_subscription,
+        "variable": body.variable,
+        "amount_min": body.amount_min,
+        "amount_max": body.amount_max,
+        "is_main": body.is_main,
+        "business": body.business,
+        "remind": body.remind,
         "active": True,
         "source": "detected" if body.suggestion_key else "manual",
         "suggestion_key": body.suggestion_key,
@@ -1796,6 +1925,8 @@ async def create_recurring(body: RecurringCreate, current_user: dict = Depends(g
     }
     result = await db.recurring_payments.insert_one(doc)
     doc["_id"] = result.inserted_id
+    if body.is_main:
+        await only_one_main(user_id, result.inserted_id)
 
     ids = [ObjectId(i) for i in body.link_transaction_ids if ObjectId.is_valid(i)]
     if ids:
@@ -1819,7 +1950,7 @@ async def update_recurring(recurring_id: str, body: RecurringUpdate, current_use
 
     update = {k: v for k, v in body.model_dump().items() if v is not None}
     if update.get("active") and not existing.get("active", True):
-        await ensure_can_add_recurring(current_user)
+        await ensure_can_add_recurring(current_user, existing.get("type", "expense"))
     if "name" in update:
         update["name"] = update["name"].strip()
     if "amount" in update:
@@ -1828,10 +1959,15 @@ async def update_recurring(recurring_id: str, body: RecurringUpdate, current_use
         day = update["next_date"].date()
         update["next_date"] = insights.at_noon(day)
         update["anchor_day"] = day.day
+        update["postponed_to"] = None
+    if update.get("type", existing.get("type")) == "expense" and update.get("amount") == 0:
+        raise HTTPException(status_code=400, detail="Amount is required")
     if not update:
         raise HTTPException(status_code=400, detail="No data to update")
 
     await db.recurring_payments.update_one({"_id": rec_id}, {"$set": update})
+    if update.get("is_main"):
+        await only_one_main(user_id, rec_id)
     await process_due_recurring_safely(user_id)
     return recurring_to_response(await db.recurring_payments.find_one({"_id": rec_id}))
 
@@ -1970,65 +2106,160 @@ PLAN_HISTORY_DAYS = 50  # enough for last week, the four before it and the usual
 UtcOffset = Query(default=0, ge=-720, le=840)
 
 
+class Horizon(BaseModel):
+    """How long the money has to last when it doesn't depend on a payday."""
+    kind: Literal["payday", "date", "rolling"]
+    until: Optional[date] = None
+    days: Optional[int] = Field(default=None, ge=1, le=366)
+
+
 class PlanUpdate(BaseModel):
     balance: float = Field(gt=-100_000_000, lt=100_000_000)
     set_aside: float = Field(default=0, ge=0, lt=100_000_000)
     # Only needed when there is no regular income
     payday: Optional[date] = None
-    # How much comes on that day; it becomes a regular income and is added by itself
+    # How much comes on that day; it becomes a regular income
     income_amount: Optional[float] = Field(default=None, gt=0, lt=100_000_000)
+    horizon: Optional[Horizon] = None
+    # Savings from earlier paydays that are still in the account; None keeps what the app counted
+    aside_extra: Optional[float] = Field(default=None, ge=0, lt=100_000_000)
+
+
+def carry_savings(facts: dict, plan: Optional[dict], settings: dict) -> float:
+    """What of the savings comes from earlier paydays, so that a new balance doesn't set it free."""
+    if plan is None:
+        return 0
+    fresh = calculate({**facts, "settings": {**settings, "aside_extra": 0, "confirm_income": facts["settings"].get("confirm_income")}})
+    if fresh is None:
+        return 0
+    total = planner_cents(plan["reserved"]) + planner_cents(fresh["moved_to_goals"]) - planner_cents(settings.get("set_aside") or 0)
+    return max(total, 0) / 100
+
+
+def zone_of(user: dict) -> Optional[ZoneInfo]:
+    try:
+        return ZoneInfo(user["timezone"]) if user.get("timezone") else None
+    except Exception:
+        return None
+
+
+def local_time(moment: datetime, user: dict, offset: int) -> datetime:
+    """UTC -> the person's clock. With a known time zone each moment gets the offset of its own season."""
+    zone = zone_of(user)
+    if zone is None:
+        return spending.to_local(moment, offset)
+    return moment.replace(tzinfo=timezone.utc).astimezone(zone).replace(tzinfo=None)
+
+
+async def money_facts(current_user: dict, offset: int) -> dict:
+    """Everything the calculation needs, read once. Every screen and every answer starts from this."""
+    user_id = str(current_user["_id"])
+    today = local_time(datetime.utcnow(), current_user, offset).date()
+    settings = current_user.get("money_plan")
+    accounts = await db.accounts.find({"user_id": user_id}).to_list(50)
+    for a in accounts:
+        a["id"] = str(a["_id"])
+
+    since = today - timedelta(days=PLAN_HISTORY_DAYS)
+    for base in ([settings] if settings else []) + accounts:
+        since = min(since, date.fromisoformat(base["balance_day"]))
+    transactions = await db.transactions.find(
+        {"user_id": user_id, "date": {"$gte": insights.at_noon(since) - timedelta(days=1)}},
+        {"date": 1, "created_at": 1, "amount": 1, "type": 1, "category": 1, "description": 1, "recurring_id": 1, "import_id": 1,
+         "local_day": 1, "account_id": 1, "reserve_id": 1, "business": 1, "divided": 1},
+    ).to_list(None)
+    started = (settings or {}).get("start_at")
+    everyday_accounts = {None, *(a["id"] for a in accounts if a["purpose"] == "spend")}
+    for t in transactions:
+        t["created_at"] = t.get("created_at") or t["date"]
+        t["created_day"] = local_time(t["created_at"], current_user, offset).date()
+        t["date"] = insights.at_noon(date.fromisoformat(t["local_day"])) if t.get("local_day") else local_time(t["date"], current_user, offset)
+        t["everyday_account"] = t.get("account_id") in everyday_accounts
+        # Spent earlier on the day the plan was started: it is in the balance, but there was no amount for it yet
+        t["before_plan"] = bool(started) and t["created_at"] < started
+
+    budget = await db.budgets.find_one({"user_id": user_id})
+    return {
+        "today": today,
+        "settings": {**settings, "confirm_income": current_user.get("confirm_income")} if settings else None,
+        "transactions": transactions,
+        "recurring": await db.recurring_payments.find({"user_id": user_id, "active": True}).to_list(500),
+        "goals": await db.goals.find({"user_id": user_id}).to_list(200),
+        "moves": current_user.get("money_moves") or [],
+        "accounts": accounts,
+        "transfers": await db.transfers.find({"user_id": user_id}).to_list(None),
+        "reserves": await money_routes.reserves_of(user_id),
+        "budget_limit": (budget or {}).get("monthly_limit") or 0,
+    }
+
+
+def calculate(facts: dict) -> Optional[dict]:
+    """The plan with the monthly budget taken into account. The only way amounts for spending are made."""
+    if not facts["settings"]:
+        return None
+    today = facts["today"]
+    plan = spending.build_plan(
+        facts["settings"], facts["transactions"], facts["recurring"], today, facts["goals"], facts["moves"],
+        facts["accounts"], facts["transfers"], facts["reserves"],
+    )
+    if plan is None or facts["budget_limit"] <= 0:
+        return plan and spending.fit_budget(plan, None)
+    spent = sum(
+        planner_cents(t["amount"]) for t in facts["transactions"]
+        if t["type"] == "expense" and not t.get("reserve_id") and not t.get("business")
+        and (t["date"].year, t["date"].month) == (today.year, today.month)
+    )
+    bills = [r for r in facts["recurring"] if r.get("type", "expense") == "expense" and not r.get("business")]
+    return spending.fit_budget(plan, build_plan(today, facts["budget_limit"], spent / 100, bills))
 
 
 async def plan_response(current_user: dict, offset: int) -> dict:
-    user_id = str(current_user["_id"])
-    now = datetime.utcnow()
-    today = spending.to_local(now, offset).date()
-    recurring = await db.recurring_payments.find({"user_id": user_id, "active": True}).to_list(500)
-    settings = current_user.get("money_plan")
-
-    since = today - timedelta(days=PLAN_HISTORY_DAYS)
-    if settings:
-        since = min(since, date.fromisoformat(settings["balance_day"]))
-    transactions = await db.transactions.find(
-        {"user_id": user_id, "date": {"$gte": insights.at_noon(since) - timedelta(days=1)}},
-        {"date": 1, "created_at": 1, "amount": 1, "type": 1, "category": 1, "description": 1, "recurring_id": 1, "import_id": 1},
-    ).to_list(None)
-    for t in transactions:
-        t["date"] = spending.to_local(t["date"], offset)
-        t["created_at"] = t.get("created_at") or t["date"]
-
-    goals = await db.goals.find({"user_id": user_id}).to_list(200)
-    plan = spending.build_plan(settings, transactions, recurring, today, goals, current_user.get("money_moves") or []) if settings else None
-    if plan:
-        month = None
-        budget = await db.budgets.find_one({"user_id": user_id})
-        if budget and budget.get("monthly_limit", 0) > 0:
-            start, end = month_range(today.year, today.month)
-            groups = await sums_by_type_and_category({"user_id": user_id, "type": "expense", "date": {"$gte": start, "$lt": end}})
-            bills = [r for r in recurring if r.get("type", "expense") == "expense"]
-            month = build_plan(today, budget["monthly_limit"], round(sum(g["total"] for g in groups), 2), bills)
-        plan = spending.fit_budget(plan, month)
+    facts = await money_facts(current_user, offset)
+    plan = calculate(facts)
+    today, recurring, settings = facts["today"], facts["recurring"], facts["settings"]
     payday = spending.find_payday(recurring, (settings or {}).get("payday"), today)
     income = spending.main_income(recurring)
     return {
         "configured": plan is not None,
         "plan": plan,
-        "week": spending.build_week(transactions, today, is_pro=is_pro_user(current_user)),
+        "week": spending.build_week(facts["transactions"], today, is_pro=is_pro_user(current_user)),
+        "day": await money_routes.day_state(current_user, facts, plan),
+        "expected_income": money_routes.expected_income(facts) if current_user.get("confirm_income") else [],
+        "balance_at": settings["balance_at"] if settings else None,
         # What the settings screen fills in
         "settings": {
             "set_aside": (settings or {}).get("set_aside"),
-            "suggested_set_aside": spending.suggested_set_aside(goals, today),
+            "aside_extra": carry_savings(facts, plan, {**settings, "balance_at": datetime.utcnow(), "balance_day": today.isoformat()}) if settings else 0,
+            "suggested_set_aside": spending.suggested_set_aside(facts["goals"], today),
             "payday": payday["date"].isoformat() if payday else None,
             "payday_day": payday["anchor"] if payday else None,
             "payday_from": payday["name"] if payday else None,
             "payday_amount": payday["amount"] if payday else None,
             "payday_id": str(income["_id"]) if income else None,
+            "horizon": (settings or {}).get("horizon") or {"kind": "payday"},
         },
     }
 
 
+async def know_the_phone(user: dict, tz: Optional[str], version: int) -> None:
+    """Remembers the time zone, and that this app asks about incomes instead of adding them by itself."""
+    update = {}
+    if tz and tz != user.get("timezone") and zone_of({"timezone": tz}):
+        update["timezone"] = tz
+    if version >= 2 and not user.get("confirm_income"):
+        update["confirm_income"] = True
+    if update:
+        await db.users.update_one({"_id": user["_id"]}, {"$set": update})
+        user.update(update)
+
+
 @api_router.get("/plan")
-async def get_plan(offset: int = UtcOffset, current_user: dict = Depends(get_current_user)):
+async def get_plan(
+    offset: int = UtcOffset, tz: Optional[str] = Query(default=None, max_length=64), v: int = 1,
+    current_user: dict = Depends(get_current_user),
+):
+    await know_the_phone(current_user, tz, v)
+    await money_routes.finish_interrupted(str(current_user["_id"]))
     await process_due_recurring_safely(str(current_user["_id"]))
     await note_visit(current_user)
     return await plan_response(current_user, offset)
@@ -2041,12 +2272,23 @@ async def save_plan(body: PlanUpdate, offset: int = UtcOffset, current_user: dic
     # Payments due today are added first: the balance typed in now already includes them
     await process_due_recurring_safely(user_id)
     recurring = await db.recurring_payments.find({"user_id": user_id, "active": True}).to_list(500)
-    if body.payday is None and spending.main_income(recurring) is None:
-        raise HTTPException(status_code=400, detail="Payday is required")
     now = datetime.utcnow()
+    today = local_time(now, current_user, offset).date()
+    horizon = (current_user.get("money_plan") or {}).get("horizon") if body.payday is None else None
+    if body.horizon:
+        horizon = {"kind": body.horizon.kind, "start": today.isoformat()}
+        if body.horizon.kind == "rolling":
+            horizon["days"] = body.horizon.days or 30
+        elif body.horizon.kind == "date":
+            until = body.horizon.until or today + timedelta(days=body.horizon.days or 0)
+            if until <= today:
+                raise HTTPException(status_code=400, detail="The plan has to end later than today")
+            horizon["until"] = until.isoformat()
+    if (horizon or {"kind": "payday"})["kind"] == "payday" and body.payday is None and spending.main_income(recurring) is None:
+        raise HTTPException(status_code=400, detail="Payday is required")
     if body.income_amount and spending.main_income(recurring) is None:
         # Always the next payday: the one that has passed is already in the balance
-        next_payday = spending.find_payday([], body.payday, spending.to_local(now, offset).date())["date"]
+        next_payday = spending.find_payday([], body.payday, today)["date"]
         await db.recurring_payments.insert_one({
             "user_id": user_id,
             "name": localization.category_name("Wypłata", localization.language_of(current_user)),
@@ -2064,10 +2306,18 @@ async def save_plan(body: PlanUpdate, offset: int = UtcOffset, current_user: dic
     settings = {
         "balance": round(body.balance, 2),
         "balance_at": now,
-        "balance_day": spending.to_local(now, offset).date().isoformat(),
+        "balance_day": today.isoformat(),
         "set_aside": round(body.set_aside, 2),
-        "payday": body.payday.isoformat() if body.payday else None,
+        "payday": body.payday.isoformat() if body.payday else (current_user.get("money_plan") or {}).get("payday"),
+        "horizon": horizon,
+        "start_at": (current_user.get("money_plan") or {"start_at": now}).get("start_at"),
     }
+    if body.aside_extra is not None:
+        settings["aside_extra"] = round(body.aside_extra, 2)
+    elif current_user.get("money_plan"):
+        facts = await money_facts(current_user, offset)
+        # A lower amount to put aside is a decision about the future, so what was kept above it stays
+        settings["aside_extra"] = carry_savings(facts, calculate(facts), {**settings, "set_aside": current_user["money_plan"].get("set_aside") or 0})
     await db.users.update_one({"_id": current_user["_id"]}, {"$set": {"money_plan": settings}})
     current_user["money_plan"] = settings
     await record_event(current_user, "first_daily_budget_calculated")
@@ -2144,15 +2394,17 @@ class AdvisorDismiss(BaseModel):
 async def advisor_facts(current_user: dict, offset: int) -> dict:
     user_id = str(current_user["_id"])
     await process_due_recurring_safely(user_id)
-    today = spending.to_local(datetime.utcnow(), offset).date()
+    today = local_time(datetime.utcnow(), current_user, offset).date()
     # One month more than the averages need, to see whether the first one is complete
     since = insights.add_months(today.replace(day=1), -(advisor.HISTORY_MONTHS + 1))
     transactions = await db.transactions.find(
         {"user_id": user_id, "date": {"$gte": insights.at_noon(since) - timedelta(days=1)}},
-        {"date": 1, "amount": 1, "type": 1, "category": 1, "description": 1, "recurring_id": 1},
+        {"date": 1, "amount": 1, "type": 1, "category": 1, "description": 1, "recurring_id": 1, "local_day": 1, "business": 1, "reserve_id": 1},
     ).to_list(None)
+    # Questions are about life at home; business money has its own reserves
+    transactions = [t for t in transactions if not t.get("business") and not t.get("reserve_id")]
     for t in transactions:
-        t["date"] = spending.to_local(t["date"], offset)
+        t["date"] = insights.at_noon(date.fromisoformat(t["local_day"])) if t.get("local_day") else local_time(t["date"], current_user, offset)
     recurring = await db.recurring_payments.find({"user_id": user_id, "active": True}).to_list(500)
     for r in recurring:
         r["id"] = str(r["_id"])
@@ -2207,7 +2459,7 @@ async def advisor_dismiss(body: AdvisorDismiss, current_user: dict = Depends(get
 
 @api_router.post("/advisor/ask")
 async def advisor_ask(body: AdvisorQuestion, offset: int = UtcOffset, current_user: dict = Depends(get_current_user)):
-    today = spending.to_local(datetime.utcnow(), offset).date().isoformat()
+    today = local_time(datetime.utcnow(), current_user, offset).date().isoformat()
     left = advisor_questions_left(current_user, today)
     if left == 0:
         raise HTTPException(status_code=403, detail="Daily advisor questions are used up")
@@ -3432,6 +3684,9 @@ async def admin_activity_timeline(
     return {"timeline": timeline}
 
 
+# Accounts, incomes, reserves, closing the day
+import money_routes  # noqa: E402
+
 # Include router
 app.include_router(api_router)
 
@@ -3486,6 +3741,14 @@ async def create_indexes():
         await db.imports.create_index([("user_id", 1), ("created_at", -1)])
         await db.import_sessions.create_index("created_at", expireAfterSeconds=2 * 3600)
         await db.rate_limits.create_index("until", expireAfterSeconds=0)
+        text_only = lambda field: {field: {"$type": "string"}}  # noqa: E731
+        await db.transactions.create_index([("user_id", 1), ("op_id", 1)], unique=True, partialFilterExpression=text_only("op_id"))
+        await db.reserve_ops.create_index([("user_id", 1), ("op_id", 1)], unique=True)
+        await db.transfers.create_index([("user_id", 1), ("op_id", 1)], unique=True)
+        await db.days.create_index([("user_id", 1), ("day", 1)], unique=True)
+        await db.accounts.create_index("user_id")
+        await db.reserves.create_index("user_id")
+        await db.balance_history.create_index([("user_id", 1), ("at", -1)])
         await db.events.create_index([("user_id", 1), ("name", 1), ("key", 1)], unique=True)
         await db.events.create_index("at", expireAfterSeconds=events.KEEP_DAYS * 86400)
         await db.recurring_dismissed.create_index([("user_id", 1), ("key", 1)])

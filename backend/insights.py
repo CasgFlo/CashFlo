@@ -17,6 +17,8 @@ from importer import SUBSCRIPTION_BRANDS, fold
 from localization import ENTERTAINMENT, MONTHS_EN, is_essential, money
 
 FREQUENCIES = ("monthly", "weekly", "yearly")
+# Also: "biweekly", "semimonthly:10,25" (two days of each month) and "days:45" (every 45 days)
+FREQUENCY_PATTERN = r"^(monthly|weekly|biweekly|yearly|semimonthly:([1-9]|[12]\d|3[01]),([1-9]|[12]\d|3[01])|days:([1-9]\d{0,2}))$"
 
 MONTHS_NOMINATIVE = [
     "styczeń", "luty", "marzec", "kwiecień", "maj", "czerwiec",
@@ -58,9 +60,34 @@ def add_months(day: date, months: int, anchor_day: Optional[int] = None) -> date
     return date(year, month, min(wanted, calendar.monthrange(year, month)[1]))
 
 
-def next_occurrence(current: date, frequency: str, anchor_day: Optional[int] = None) -> date:
+def _step_days(frequency: str) -> int:
+    """Length of a step counted in days; 0 for calendar frequencies."""
     if frequency == "weekly":
-        return current + timedelta(days=7)
+        return 7
+    if frequency == "biweekly":
+        return 14
+    return int(frequency[5:]) if frequency.startswith("days:") else 0
+
+
+def _twice_a_month(current: date, frequency: str, direction: int) -> date:
+    wanted = [int(d) for d in frequency.split(":")[1].split(",")]
+    days = sorted({add_months(current.replace(day=1), shift, d) for shift in (-1, 0, 1) for d in wanted})
+    return min(d for d in days if d > current) if direction > 0 else max(d for d in days if d < current)
+
+
+def previous_occurrence(current: date, frequency: str, anchor_day: Optional[int] = None) -> date:
+    if _step_days(frequency):
+        return current - timedelta(days=_step_days(frequency))
+    if frequency.startswith("semimonthly"):
+        return _twice_a_month(current, frequency, -1)
+    return add_months(current, -12 if frequency == "yearly" else -1, anchor_day)
+
+
+def next_occurrence(current: date, frequency: str, anchor_day: Optional[int] = None) -> date:
+    if _step_days(frequency):
+        return current + timedelta(days=_step_days(frequency))
+    if frequency.startswith("semimonthly"):
+        return _twice_a_month(current, frequency, 1)
     if frequency == "yearly":
         return add_months(current, 12, anchor_day)
     return add_months(current, 1, anchor_day)
@@ -69,6 +96,12 @@ def next_occurrence(current: date, frequency: str, anchor_day: Optional[int] = N
 def monthly_equivalent(amount: float, frequency: str) -> float:
     if frequency == "weekly":
         return amount * 52 / 12
+    if frequency == "biweekly":
+        return amount * 26 / 12
+    if frequency.startswith("semimonthly"):
+        return amount * 2
+    if frequency.startswith("days:"):
+        return amount * 365 / 12 / _step_days(frequency)
     if frequency == "yearly":
         return amount / 12
     return amount

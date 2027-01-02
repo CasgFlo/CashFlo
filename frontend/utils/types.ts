@@ -331,6 +331,7 @@ export interface SpendingPlan {
   /** "payday", a chosen "date" or "rolling": always the same number of days ahead */
   horizon: HorizonKind;
   ended: boolean; // the chosen date has come
+  waiting: boolean; // pay is due but not confirmed, so the money is spread over a week
   reserved: number;
   reserves: { id: string; name: string; group: 'business' | 'savings'; kind: ReserveKind; amount: number; due: string | null }[];
   business_total: number; // kept out of private money: reserves and income not divided yet

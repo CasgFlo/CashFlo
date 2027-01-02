@@ -36,7 +36,8 @@ export const rounded = (amount: number) => formatCurrency(Math.round(amount), { 
 export const exact = (amount: number) => formatCurrency(amount, { hideZeroDecimals: true });
 
 /** "12 dni do wypłaty", "12 dni do końca planu", "zapas na 30 dni" */
-export function daysLabel(plan: Pick<SpendingPlan, 'days_left' | 'horizon'>): string {
+export function daysLabel(plan: Pick<SpendingPlan, 'days_left' | 'horizon' | 'waiting'>): string {
+  if (plan.waiting) return t('Czekamy na wypłatę, więc liczymy na {n} dni', { n: plan.days_left });
   const n = plan.days_left;
   const words: Record<HorizonKind, string> = {
     payday: plural(n, ['{n} dzień do wypłaty', '{n} dni do wypłaty', '{n} dni do wypłaty'], ['{n} day to payday', '{n} days to payday']),

@@ -732,6 +732,8 @@ const en: Record<string, string> = {
   'Pieniądze wrócą do kwoty na życie. Zakup dodaj potem jako wydatek.': 'The money goes back to what you can spend. Then add the purchase as an expense.',
 
   // Money, income, days and progress
+  'Czekamy na wypłatę, więc liczymy na {n} dni': 'Waiting for your pay, so this covers {n} days',
+  'Dzisiejszy dzień jest zamknięty, więc liczymy od jutra.': 'Today is closed, so we count from tomorrow.',
   'Edytuj': 'Edit',
   'Ważniejszy': 'More important',
   'Historia: {name}': 'History: {name}',

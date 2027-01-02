@@ -192,6 +192,8 @@ def test_4_expected_pay_is_not_money(client):
     p = plan(client, h)
     assert p["plan"]["current"] == 1000
     assert [(e["id"], e["amount"], e["match"]) for e in p["expected_income"]] == [(rid, 5000, None)]
+    # Late pay: a week at a time, not everything today and not a whole month on what is left
+    assert (p["plan"]["waiting"], p["plan"]["days_left"]) == (True, 7)
 
 
 def test_4b_confirmed_with_another_amount_only_once(client):
@@ -617,6 +619,26 @@ def test_currency_is_closed_once_there_are_amounts(client):
     spend(client, h, 5)
     assert client.put("/api/auth/preferences", headers=h, json={"currency": "PLN"}).status_code == 409
     assert client.put("/api/auth/preferences", headers=h, json={"currency": "EUR"}).status_code == 200
+
+
+def test_simulation_on_a_closed_day_starts_from_tomorrow(client):
+    h = make_user(client, pro=True)
+    first(client, h)
+    client.post(f"/api/days/{iso()}/close", headers=h, json={"choice": "split"})
+    s = client.post("/api/simulate", headers=h, json={"amount": 499}).json()
+    assert (s["without"]["per_day"], s["with"]["per_day"]) == (97.63, 52.27)
+
+
+def test_bills_added_during_setup_are_no_correction(client):
+    h = make_user(client)
+    setup(client, h, 2640)
+    bill(client, h, 1200)
+    d = plan(client, h)["day"]["today"]
+    assert d["start_plan"] == d["plan"] == 120
+    spend(client, h, 10)
+    bill(client, h, 120, name="Inny")
+    d = plan(client, h)["day"]["today"]
+    assert (d["start_plan"], d["plan"]) == (120, 110)
 
 
 def test_weekly_report(client):

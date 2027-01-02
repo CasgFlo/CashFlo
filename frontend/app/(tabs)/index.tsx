@@ -188,7 +188,23 @@ export default function DashboardScreen() {
   const greeting = (
     <View style={styles.greetingRow}>
       <View style={{ flex: 1 }}>
-        <Text style={styles.date}>{capitalizeFirst(format(new Date(), 'EEEE, d MMMM', { locale: dateLocale() }))}</Text>
+        <View style={styles.dateRow}>
+          <Text style={styles.date}>{capitalizeFirst(format(new Date(), 'EEEE, d MMMM', { locale: dateLocale() }))}</Text>
+      {user?.is_pro ? (
+        <TouchableOpacity
+          style={styles.proPill}
+          onPress={() => router.push(proRoute('home'))}
+          disabled={trialLeft === null}
+          hitSlop={{ top: 10, bottom: 10, left: 4, right: 10 }}
+          accessibilityLabel={trialLeft !== null ? trialLeftLabel(trialLeft) : 'Cashflo Pro'}
+        >
+          <Ionicons name="star" size={12} color={colors.onAccent} />
+          <Text style={styles.proPillText}>
+            {trialLeft !== null ? plural(trialLeft, ['PRO · {n} dzień', 'PRO · {n} dni', 'PRO · {n} dni'], ['PRO · {n} day', 'PRO · {n} days']) : 'PRO'}
+          </Text>
+        </TouchableOpacity>
+      ) : null}
+        </View>
         <Text style={styles.greeting} numberOfLines={1}>
           {user?.name ? t('Cześć, {name}', { name: user.name.split(' ')[0] }) : t('Cześć!')}
         </Text>
@@ -204,20 +220,6 @@ export default function DashboardScreen() {
       <TouchableOpacity style={styles.eye} onPress={() => router.push('/(tabs)/more')} accessibilityRole="button" accessibilityLabel={t('Profil i ustawienia')}>
         <Ionicons name="person-circle-outline" size={26} color={colors.textSecondary} />
       </TouchableOpacity>
-      {user?.is_pro ? (
-        <TouchableOpacity
-          style={styles.proPill}
-          onPress={() => router.push(proRoute('home'))}
-          disabled={trialLeft === null}
-          hitSlop={{ top: 10, bottom: 10, left: 4, right: 10 }}
-          accessibilityLabel={trialLeft !== null ? trialLeftLabel(trialLeft) : 'Cashflo Pro'}
-        >
-          <Ionicons name="star" size={12} color={colors.onAccent} />
-          <Text style={styles.proPillText}>
-            {trialLeft !== null ? plural(trialLeft, ['PRO · {n} dzień', 'PRO · {n} dni', 'PRO · {n} dni'], ['PRO · {n} day', 'PRO · {n} days']) : 'PRO'}
-          </Text>
-        </TouchableOpacity>
-      ) : null}
     </View>
   );
 
@@ -472,14 +474,15 @@ const createStyles = (colors: ThemeColors) =>
     screen: { flex: 1, backgroundColor: colors.background },
     content: { paddingHorizontal: space.lg, paddingBottom: space.lg },
     greetingRow: { flexDirection: 'row', alignItems: 'center', marginBottom: space.lg },
-    date: { fontSize: 13, color: colors.textSecondary },
+    dateRow: { flexDirection: 'row', alignItems: 'center' },
+    date: { fontSize: 13, color: colors.textSecondary, marginRight: space.sm },
     greeting: { ...brandText, fontSize: 28, color: colors.text, letterSpacing: -0.7, marginTop: 2 },
     proPill: {
       flexDirection: 'row',
       alignItems: 'center',
       backgroundColor: colors.accent,
-      paddingHorizontal: 10,
-      paddingVertical: 5,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
       borderRadius: radius.pill,
     },
     proPillText: { fontSize: 11, fontWeight: '800', color: colors.onAccent, marginLeft: 4, letterSpacing: 0.5 },

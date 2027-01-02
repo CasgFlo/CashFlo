@@ -23,6 +23,7 @@ PACE_DAYS = 28
 PACE_MIN_DAYS = 14
 PACE_MIN_PAYMENTS = 5
 STALE_BALANCE_DAYS = 14
+WAITING_DAYS = 7  # how long the money is spread while pay is due but not confirmed
 WEEK_CARD_DAYS = 3  # last week is shown Monday to Wednesday
 
 
@@ -119,7 +120,17 @@ def find_horizon(settings: dict, recurring: Sequence[dict], today: date) -> Opti
         # A finished plan isn't stretched: the user chooses the next one
         return {"kind": "date", "end": max(end, today + timedelta(days=1)), "payday": None, "ended": end <= today}
     payday = find_payday(recurring, settings.get("payday"), today)
-    return payday and {"kind": "payday", "end": payday["date"], "payday": payday, "ended": False}
+    if payday is None:
+        return None
+    income, end = main_income(recurring), payday["date"]
+    waiting = bool(
+        settings.get("confirm_income") and income and income["next_date"].date() <= today
+        and (parse_day(income.get("postponed_to")) or today) <= today
+    )
+    if waiting:
+        # Pay that should be here but isn't confirmed: neither counted on for tomorrow nor written off for a month
+        end = min(end, today + timedelta(days=WAITING_DAYS))
+    return {"kind": "payday", "end": end, "payday": payday, "ended": False, "waiting": waiting}
 
 
 def open_amount(r: dict) -> int:
@@ -307,6 +318,7 @@ def build_plan(
         "payday": end.isoformat(),
         "horizon": horizon["kind"],
         "ended": horizon["ended"],
+        "waiting": horizon.get("waiting", False),
         "current": u(current),
         "bills_total": u(bills_total),
         "bills": bills[:40],

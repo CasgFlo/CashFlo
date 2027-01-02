@@ -63,6 +63,6 @@ const styles = StyleSheet.create({
   title: { fontSize: 15, fontWeight: '700' },
   bar: { flexDirection: 'row', overflow: 'hidden', gap: 2, marginTop: space.md },
   cols: { flexDirection: 'row', gap: space.md, marginTop: space.md },
-  label: { fontSize: 13 },
+  label: { fontSize: 12 },
   value: { fontSize: 17, fontWeight: '800', marginTop: 2 },
 });

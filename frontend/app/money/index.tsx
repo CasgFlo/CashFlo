@@ -8,7 +8,7 @@ import api from '../../utils/api';
 import { Account, MoneySegment, PlanOverview, Reserve, SegmentKey, SpendingPlan } from '../../utils/types';
 import { apiErrorMessage } from '../../utils/format';
 import { confirmAction, showMessage } from '../../utils/confirm';
-import { balanceTime, daysLabel, exact, planEnd, planUrl, rounded, shortDay, spendable, withClock } from '../../utils/plan';
+import { balanceTime, daysLabel, exact, planEnd, planUrl, rounded, shortDay, withClock } from '../../utils/plan';
 import { accountIcon, purposes, reserveIcon, segmentColor, segmentLabel, segmentReason } from '../../utils/money';
 import { plural, t } from '../../utils/i18n';
 import { FormScreen, Note } from '../../components/form';
@@ -48,6 +48,7 @@ export default function MoneyScreen() {
   const segment = plan?.segments.find((s) => s.key === open) ?? null;
   const business = reserves.filter((r) => r.group === 'business');
   const short = plan?.status === 'short';
+  const closed = data?.day?.today?.status === 'confirmed';
 
   return (
     <FormScreen title={t('Moje pieniądze')} loading={!data && !failed}>
@@ -82,7 +83,7 @@ export default function MoneyScreen() {
               ) : (
                 <>
                   <Text style={[styles.strong, { color: colors.text }]}>{daysLabel(plan)}</Text>
-                  <Text style={[styles.muted, { color: colors.textSecondary }]}>{t('Możesz wydawać {amount} dziennie.', { amount: spendable(plan.per_day) })}</Text>
+                  <Text style={[styles.muted, { color: colors.textSecondary }]}>{closed && plan.tomorrow_per_day !== null ? t('Od jutra: {amount} dziennie.', { amount: exact(plan.tomorrow_per_day) }) : t('Możesz wydawać {amount} dziennie.', { amount: exact(plan.per_day) })}</Text>
                 </>
               )}
             </View>
@@ -137,7 +138,7 @@ export default function MoneyScreen() {
         {segment && plan ? <SegmentDetails segment={segment} plan={plan} reserves={reserves} go={go} reload={load} /> : null}
       </Sheet>
       <Sheet visible={how && !!plan} title={t('Jak obliczyliśmy tę kwotę?')} onClose={() => setHow(false)}>
-        {plan ? <Calculation plan={plan} /> : null}
+        {plan ? <Calculation plan={plan} closed={closed} /> : null}
       </Sheet>
     </FormScreen>
   );
@@ -211,7 +212,7 @@ function SegmentDetails({ segment, plan, reserves, go, reload }: { segment: Mone
 }
 
 /** The sum written out, the same one the server made. */
-export function Calculation({ plan }: { plan: SpendingPlan }) {
+export function Calculation({ plan, closed = false }: { plan: SpendingPlan; closed?: boolean }) {
   const { colors } = useTheme();
   const extra = plan.accounts.filter((a) => a.purpose === 'spend');
   const minus = [
@@ -228,23 +229,25 @@ export function Calculation({ plan }: { plan: SpendingPlan }) {
     </View>
   );
   // Today's amount is made before today's spending
-  const base = plan.free + plan.spent_today;
+  const base = plan.free + (closed ? 0 : plan.spent_today);
+  const days = closed ? plan.days_left - 1 : plan.days_left;
   return (
     <View>
       {line('balance', t('saldo'), exact(plan.current))}
       {extra.map((a) => line(a.id, a.name, `+ ${exact(a.balance)}`))}
       {minus.map((m) => line(m.label, m.label, `− ${exact(m.value)}`))}
       {line('free', plan.free < 0 ? t('brakuje') : t('do wykorzystania'), exact(Math.abs(plan.free)), true)}
-      {plan.free >= 0 && !plan.ended ? (
+      {plan.free >= 0 && !plan.ended && days > 0 ? (
         <>
-          {plan.spent_today > 0 ? line('today', t('wydane dzisiaj'), `+ ${exact(plan.spent_today)}`) : null}
+          {plan.spent_today > 0 && !closed ? line('today', t('wydane dzisiaj'), `+ ${exact(plan.spent_today)}`) : null}
           <Text style={[styles.formula, tabular, { color: colors.text }]}>
-            {`${exact(base)} ÷ ${plural(plan.days_left, ['{n} dzień', '{n} dni', '{n} dni'], ['{n} day', '{n} days'])} = ${exact(Math.floor((base / plan.days_left) * 100 + 1e-6) / 100)}`}
+            {`${exact(base)} ÷ ${plural(days, ['{n} dzień', '{n} dni', '{n} dni'], ['{n} day', '{n} days'])} = ${exact(Math.floor((base / days) * 100 + 1e-6) / 100)}`}
           </Text>
-          {plan.budget?.limits_today ? (
+          {closed ? <Note>{t('Dzisiejszy dzień jest zamknięty, więc liczymy od jutra.')}</Note> : null}
+          {plan.budget?.limits_today && !closed ? (
             <Note>{t('Niżej jest limit z budżetu miesiąca, dlatego dziś to {amount}. Ze stanu konta zostałoby {balance}.', { amount: exact(plan.per_day), balance: exact(plan.budget.by_balance) })}</Note>
           ) : null}
-          {plan.spent_today > 0 ? <Note>{t('Dzisiejsze wydatki dodajemy z powrotem, aby plan dnia nie zmieniał się po każdym zakupie.')}</Note> : null}
+          {plan.spent_today > 0 && !closed ? <Note>{t('Dzisiejsze wydatki dodajemy z powrotem, aby plan dnia nie zmieniał się po każdym zakupie.')}</Note> : null}
           <Note>{t('Grosze zaokrąglamy w dół. Reszta zostaje na ostatnie dni. Plan do: {date}.', { date: planEnd(plan) })}</Note>
         </>
       ) : null}

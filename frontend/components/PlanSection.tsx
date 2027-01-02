@@ -71,7 +71,7 @@ export function PlanHero({ plan, day, countUp = false }: { plan: SpendingPlan; d
         <View style={styles.heroTrack}><View style={[styles.heroFill, { width: `${share * 100}%`, backgroundColor: plan.status === 'over' ? colors.accent : colors.onPrimary }]} /></View>
       ) : null}
       {lines.map((line) => <Text key={line} style={styles.heroDetail}>{line}</Text>)}
-      {plan.ended ? null : <Text style={styles.heroDetail}>{`${daysLabel(plan)}${plan.horizon === 'rolling' ? '' : ` (${planEnd(plan)})`}.`}</Text>}
+      {plan.ended ? null : <Text style={styles.heroDetail}>{`${daysLabel(plan)}${plan.horizon === 'rolling' || plan.waiting ? '' : ` (${planEnd(plan)})`}.`}</Text>}
       {link ? (
         <TouchableOpacity style={styles.setupButton} onPress={() => router.push(link!.to)} activeOpacity={0.85} accessibilityRole="button">
           <Text style={styles.setupButtonText}>{link.text}</Text>

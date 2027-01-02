@@ -659,8 +659,11 @@ async def goal_history(goal_id: str, user: dict = User):
 LOOK_BACK = 14
 
 
-async def snapshot(user: dict, day: date, plan: Optional[dict]) -> Optional[dict]:
-    """Remembers the plan of the day the first time it is seen and notes later changes of it."""
+async def snapshot(user: dict, day: date, plan: Optional[dict], starting: bool = False) -> Optional[dict]:
+    """Remembers the plan of the day the first time it is seen and notes later changes of it.
+
+    `starting`: the plan is being set up right now (bills are still being added), so the day has no history yet.
+    """
     key = {"user_id": uid(user), "day": day.isoformat()}
     known = await app.db.days.find_one(key)
     if plan is None:
@@ -672,6 +675,9 @@ async def snapshot(user: dict, day: date, plan: Optional[dict]) -> Optional[dict
             "timezone": user.get("timezone"), "corrections": [], "created_at": datetime.utcnow(),
         }}, upsert=True)
         return await app.db.days.find_one(key)
+    if starting and known["status"] == "open" and known["start_plan"] != amount:
+        await app.db.days.update_one({**key, "status": "open"}, {"$set": {"start_plan": amount, "plan": amount, "corrections": []}})
+        return {**known, "start_plan": amount, "plan": amount, "corrections": []}
     if known["status"] == "open" and known["plan"] != amount:
         await app.db.days.update_one({**key, "status": "open"}, {
             "$set": {"plan": amount},
@@ -700,7 +706,9 @@ async def day_state(user: dict, facts: dict, plan: Optional[dict]) -> Optional[d
     today = facts["today"]
     if plan is None:
         return None
-    await snapshot(user, today, plan)
+    started = (facts["settings"] or {}).get("start_at")
+    starting = bool(started) and app.local_time(started, user, 0).date() == today and plan["spent_today"] == 0
+    await snapshot(user, today, plan, starting)
     docs = await app.db.days.find({"user_id": uid(user), "day": {"$gte": (today - timedelta(days=LOOK_BACK)).isoformat(), "$lte": today.isoformat()}}).sort("day", -1).to_list(None)
     views = [day_view(d, spending.spent_on(facts["transactions"], date.fromisoformat(d["day"]))) for d in docs]
     now = next((v for v in views if v["day"] == today.isoformat()), None)
@@ -853,8 +861,11 @@ class Purchase(BaseModel):
     monthly: bool = False
 
 
-def simulate(facts: dict, amount: float, day: Optional[date] = None, monthly: bool = False) -> Optional[dict]:
-    """The same calculation twice, without and with the purchase. Nothing is saved."""
+def simulate(facts: dict, amount: float, day: Optional[date] = None, monthly: bool = False, closed: bool = False) -> Optional[dict]:
+    """The same calculation twice, without and with the purchase. Nothing is saved.
+
+    `closed`: today is already settled, so the daily amount is the one from tomorrow.
+    """
     before = app.calculate(facts)
     if before is None:
         return None
@@ -868,6 +879,8 @@ def simulate(facts: dict, amount: float, day: Optional[date] = None, monthly: bo
     after = app.calculate({
         **facts, "transactions": [*facts["transactions"], entry], "recurring": [*facts["recurring"], bill] if monthly else facts["recurring"],
     })
+    if closed and before["tomorrow_per_day"] is not None:
+        before, after = ({**p, "per_day": p["tomorrow_per_day"]} for p in (before, after))
     saved = before["reserved"] + before["goals_total"] + before["savings_total"]
     lacking = max(-cents(after["free"]), 0) - max(-cents(before["free"]), 0)
     from_savings = min(lacking, cents(saved)) / 100
@@ -888,7 +901,9 @@ def simulate(facts: dict, amount: float, day: Optional[date] = None, monthly: bo
 @app.api_router.post("/simulate")
 async def simulate_purchase(body: Purchase, offset: int = Offset, user: dict = User):
     need_pro(user, "Checking a purchase")
-    result = simulate(await app.money_facts(user, offset), body.amount, body.day, body.monthly)
+    facts = await app.money_facts(user, offset)
+    today = await app.db.days.find_one({"user_id": uid(user), "day": facts["today"].isoformat()}, {"status": 1})
+    result = simulate(facts, body.amount, body.day, body.monthly, closed=(today or {}).get("status") == "confirmed")
     if result is None:
         raise HTTPException(status_code=400, detail="Set up the plan first")
     return result

@@ -27,7 +27,7 @@ export default function ContactSupportScreen() {
   const [email, setEmail] = useState(user?.email || '');
   const [message, setMessage] = useState('');
 
-  const supportEmail = 'cashflo2026@gmail.com';
+  const supportEmail = 'kontakt@cashflo.cash';
   const styles = createStyles(colors, isDark);
 
   const handleSendEmail = () => {
@@ -96,7 +96,7 @@ ${message}
     },
     {
       question: t('Jak anulować subskrypcję Pro?'),
-      answer: t('W zakładce Więcej wybierz Zarządzaj subskrypcją. Pro działa do końca opłaconego okresu. W razie problemów napisz na cashflo2026@gmail.com.'),
+      answer: t('W zakładce Więcej wybierz Zarządzaj subskrypcją. Pro działa do końca opłaconego okresu. W razie problemów napisz na kontakt@cashflo.cash.'),
     },
   ];
 

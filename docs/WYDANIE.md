@@ -100,4 +100,4 @@ Cashflo tells you how much you can spend today, without bank logins or spreadshe
 
 Cashflo is free to use. Cashflo Pro unlocks unlimited imports, the full monthly summary, category limits, Excel export, unlimited goals and more questions about your spending. Pro is a monthly or yearly subscription and every new account gets 10 days of Pro free, no card needed; cancel anytime in Google Play.
 
-Questions? cashflo2026@gmail.com
+Questions? kontakt@cashflo.cash

@@ -44,7 +44,7 @@ Zakupy na iOS wymagają aplikacji App Store w RevenueCat i klucza `EXPO_PUBLIC_R
 | Polityka prywatności | https://cashflo.cash/privacy (PL: /prywatnosc) |
 | Regulamin | https://cashflo.cash/terms (PL: /regulamin) |
 | Usuwanie konta | https://cashflo.cash/delete-account (PL: /usun-konto) |
-| Pomoc | https://cashflo.cash, cashflo2026@gmail.com |
+| Pomoc | https://cashflo.cash, kontakt@cashflo.cash |
 
 ## Google Play: bezpieczeństwo danych
 

@@ -81,7 +81,7 @@ export function apiErrorMessage(error: any, fallback: string): string {
     'Invalid credentials': t('Nieprawidłowy e-mail lub hasło.'),
     'Email already registered': t('Konto z tym adresem e-mail już istnieje.'),
     'Invalid or expired code': t('Kod jest nieprawidłowy albo wygasł.'),
-    'Password reset is not available': t('Reset hasła jest chwilowo niedostępny. Napisz do nas: cashflo2026@gmail.com.'),
+    'Password reset is not available': t('Reset hasła jest chwilowo niedostępny. Napisz do nas: kontakt@cashflo.cash.'),
     'Could not send e-mail': t('Nie udało się wysłać e-maila. Spróbuj za chwilę.'),
     'Category already exists': t('Taka kategoria już istnieje.'),
     'Receipt image is too large': t('Zdjęcie paragonu jest za duże. Przytnij je i spróbuj ponownie.'),
@@ -110,7 +110,7 @@ export function apiErrorMessage(error: any, fallback: string): string {
     'The money of this goal is in another account. Move it with a transfer.': t('Pieniądze tego celu są na innym koncie. Użyj przelewu między kontami.'),
     "Currency can't be changed once there are transactions": t('Waluty nie można zmienić, gdy są już transakcje. Kwoty stałyby się nieprawdziwe.'),
     'Choose a later day': t('Wybierz późniejszy dzień.'),
-    'Purchase could not be verified': t('Nie udało się potwierdzić zakupu. Jeśli pieniądze zostały pobrane, napisz do nas: cashflo2026@gmail.com.'),
+    'Purchase could not be verified': t('Nie udało się potwierdzić zakupu. Jeśli pieniądze zostały pobrane, napisz do nas: kontakt@cashflo.cash.'),
   };
   if (typeof detail === 'string') {
     if (known[detail]) return known[detail];

@@ -102,7 +102,7 @@ export default function PaymentSuccessScreen() {
           </View>
           <Text style={styles.title}>{t('Nie udało się potwierdzić płatności')}</Text>
           <Text style={styles.text}>
-            {t('Jeśli pieniądze zostały pobrane, Pro włączy się automatycznie w ciągu kilku minut. Gdyby tak się nie stało, napisz do nas: cashflo2026@gmail.com.')}
+            {t('Jeśli pieniądze zostały pobrane, Pro włączy się automatycznie w ciągu kilku minut. Gdyby tak się nie stało, napisz do nas: kontakt@cashflo.cash.')}
           </Text>
           <Button title={t('Przejdź do aplikacji')} onPress={() => router.replace('/(tabs)')} style={styles.button} />
         </View>

@@ -13,7 +13,7 @@ const escape = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/
 const inline = (t) =>
   escape(t)
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-    .replace(/cashflo2026@gmail\.com/g, '<a class="mono" href="mailto:cashflo2026@gmail.com">cashflo2026@gmail.com</a>')
+    .replace(/kontakt@cashflo\.cash/g, '<a class="mono" href="mailto:kontakt@cashflo.cash">kontakt@cashflo.cash</a>')
     .replace(/cashflo\.cash\/([a-z-]+)/g, '<a href="/$1">cashflo.cash/$1</a>');
 
 const pages = {

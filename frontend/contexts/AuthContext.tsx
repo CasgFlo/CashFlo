@@ -122,7 +122,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       }
       if (error.response?.status === 502 || error.response?.status === 503) {
         throw new Error(
-          t('Nie udało się anulować subskrypcji, więc konto nie zostało usunięte. Spróbuj ponownie albo napisz do nas: cashflo2026@gmail.com.')
+          t('Nie udało się anulować subskrypcji, więc konto nie zostało usunięte. Spróbuj ponownie albo napisz do nas: kontakt@cashflo.cash.')
         );
       }
       throw new Error(apiErrorMessage(error, t('Nie udało się usunąć konta. Spróbuj ponownie.')));

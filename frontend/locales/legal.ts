@@ -12,7 +12,8 @@ export interface LegalDocument {
   blocks: LegalBlock[];
 }
 
-const CONTACT = 'cashflo2026@gmail.com';
+const CONTACT = 'kontakt@cashflo.cash';
+const ADDRESS = 'Mrowla 64a, 36-054 Mrowla';
 
 const privacyPl: LegalDocument = {
   title: 'Polityka prywatności',
@@ -20,7 +21,7 @@ const privacyPl: LegalDocument = {
   blocks: [
     { p: 'Ochrona Twoich danych jest dla nas ważna. Ta polityka wyjaśnia, jakie dane zbieramy, do czego ich używamy i jakie masz prawa.' },
     { h: '1. Administrator danych' },
-    { p: `Administratorem danych jest Dawid Trzeciak, twórca aplikacji Cashflo. Kontakt: ${CONTACT}.` },
+    { p: `Administratorem danych jest Dawid Trzeciak, twórca aplikacji Cashflo, ${ADDRESS}. Kontakt: ${CONTACT}.` },
     { h: '2. Jakie dane zbieramy' },
     { li: '**Konto:** adres e-mail, imię lub nazwa, jednokierunkowy skrót hasła, wybrany język i waluta.' },
     { li: '**Dane wpisywane w aplikacji:** transakcje, kategorie, budżety, cele, stałe płatności i źródła dochodu, stan kont, przelewy między nimi, rezerwy, dzień wypłaty i wyniki dni w planie, zdjęcia paragonów dodane do transakcji oraz odpowiedzi na pytania o wydatki. Podajesz je dobrowolnie; bez adresu e-mail i hasła nie założysz konta.' },
@@ -80,7 +81,7 @@ const privacyEn: LegalDocument = {
   blocks: [
     { p: 'We care about your data. This policy explains what we collect, what we use it for and what your rights are.' },
     { h: '1. Who is responsible' },
-    { p: `The controller of your data is Dawid Trzeciak, the creator of Cashflo (Poland). Contact: ${CONTACT}.` },
+    { p: `The controller of your data is Dawid Trzeciak, the creator of Cashflo, ${ADDRESS}, Poland. Contact: ${CONTACT}.` },
     { h: '2. What we collect' },
     { li: '**Account:** e-mail address, name, password hash, chosen language and currency.' },
     { li: '**What you enter in the app:** transactions, categories, budgets, goals, regular payments and sources of income, account balances, transfers between them, reserves, your payday and the results of days in the plan, receipt photos added to transactions and your answers to questions about spending. Giving them is voluntary; without an e-mail address and password you can\'t open an account.' },
@@ -139,7 +140,7 @@ const termsPl: LegalDocument = {
   updated: 'Ostatnia aktualizacja: 2 stycznia 2027',
   blocks: [
     { h: '1. Postanowienia ogólne' },
-    { p: `Regulamin określa zasady korzystania z aplikacji Cashflo (dalej „Aplikacja”), którą udostępnia Dawid Trzeciak, kontakt: ${CONTACT} (dalej „Usługodawca”).` },
+    { p: `Regulamin określa zasady korzystania z aplikacji Cashflo (dalej „Aplikacja”), którą udostępnia Dawid Trzeciak, ${ADDRESS}, kontakt: ${CONTACT} (dalej „Usługodawca”).` },
     { p: 'Zakładając konto, akceptujesz Regulamin i zawierasz bezterminową umowę o prowadzenie konta. Jeśli się z nim nie zgadzasz, nie korzystaj z Aplikacji.' },
     { p: 'Aplikacja jest dla osób, które ukończyły 18 lat. Potrzebujesz telefonu z aktualnie wspieraną wersją Androida lub iOS, dostępu do internetu i adresu e-mail.' },
     { h: '2. Co oferuje Aplikacja' },
@@ -190,7 +191,7 @@ const termsEn: LegalDocument = {
   updated: 'Last updated: 2 January 2027',
   blocks: [
     { h: '1. General' },
-    { p: `These terms govern the use of the Cashflo app (the “App”), provided by Dawid Trzeciak, Poland, contact: ${CONTACT} (the “Provider”).` },
+    { p: `These terms govern the use of the Cashflo app (the “App”), provided by Dawid Trzeciak, ${ADDRESS}, Poland, contact: ${CONTACT} (the “Provider”).` },
     { p: 'By creating an account you accept these terms and enter into an open-ended agreement for running your account. If you do not agree, please do not use the App.' },
     { p: 'The App is for people aged 18 or over. You need a phone with a currently supported version of Android or iOS, internet access and an e-mail address.' },
     { h: '2. What the App offers' },

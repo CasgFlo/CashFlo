@@ -139,7 +139,7 @@ def test_checking_a_purchase_needs_pro():
     assert (reply["intent"], reply["action"]["to"]) == ("pro", "/pro/upgrade")
     assert "400" in reply["lines"][0]
     questions = suggested_questions(f)
-    assert questions[0] == "Ile mogę dziś wydać?"
+    assert questions[0] == "Ile mogę jeszcze dzisiaj wydać?"
     assert answer(questions[0], f)["intent"] == "answer"
 
 
@@ -253,9 +253,9 @@ def test_a_purchase_shows_what_it_does_to_savings():
 
 def test_daily_amount_after_a_purchase():
     plan = {**PLAN, "free": 1152, "days_left": 12, "per_day": 96}
-    assert round(advisor.per_day_after(plan, 499), 2) == 54.42
+    assert round(advisor.per_day_after(plan, 499), 2) == 54.41
     # What was already spent today belongs to today's amount, as on the home screen
-    assert round(advisor.per_day_after({**plan, "free": 1122, "spent_today": 30}, 499), 2) == 54.42
+    assert round(advisor.per_day_after({**plan, "free": 1122, "spent_today": 30}, 499), 2) == 54.41
     budget = {"left": 300, "used_up": False, "days": 10}
     assert advisor.per_day_after({**plan, "budget": budget}, 100) == 20
 

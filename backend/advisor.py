@@ -148,6 +148,9 @@ def build_facts(
         "unused": list(unused),
         "answered": set(answered),
         "pro": pro,
+        # Filled in by the server: sources of income (name, monthly) and the kinds of saving
+        "incomes": [{"name": r.get("name") or r.get("category") or "", "monthly": round(monthly(r), 2)} for r in active if r.get("type") == "income"],
+        "savings": {},
     }
 
 
@@ -561,6 +564,14 @@ def answer(question: str, facts: dict, lang: str = "pl", currency: str = "PLN") 
         return _afford(amount, facts, T, m, lang)
     if has("stac", "kupi", "afford") and facts["pro"]:
         return _reply(T("Podaj kwotę", "Tell me the amount"), [T("Napisz na przykład: czy stać mnie na 400 zł?", "For example: can I afford 400?")])
+    if re.search(r"(strac|bez).*(zrodl|dochod|prac|wyplat|pensj)|(lose|without|lost).*(income|job|salary|source)", text):
+        return watch.without_income(facts, T, m)
+    if re.search(r"(na )?ile dni|how many days", text):
+        return watch.how_many_days(facts, T, m)
+    if re.search(r"(ile|how much).*(udalo|juz).*(odloz|zaoszcz)|how much have i (saved|put)", text):
+        return watch.saved_so_far(facts, T, m)
+    if re.search(r"(naprawde|faktycznie|really|actually).*(mam|dostep|have|available)", text):
+        return _purpose(facts, T, m)
     if has("nadwyzk", "surplus") or re.search(r"(na co|po co) (ja )?(mam|sa|jest)|what is (my|this|the) money for|ile (mam )?woln", text):
         return _purpose(facts, T, m)
     goal = _named_goal(words, facts)
@@ -570,6 +581,8 @@ def answer(question: str, facts: dict, lang: str = "pl", currency: str = "PLN") 
         return _cushion(facts, T, m, lang)
     if has("subskryp", "abonament", "subscri"):
         return _subscriptions(facts, T, m)
+    if re.search(r"zostan\w* .*do (wyplat|konca planu)|left (by|at|on|when).*payday", text):
+        return _lasts(facts, T, m, lang)
     if re.search(r"(starczy|dotrw|last until|enough|make it to|make it until)", text) and not (category or merchant):
         return _lasts(facts, T, m, lang)
     if re.search(r"(zosta|left).*(rachun|platnosc|bill)|(rachun|platnosc|bill).*(zosta|left)|\bpo (odjeciu |zaplaceniu |oplaceniu )?rachunk|after (the |my )?bills", text):
@@ -675,7 +688,7 @@ def _afford(amount: float, facts, T, m, lang) -> dict:
                  f"After bills and savings you have {m(max(plan['free'], 0))} until payday.")
         goal = _route(T("Zrób z tego cel", "Make it a goal"), "/goal/add", target=_plain(amount))
         # The money put aside can cover it, but then it isn't put aside any more
-        saved = plan["reserved"] + plan.get("goals_total", 0)
+        saved = plan["reserved"] + plan.get("goals_total", 0) + plan.get("savings_total", 0)
         if saved and -left <= saved:
             return _reply(T(f"Zabierze {m(-left)} z odkładanych pieniędzy", f"It takes {m(-left)} out of your savings"), [have, wait], goal)
         return _reply(T(f"Przed wypłatą zabraknie {m(-left - saved)}", f"You would be {m(-left - saved)} short before payday"),
@@ -706,7 +719,7 @@ def per_day_after(plan: dict, amount: float) -> float:
     budget = plan.get("budget")
     if budget and not budget["used_up"]:
         per_day = min(per_day, (budget["left"] + plan["spent_today"] - amount) / budget["days"])
-    return max(per_day, 0)
+    return math.floor(max(per_day, 0) * 100 + 1e-6) / 100
 
 
 def _named_goal(words: List[str], facts) -> Optional[dict]:
@@ -961,6 +974,10 @@ def _purpose(facts, T, m) -> dict:
     if plan["bills_total"]:
         lines.append(T(f"Rachunki do wypłaty: {m(plan['bills_total'])}.", f"Bills before payday: {m(plan['bills_total'])}."))
     lines += [f"{g['name']}: {m(g['amount'])}." for g in plan.get("goals", [])[:5]]
+    if plan.get("savings_total"):
+        lines.append(T(f"Odłożone bez celu: {m(plan['savings_total'])}.", f"Put aside without a goal: {m(plan['savings_total'])}."))
+    if plan.get("business_total"):
+        lines.append(T(f"Rezerwy firmowe: {m(plan['business_total'])}.", f"Business reserves: {m(plan['business_total'])}."))
     if plan["reserved"]:
         lines.append(T(f"Do odłożenia: {m(plan['reserved'])}.", f"To put aside: {m(plan['reserved'])}."))
     see = _route(T("Zobacz cele", "See goals"), "/goals")
@@ -1050,22 +1067,29 @@ def _today(facts, T, m, about_spending, text, lang) -> dict:
 def suggested_questions(facts: dict, lang: str = "pl", currency: str = "PLN") -> List[str]:
     """Questions worth asking now, so nobody starts with an empty box."""
     T, m = _tools(lang, currency)
-    questions = [T("Ile mogę dziś wydać?", "How much can I spend today?"), T("Czy wystarczy mi do wypłaty?", "Will my money last until payday?")]
+    questions = [T("Ile mogę jeszcze dzisiaj wydać?", "How much can I still spend today?"), T("Ile zostanie mi do wypłaty?", "What will be left by payday?")]
     if facts["pro"]:
         questions.insert(1, T(f"Czy stać mnie na {m(400)}?", f"Can I afford {m(400)}?"))
     if facts["has_transactions"]:
-        questions.append(T("Gdzie wydaję najwięcej?", "Where do I spend the most?"))
+        questions.append(T("Na czym wydaję najwięcej?", "What do I spend the most on?"))
     if facts["plan"]:
-        questions.insert(1, T("Na co mam te pieniądze?", "What is my money for?"))
+        questions.insert(1, T("Ile pieniędzy naprawdę mam dostępnych?", "How much money do I really have available?"))
+        questions.append(T("Ile udało mi się odłożyć?", "How much have I saved so far?"))
+        questions.append(T("Na ile dni wystarczą mi obecne pieniądze?", "How many days will my money last?"))
     if facts["months"]:
-        questions += [T("Gdzie mogę zaoszczędzić?", "Where can I save money?"), T("Ile mogę odkładać?", "How much can I save each month?"),
+        questions += [T("Co mogę ograniczyć?", "What can I cut back on?"), T("Ile mogę odkładać?", "How much can I save each month?"),
                       T("Dlaczego wydaję więcej?", "Am I spending more than usual?")]
     open_goal = next((g for g in facts["goals"] if g["current_amount"] < g["target_amount"]), None)
     if open_goal:
-        questions.append(T(f"Kiedy uzbieram na: {open_goal['name']}?", f"When will I reach my goal: {open_goal['name']}?"))
+        questions.append(T(f"Ile brakuje mi do celu: {open_goal['name']}?", f"How much is missing for my goal: {open_goal['name']}?"))
     if facts["bills"]:
         questions.append(T("Jakie rachunki mnie czekają?", "Which bills are coming up?"))
     if facts["subscriptions"]:
         questions.append(T("Ile kosztują moje subskrypcje?", "What do my subscriptions cost?"))
-    questions.append(T("Ile powinna mieć moja poduszka finansowa?", "How big should my emergency fund be?"))
-    return questions[:8]
+    questions.append(T("Ile potrzebuję na poduszkę finansową?", "How much do I need for an emergency fund?"))
+    if any(r["monthly"] > 0 for r in facts.get("incomes", [])):
+        questions.append(T("Co się stanie, jeśli stracę jedno źródło dochodu?", "What if I lose one source of income?"))
+    return questions[:14]
+
+
+import watch  # noqa: E402  (it uses the helpers above)

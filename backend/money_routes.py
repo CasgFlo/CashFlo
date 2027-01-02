@@ -835,6 +835,16 @@ async def save_rule(body: SurplusRule, user: dict = User):
     return {"mode": rule["mode"], "percent": rule["percent"], "target": rule["target"]}
 
 
+async def surplus_waiting(user_id: str, today: date) -> float:
+    """Confirmed surpluses of this week that stayed in the budget, less what later days spent over their plan."""
+    monday = today - timedelta(days=today.weekday())
+    days = await app.db.days.find({"user_id": user_id, "status": "confirmed", "day": {"$gte": monday.isoformat()}}).sort("day", 1).to_list(None)
+    left = 0
+    for d in days:
+        left = max(left + d["plan"] - d["spent"] - (d.get("saved") or 0), 0)
+    return left / 100
+
+
 # ============= "CAN I BUY THIS?" =============
 
 class Purchase(BaseModel):

@@ -36,6 +36,7 @@ import stripe
 import importer
 import insights
 import advisor
+import watch
 import coach
 import events
 import spending
@@ -2378,6 +2379,7 @@ async def trial_overview(current_user: dict = Depends(get_current_user)):
 # Everything is worked out here from the user's entries; nothing goes to an outside AI
 # and the questions are not stored.
 
+ADVISOR_STEPS = 7
 FREE_ADVISOR_STEPS = 1
 FREE_ADVISOR_QUESTIONS = 5   # a day
 ADVISOR_SNOOZE_DAYS = 30
@@ -2399,7 +2401,7 @@ async def advisor_facts(current_user: dict, offset: int) -> dict:
     since = insights.add_months(today.replace(day=1), -(advisor.HISTORY_MONTHS + 1))
     transactions = await db.transactions.find(
         {"user_id": user_id, "date": {"$gte": insights.at_noon(since) - timedelta(days=1)}},
-        {"date": 1, "amount": 1, "type": 1, "category": 1, "description": 1, "recurring_id": 1, "local_day": 1, "business": 1, "reserve_id": 1},
+        {"date": 1, "amount": 1, "type": 1, "category": 1, "description": 1, "recurring_id": 1, "local_day": 1, "business": 1, "reserve_id": 1, "import_id": 1},
     ).to_list(None)
     # Questions are about life at home; business money has its own reserves
     transactions = [t for t in transactions if not t.get("business") and not t.get("reserve_id")]
@@ -2413,11 +2415,18 @@ async def advisor_facts(current_user: dict, offset: int) -> dict:
     answers = await db.coach_answers.find({"user_id": user_id}).to_list(1000)
     active_keys = {f"sub:{r['id']}" for r in recurring}
     unused = [i for i in coach.build_savings(answers)["potential_items"] if i["key"] in active_keys]
-    plan = (await plan_response(current_user, offset))["plan"]
-    return advisor.build_facts(
+    overview = await plan_response(current_user, offset)
+    plan = overview["plan"]
+    facts = advisor.build_facts(
         transactions, recurring, goals, budget, plan, (current_user.get("money_plan") or {}).get("set_aside"),
         unused, [a["key"] for a in answers], today, pro=is_pro_user(current_user),
     )
+    facts["savings"] = await money_routes.savings_of(current_user, await money_facts(current_user, offset), plan)
+    facts["money_state"] = {
+        "expected": overview["expected_income"], "day": overview["day"],
+        "surplus_waiting": await money_routes.surplus_waiting(user_id, today),
+    }
+    return facts
 
 
 def advisor_questions_left(current_user: dict, today: str) -> Optional[int]:
@@ -2434,9 +2443,18 @@ async def advisor_overview(offset: int = UtcOffset, current_user: dict = Depends
     user_id = str(current_user["_id"])
     lang, currency = localization.language_of(current_user), localization.currency_of(current_user)
     facts = await advisor_facts(current_user, offset)
-    dismissed = await db.advisor_dismissed.find({"user_id": user_id, "until": {"$gt": datetime.utcnow()}}).to_list(200)
-    steps = advisor.build_steps(facts, [d["key"] for d in dismissed], lang, currency)
-    shown = steps if is_pro_user(current_user) else steps[:FREE_ADVISOR_STEPS]
+    dismissed = [d["key"] for d in await db.advisor_dismissed.find({"user_id": user_id, "until": {"$gt": datetime.utcnow()}}).to_list(200)]
+    steps = [{"essential": s["key"].startswith(("short:", "pace:")), **s} for s in advisor.build_steps(facts, dismissed, lang, currency)]
+    noticed = [s for s in watch.detect(facts, facts["money_state"], lang, currency) if s["key"] not in dismissed]
+    # A shortage first, then what makes the numbers wrong, then what could be better
+    steps = [
+        *(s for s in steps if s["key"].startswith("short:")), *(s for s in noticed if s["essential"]),
+        *(s for s in steps if s["key"].startswith("pace:")), *(s for s in noticed if not s["essential"]),
+        *(s for s in steps if not s["essential"]),
+    ][:ADVISOR_STEPS]
+    free = [s for s in steps if s["essential"]] + [s for s in steps if not s["essential"]][:FREE_ADVISOR_STEPS]
+    # Anything about safety is shown without Pro
+    shown = steps if is_pro_user(current_user) else free
     return {
         "checks": advisor.build_checks(facts, lang, currency),
         "steps": shown,
@@ -2773,6 +2791,7 @@ REPORT_FIELDS = {"date": 1, "amount": 1, "type": 1, "category": 1, "description"
 
 @api_router.get("/reports/monthly")
 async def monthly_report(
+    offset: int = UtcOffset,
     current_user: dict = Depends(get_current_user),
     year: Optional[int] = Query(default=None, ge=2000, le=2100),
     month: Optional[int] = Query(default=None, ge=1, le=12),
@@ -2794,11 +2813,13 @@ async def monthly_report(
     budget = await db.budgets.find_one({"user_id": user_id})
     recurring = await db.recurring_payments.find({"user_id": user_id, "active": True}).to_list(500)
 
-    return insights.build_monthly_report(
+    report = insights.build_monthly_report(
         year, month, current, previous, today,
         budget=budget, recurring=recurring, is_pro=is_pro_user(current_user),
         lang=localization.language_of(current_user), currency=localization.currency_of(current_user),
     )
+    report["money"] = await money_routes.month_extras(current_user, offset, year, month, current) if is_pro_user(current_user) else None
+    return report
 
 
 # ============= EXPORT (Pro) =============

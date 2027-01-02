@@ -2115,7 +2115,8 @@ class Horizon(BaseModel):
 
 
 class PlanUpdate(BaseModel):
-    balance: float = Field(gt=-100_000_000, lt=100_000_000)
+    # Left out when only the plan changes: the balance counted by the app is then kept
+    balance: Optional[float] = Field(default=None, gt=-100_000_000, lt=100_000_000)
     set_aside: float = Field(default=0, ge=0, lt=100_000_000)
     # Only needed when there is no regular income
     payday: Optional[date] = None
@@ -2270,6 +2271,8 @@ async def get_plan(
 async def save_plan(body: PlanUpdate, offset: int = UtcOffset, current_user: dict = Depends(get_current_user)):
     """Start counting from this account balance."""
     user_id = str(current_user["_id"])
+    if body.balance is None and not current_user.get("money_plan"):
+        raise HTTPException(status_code=400, detail="Set up the plan first")
     # Payments due today are added first: the balance typed in now already includes them
     await process_due_recurring_safely(user_id)
     recurring = await db.recurring_payments.find({"user_id": user_id, "active": True}).to_list(500)
@@ -2304,6 +2307,9 @@ async def save_plan(body: PlanUpdate, offset: int = UtcOffset, current_user: dic
             "source": "plan",
             "created_at": now,
         })
+    if body.balance is None:
+        known = calculate(await money_facts(current_user, offset))
+        body.balance = known["current"] if known else current_user["money_plan"]["balance"]
     settings = {
         "balance": round(body.balance, 2),
         "balance_at": now,

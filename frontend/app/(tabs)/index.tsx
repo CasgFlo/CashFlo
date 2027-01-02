@@ -8,14 +8,15 @@ import { useTheme, ThemeColors } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { usePreferences } from '../../contexts/PreferencesContext';
 import api from '../../utils/api';
-import { Transaction, MonthlyStats, Budget, Category, MonthlyReport, RecurringPayment, CoachOverview, PlanOverview, AdvisorStep, Goal, TrialTipKey } from '../../utils/types';
+import { Transaction, MonthlyStats, Budget, Category, MonthlyReport, CoachOverview, PlanOverview, AdvisorStep, Goal, Progress, TrialTipKey } from '../../utils/types';
 import { BudgetPlan } from '../../components/BudgetPlan';
 import { CoachSection } from '../../components/CoachSection';
-import { PlanHero, PlanNotice, PurchaseCheck, SetupHero, planNotice } from '../../components/PlanSection';
+import { PlanHero, SetupHero } from '../../components/PlanSection';
 import { brandText } from '../../components/brand';
 import { Rise } from '../../components/motion';
 import { StepRow } from '../../components/Advisor';
-import { advisorUrl, planUrl } from '../../utils/plan';
+import { advisorUrl, exact, planUrl, rounded, shortDay, withClock } from '../../utils/plan';
+import { goalIcon } from '../../utils/money';
 import { trialDaysLeft, trialLeftLabel } from '../../utils/pro';
 import { proRoute } from '../../utils/events';
 import { TrialTip, useTrial } from '../../components/Trial';
@@ -24,9 +25,9 @@ import { GoalsCard } from '../../components/GoalsCard';
 import { ReminderPrompt } from '../../components/ReminderPrompt';
 import { hasEntryToday, planReminders, reminderPromptDue } from '../../utils/reminders';
 import { budgetTone } from '../../utils/budget';
-import { capitalizeFirst, formatCurrency, formatDayLabel, formatDueDate, parseServerDate } from '../../utils/format';
+import { capitalizeFirst, formatCurrency, formatDayLabel, parseServerDate } from '../../utils/format';
 import { makeCategoryLookup } from '../../utils/categories';
-import { Card, SectionHeader, ProgressBar, TransactionRow, EmptyState, Button, LetterBubble, tabular, space, radius } from '../../components/ui';
+import { Card, SectionHeader, ProgressBar, TransactionRow, EmptyState, Button, ListRow, ProBadge, Sheet, tabular, space, radius } from '../../components/ui';
 import { t, dateLocale, maskAmounts, plural } from '../../utils/i18n';
 
 // The summary of last month is offered on the home screen during the first days of a new month
@@ -55,12 +56,12 @@ export default function DashboardScreen() {
   const [budget, setBudget] = useState<Budget | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [lastMonth, setLastMonth] = useState<MonthlyReport | null>(null);
-  const [upcoming, setUpcoming] = useState<RecurringPayment[]>([]);
+  const [progress, setProgress] = useState<Progress | null>(null);
+  const [adding, setAdding] = useState(false);
   const [coach, setCoach] = useState<CoachOverview | null>(null);
   const [plan, setPlan] = useState<PlanOverview | null>(null);
   const trial = useTrial();
   const [closedTips, setClosedTips] = useState<string[]>([]);
-  const [checkOpened, setCheckOpened] = useState(0);
   const userChecked = useRef(Date.now());
   const [askReminder, setAskReminder] = useState(false);
   const [goals, setGoals] = useState<Goal[] | null>(null); // null until known
@@ -121,7 +122,7 @@ export default function DashboardScreen() {
     try {
       const [statsRes, transactionsRes, categoriesRes] = await Promise.all([
         api.get('/transactions/stats/monthly'),
-        api.get('/transactions?limit=3'),
+        api.get('/transactions?limit=4'),
         api.get('/categories'),
       ]);
       setStats(statsRes.data);
@@ -139,7 +140,7 @@ export default function DashboardScreen() {
       // Extras: never block the home screen
       const today = new Date();
       const prev = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-      const [recurringRes, reportRes, coachRes, planRes, advisorRes, goalsRes] = await Promise.allSettled([
+      const [recurringRes, reportRes, coachRes, planRes, advisorRes, goalsRes, progressRes] = await Promise.allSettled([
         api.get('/recurring'),
         today.getDate() <= SUMMARY_DAYS
           ? api.get(`/reports/monthly?year=${prev.getFullYear()}&month=${prev.getMonth() + 1}`)
@@ -148,20 +149,20 @@ export default function DashboardScreen() {
         api.get(planUrl()),
         api.get(advisorUrl()),
         api.get('/goals'),
+        api.get(withClock('/progress')),
       ]);
+      setProgress(progressRes.status === 'fulfilled' ? progressRes.value.data : null);
       if (goalsRes.status === 'fulfilled') setGoals(goalsRes.value.data);
       setStep(advisorRes.status === 'fulfilled' ? advisorRes.value.data.steps[0] ?? null : null);
       setPlan(planRes.status === 'fulfilled' ? planRes.value.data : null);
       setCoach(coachRes.status === 'fulfilled' ? coachRes.value.data : null);
       if (recurringRes.status === 'fulfilled') {
-        planReminders(recurringRes.value.data.items, hasEntryToday(transactionsRes.data));
+        planReminders({
+          recurring: recurringRes.value.data.items,
+          addedToday: hasEntryToday(transactionsRes.data),
+          plan: planRes.status === 'fulfilled' ? planRes.value.data : null,
+        });
         setAskReminder(await reminderPromptDue(transactionsRes.data));
-        const weekAhead = Date.now() + 7 * 86400000;
-        setUpcoming(
-          (recurringRes.value.data.items as RecurringPayment[])
-            .filter((r) => r.active && r.type === 'expense' && parseServerDate(r.next_date).getTime() <= weekAhead)
-            .slice(0, 3)
-        );
       }
       if (reportRes.status === 'fulfilled' && reportRes.value) {
         const report: MonthlyReport = reportRes.value.data;
@@ -199,6 +200,9 @@ export default function DashboardScreen() {
         accessibilityLabel={amountsHidden ? t('Pokaż kwoty') : t('Ukryj kwoty')}
       >
         <Ionicons name={amountsHidden ? 'eye-off-outline' : 'eye-outline'} size={22} color={colors.textSecondary} />
+      </TouchableOpacity>
+      <TouchableOpacity style={styles.eye} onPress={() => router.push('/(tabs)/more')} accessibilityRole="button" accessibilityLabel={t('Profil i ustawienia')}>
+        <Ionicons name="person-circle-outline" size={26} color={colors.textSecondary} />
       </TouchableOpacity>
       {user?.is_pro ? (
         <TouchableOpacity
@@ -244,59 +248,40 @@ export default function DashboardScreen() {
   const budgetColor = budgetTone(budgetUsed, colors);
 
   // One thing to know or do, the most pressing first. The rest waits in Asystent and Analizy.
-  const notice = plan?.plan ? planNotice(plan.plan) : null;
-  const pressing = notice === 'runs_out' || notice === 'over_budget' || notice === 'stale';
+  // The server puts a shortage, an old balance, late pay, bills and an open day before everything else,
+  // so neither Pro nor tips about the app can hide them.
+  const pressing = !!step?.essential;
   const trialTip = trial?.active && trial.tip && !closedTips.includes(trial.tip) ? trial.tip : null;
-  const tip: 'trial' | 'reminder' | 'plan' | 'summary' | 'question' | 'advisor' | null =
-    pressing ? 'plan'
+  const tip: 'trial' | 'reminder' | 'summary' | 'question' | 'advisor' | null =
+    pressing ? 'advisor'
     : askReminder ? 'reminder'
     : trialTip === 'ending' ? 'trial'
     : lastMonth ? 'summary'
     : trialTip ? 'trial'
     : coach?.questions.length ? 'question'
     : step ? 'advisor'
-    : notice ? 'plan'
     : null;
   const openTip = (key: TrialTipKey) => {
-    if (key === 'purchase') setCheckOpened((n) => n + 1);
-    else router.push(({ ask: '/ask', import: '/import', recurring: '/recurring', goal: '/goal/add', ending: '/pro/trial' } as const)[key]);
+    router.push(({ purchase: '/purchase', ask: '/ask', import: '/import', recurring: '/recurring', goal: '/goal/add', ending: '/pro/trial' } as const)[key]);
   };
   const closeTip = (key: TrialTipKey) => {
     setClosedTips((current) => [...current, key]);
     api.post('/advisor/dismiss', { key: `trial:${key}` }).catch(() => {});
   };
   const billsLeft = plan?.plan?.budget?.bills ?? 0;
+  const day = plan?.day ?? null;
+  const mainGoal = goals?.find((g) => g.progress < 100) ?? null;
+  const open = (path: any) => {
+    setAdding(false);
+    router.push(path);
+  };
 
-  return (
-    <View style={styles.screen}>
-      <ScrollView
-        contentContainerStyle={[styles.content, { paddingTop: insets.top + space.md }]}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />}
-      >
-        {greeting}
-
-        {loadError || !plan ? (
-          <Card style={styles.errorCard}>
-            <Ionicons name="cloud-offline-outline" size={20} color={colors.error} />
-            <Text style={styles.errorText}>{t('Nie udało się pobrać danych. Przeciągnij w dół, aby spróbować ponownie.')}</Text>
-          </Card>
-        ) : null}
-
-        {/* How much can be spent today; the all-time balance until that is set up */}
-        <Rise order={0} enabled={intro}>
-        {plan?.plan ? (
-          <PlanHero plan={plan.plan} countUp={intro} />
-        ) : !plan ? null : (
-          <SetupHero entries={income > 0 || expenses > 0 ? { balance: income - expenses, income, expenses } : null} />
-        )}
-        </Rise>
-
+  const recommendation = (
         <Rise order={1} enabled={intro}>
         {tip === 'trial' && trialTip ? (
           <TrialTip tip={trialTip} daysLeft={trial?.days_left ?? 1} onPress={() => openTip(trialTip)} onClose={() => closeTip(trialTip)} />
         ) : null}
         {tip === 'reminder' ? <ReminderPrompt onDone={() => setAskReminder(false)} /> : null}
-        {tip === 'plan' && plan?.plan ? <PlanNotice plan={plan.plan} /> : null}
         {tip === 'question' ? <CoachSection coach={coach} onChange={setCoach} questionOnly /> : null}
         {tip === 'advisor' && step ? (
           <Card style={styles.advisor}>
@@ -325,8 +310,63 @@ export default function DashboardScreen() {
         ) : null}
 
         </Rise>
+  );
 
-        {plan?.plan ? <MoneyMap plan={plan.plan} undecided={!!goals?.some((g) => g.on_account == null && g.current_amount > 0)} /> : null}
+  return (
+    <View style={styles.screen}>
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + space.md }]}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />}
+      >
+        {greeting}
+
+        {loadError || !plan ? (
+          <Card style={styles.errorCard}>
+            <Ionicons name="cloud-offline-outline" size={20} color={colors.error} />
+            <Text style={styles.errorText}>{t('Nie udało się pobrać danych. Przeciągnij w dół, aby spróbować ponownie.')}</Text>
+          </Card>
+        ) : null}
+
+        {/* How much can be spent today; the all-time balance until that is set up */}
+        <Rise order={0} enabled={intro}>
+        {plan?.plan ? (
+          <PlanHero plan={plan.plan} day={day} countUp={intro} />
+        ) : !plan ? null : (
+          <SetupHero entries={income > 0 || expenses > 0 ? { income, expenses } : null} />
+        )}
+        </Rise>
+
+        {pressing ? recommendation : null}
+
+        {plan?.plan ? <Rise order={1} enabled={intro}><MoneyMap plan={plan.plan} /></Rise> : null}
+
+        {/* Progress: the last day, what was put aside and the main goal */}
+        {plan?.plan && !plan.plan.ended ? (
+          <Rise order={2} enabled={intro}>
+            <Card style={styles.progress}>
+              <TouchableOpacity style={styles.rowBetween} onPress={() => router.push('/progress')} accessibilityRole="button">
+                <Text style={styles.cardLabel}>{t('Twoje postępy')}</Text>
+                <Ionicons name="chevron-forward" size={18} color={colors.textLight} />
+              </TouchableOpacity>
+              {day?.today?.status === 'estimated' ? (
+                <ListRow icon="moon-outline" title={t('Zakończ dzień')} subtitle={t('Potwierdź wydatki i zobacz, ile zostało')} onPress={() => router.push('/day')} />
+              ) : day?.today ? (
+                <ListRow icon="checkmark-circle" title={day.today.over > 0 ? t('Dziś {amount} ponad plan', { amount: exact(day.today.over) }) : t('Nadwyżka z dziś: {amount}', { amount: exact(day.today.surplus) })} subtitle={day.today.saved > 0 ? t('odłożone {amount}', { amount: exact(day.today.saved) }) : undefined} onPress={() => router.push('/day')} />
+              ) : null}
+              {day?.today?.status === 'estimated' && day.last && day.last.surplus > 0 ? (
+                <ListRow icon="leaf-outline" title={t('Nadwyżka z {date}: {amount}', { date: shortDay(day.last.day), amount: exact(day.last.surplus) })} subtitle={day.last.saved > 0 ? t('odłożone {amount}', { amount: exact(day.last.saved) }) : t('została w budżecie')} divider onPress={() => router.push({ pathname: '/day', params: { day: day.last!.day } })} />
+              ) : null}
+              {progress && progress.savings.put_aside + Math.max(progress.savings.transferred, 0) > 0 ? (
+                <ListRow icon="wallet-outline" title={t('Odłożone w Cashflo: {amount}', { amount: exact(progress.savings.put_aside + Math.max(progress.savings.transferred, 0)) })} subtitle={progress.savings.from_surplus > 0 ? t('w tym z nadwyżek {amount}', { amount: exact(progress.savings.from_surplus) }) : undefined} divider onPress={() => router.push('/progress')} />
+              ) : null}
+              {mainGoal ? (
+                <ListRow icon={goalIcon(mainGoal.kind)} title={mainGoal.name} subtitle={`${rounded(mainGoal.current_amount)} / ${rounded(mainGoal.target_amount)} · ${Math.floor(mainGoal.progress)}%`} divider onPress={() => router.push({ pathname: '/(tabs)/goals', params: { from: 'home' } })} />
+              ) : null}
+            </Card>
+          </Rise>
+        ) : null}
+
+        {pressing ? null : recommendation}
 
         {/* Budget */}
         <Rise order={2} enabled={intro}>
@@ -360,34 +400,14 @@ export default function DashboardScreen() {
         ) : null}
 
         {!loadError && !refreshing && user?.is_pro && !plan?.plan && budget?.plan && <BudgetPlan key={budget.plan.as_of} plan={budget.plan} />}
-        {plan?.plan ? <PurchaseCheck key={checkOpened} plan={plan.plan} isPro={!!user?.is_pro} startOpen={checkOpened > 0} /> : null}
-        </Rise>
-
-        {/* Recurring payments due soon */}
-        <Rise order={3} enabled={intro}>
-        {upcoming.length > 0 ? (
-          <TouchableOpacity activeOpacity={0.8} onPress={() => router.push('/recurring')}>
-            <Card>
-              <View style={styles.rowBetween}>
-                <Text style={styles.cardLabel}>{t('Najbliższe płatności')}</Text>
-                <Ionicons name="chevron-forward" size={18} color={colors.textLight} />
-              </View>
-              {upcoming.map((r) => (
-                <View key={r.id} style={styles.upcomingRow}>
-                  <LetterBubble name={r.name} size={32} />
-                  <Text style={styles.upcomingName} numberOfLines={1}>{r.name}</Text>
-                  <Text style={styles.upcomingWhen}>{formatDueDate(parseServerDate(r.next_date))}</Text>
-                  <Text style={[styles.upcomingAmount, tabular]}>{formatCurrency(r.amount)}</Text>
-                </View>
-              ))}
-            </Card>
-          </TouchableOpacity>
+        {plan?.plan ? (
+          <Card style={{ paddingVertical: space.xs }}>
+            <ListRow icon="cart-outline" title={t('Czy mogę to kupić?')} subtitle={t('Zobacz skutki zakupu, zanim zapłacisz')} onPress={() => router.push('/purchase')} right={user?.is_pro ? undefined : <ProBadge />} />
+          </Card>
         ) : null}
-
         </Rise>
 
-        {/* Goals already shown with the money above aren't repeated */}
-        {stats && goals && !(plan?.plan && goals.length > 0 && goals.every((g) => plan.plan?.goals.some((m) => m.id === g.id))) ? <Rise order={3} enabled={intro}><GoalsCard goals={goals} from="home" /></Rise> : null}
+        {stats && goals && !mainGoal ? <Rise order={3} enabled={intro}><GoalsCard goals={goals} from="home" /></Rise> : null}
 
         {/* Recent transactions; without a connection nobody is told they have none */}
         {stats ? <Rise order={4} enabled={intro}>
@@ -430,8 +450,19 @@ export default function DashboardScreen() {
         </Rise> : null}
       </ScrollView>
 
-      <Button icon="add" title={t('Dodaj transakcję')} onPress={() => router.push('/transaction/add')}
-        style={{ marginHorizontal: space.lg, marginVertical: space.sm }} />
+      {/* One tap for what is added most often, the rest next to it */}
+      <View style={styles.addRow}>
+        <Button icon="add" title={t('Dodaj wydatek')} onPress={() => router.push('/transaction/add')} style={{ flex: 1 }} />
+        <TouchableOpacity style={styles.addMore} onPress={() => setAdding(true)} accessibilityRole="button" accessibilityLabel={t('Dodaj coś innego')}>
+          <Ionicons name="ellipsis-horizontal" size={24} color={colors.primaryText} />
+        </TouchableOpacity>
+      </View>
+      <Sheet visible={adding} title={t('Co chcesz dodać?')} onClose={() => setAdding(false)}>
+        <ListRow icon="remove-circle-outline" title={t('Wydatek')} onPress={() => open('/transaction/add')} />
+        <ListRow icon="add-circle-outline" title={t('Przychód')} divider onPress={() => open({ pathname: '/transaction/add', params: { type: 'income' } })} />
+        <ListRow icon="swap-horizontal" title={t('Przelew między kontami')} subtitle={t('To nie wydatek ani przychód')} divider onPress={() => open('/money/transfer')} />
+        <ListRow icon="refresh" title={t('Korekta salda')} subtitle={t('Gdy w banku jest inna kwota')} divider onPress={() => open('/balance')} />
+      </Sheet>
     </View>
   );
 }
@@ -461,6 +492,9 @@ const createStyles = (colors: ThemeColors) =>
     budgetLeft: { fontSize: 22, fontWeight: '800', marginTop: space.sm, marginBottom: space.md },
     promptTitle: { fontSize: 15, fontWeight: '700', color: colors.text, marginBottom: 2 },
     advisor: { paddingVertical: space.xs },
+    progress: { paddingBottom: space.xs },
+    addRow: { flexDirection: 'row', gap: space.sm, marginHorizontal: space.lg, marginVertical: space.sm },
+    addMore: { width: 54, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
     eye: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: space.xs },
     summaryCard: { flexDirection: 'row', alignItems: 'center', borderColor: colors.accent },
     summaryIcon: {
@@ -474,10 +508,6 @@ const createStyles = (colors: ThemeColors) =>
     },
     warningRow: { flexDirection: 'row', alignItems: 'center', marginTop: space.sm },
     warningText: { flex: 1, fontSize: 13, fontWeight: '600', color: colors.text, marginLeft: 6 },
-    upcomingRow: { flexDirection: 'row', alignItems: 'center', paddingTop: space.md },
-    upcomingName: { flex: 1, fontSize: 14, fontWeight: '600', color: colors.text, marginLeft: space.sm },
-    upcomingWhen: { fontSize: 13, color: colors.textSecondary, marginHorizontal: space.sm },
-    upcomingAmount: { fontSize: 14, fontWeight: '700', color: colors.text },
     listCard: { paddingVertical: space.xs },
     separator: { height: 1, backgroundColor: colors.divider, marginLeft: 54 },
   });

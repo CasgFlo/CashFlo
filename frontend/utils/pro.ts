@@ -28,6 +28,8 @@ export interface ProFeature {
 export const proFeatures = (): ProFeature[] => [
   { icon: 'compass', title: t('Prywatny asystent'), free: t('1 krok, 5 pytań dziennie'), pro: t('Bez limitu') },
   { icon: 'calculator', title: t('„Czy mogę to kupić?”'), free: '–', pro: t('Tak') },
+  { icon: 'leaf', title: t('Podział nadwyżek'), free: t('Ręcznie'), pro: t('Automatycznie') },
+  { icon: 'briefcase', title: t('Rezerwy na podatki i koszty'), free: t('Ręcznie'), pro: t('Procent wpływu') },
   {
     icon: 'cloud-upload',
     title: t('Import z banku i Excela'),
@@ -51,6 +53,12 @@ export const proFeatures = (): ProFeature[] => [
     title: t('Limity dla kategorii'),
     free: '–',
     pro: t('Tak'),
+  },
+  {
+    icon: 'time',
+    title: t('Historia dni i postępów'),
+    free: t('14 dni'),
+    pro: t('Cała'),
   },
   {
     icon: 'download',

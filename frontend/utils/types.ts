@@ -24,7 +24,15 @@ export interface User {
   login_count?: number;
   language?: 'pl' | 'en' | null;
   currency?: string | null;
+  income_kind?: IncomeKind | null;
+  /** Milestones and congratulations are shown */
+  achievements?: boolean;
+  surplus_rule?: SurplusRule | null;
 }
+
+export type IncomeKind = 'fixed' | 'variable' | 'irregular' | 'business' | 'several' | 'none';
+/** What happens with a day's surplus once the day is confirmed. Anything but "flexible" is automatic, in Pro. */
+export interface SurplusRule { mode: 'flexible' | 'saving' | 'balanced'; percent?: number; target?: string | null }
 
 /** How often each thing was really done during the free days; what wasn't done is left out. */
 export type TrialUse = Partial<Record<'transactions' | 'imported' | 'recurring' | 'subscriptions' | 'purchases' | 'questions' | 'goals', number>>;
@@ -53,6 +61,11 @@ export interface Transaction {
   imported?: boolean; // added from a bank statement / spreadsheet
   receipt_image?: string | null; // only filled when a single transaction is loaded
   has_receipt?: boolean;
+  account_id?: string | null; // null: the main account
+  business?: boolean;
+  divided?: boolean; // a business income already put into reserves
+  reserve_id?: string | null;
+  local_day?: string | null; // the calendar day where it was added
   created_at: string;
 }
 
@@ -66,6 +79,8 @@ export interface Category {
   is_default: boolean;
 }
 
+export type GoalKind = 'cushion' | 'holiday' | 'car' | 'home' | 'renovation' | 'electronics' | 'debt' | 'other';
+
 export interface Goal {
   id: string;
   user_id: string;
@@ -75,6 +90,9 @@ export interface Goal {
   deadline?: string;
   /** The money lies in the account the daily amount is counted from; null: not said yet */
   on_account?: boolean | null;
+  kind?: GoalKind | null;
+  priority?: number | null;
+  months_left?: number | null; // from at least three contributions, otherwise null
   progress: number;
   created_at: string;
 }
@@ -100,7 +118,8 @@ export interface MonthlyStats {
   top_categories: Array<{ category: string; amount: number }>;
 }
 
-export type Frequency = 'monthly' | 'weekly' | 'yearly';
+/** 'weekly' | 'biweekly' | 'monthly' | 'yearly' | 'semimonthly:10,25' | 'days:45' */
+export type Frequency = string;
 
 export interface RecurringPayment {
   id: string;
@@ -113,6 +132,15 @@ export interface RecurringPayment {
   is_subscription: boolean;
   active: boolean;
   monthly_amount: number;
+  /** Incomes only */
+  variable?: boolean;
+  amount_min?: number | null;
+  amount_max?: number | null;
+  is_main?: boolean;
+  business?: boolean;
+  remind?: boolean;
+  paid_part?: number; // of the nearest bill
+  postponed_to?: string | null;
   created_at: string;
 }
 
@@ -240,6 +268,7 @@ export interface MonthlyReport {
   fixed_costs_monthly: number;
   subscriptions_monthly: number;
   subscriptions_count: number;
+  money?: MonthMoney | null; // Pro
   budget: { limit: number; spent: number; left: number; status: 'ok' | 'near' | 'over' } | null;
   insights: Insight[];
   tip: { category: string; yearly_saving: number; text: string } | null;
@@ -298,9 +327,20 @@ export interface SpendingPlan {
   payday: string;
   current: number;
   bills_total: number;
-  bills: { name: string; amount: number; date: string }[];
+  bills: { id: string; name: string; amount: number; date: string }[];
+  /** "payday", a chosen "date" or "rolling": always the same number of days ahead */
+  horizon: HorizonKind;
+  ended: boolean; // the chosen date has come
   reserved: number;
-  /** Goal money lying in this account. bills_total + reserved + goals_total + free = current */
+  reserves: { id: string; name: string; group: 'business' | 'savings'; kind: ReserveKind; amount: number; due: string | null }[];
+  business_total: number; // kept out of private money: reserves and income not divided yet
+  undivided: number;
+  savings_total: number;
+  accounts: { id: string; name: string; purpose: AccountPurpose; balance: number }[];
+  total: number;
+  spendable: number; // main account and others meant for everyday spending
+  segments: MoneySegment[];
+  /** Goal money lying in this account */
   goals: { id: string; name: string; amount: number; target: number }[];
   goals_total: number;
   payday_amount: number | null;
@@ -329,7 +369,97 @@ export interface WeekSummary {
   locked: boolean;
 }
 
+export type HorizonKind = 'payday' | 'date' | 'rolling';
+export interface Horizon { kind: HorizonKind; until?: string | null; days?: number | null }
+export type AccountPurpose = 'spend' | 'savings' | 'business' | 'excluded';
+export type AccountKind = 'personal' | 'cash' | 'savings' | 'business' | 'other';
+export interface Account { id: string; name: string; kind: AccountKind; purpose: AccountPurpose; balance: number; balance_at: string }
+
+export type SegmentKey = 'bills' | 'cushion' | 'goals' | 'aside' | 'business' | 'savings_account' | 'business_account' | 'usual' | 'spare' | 'free';
+export interface MoneySegment {
+  key: SegmentKey;
+  amount: number;
+  items: { kind: 'bill' | 'goal' | 'reserve' | 'account'; id: string; name: string; amount: number; date: string | null }[];
+}
+
+export type ReserveKind = 'income_tax' | 'vat' | 'social' | 'costs' | 'staff' | 'other';
+export interface ReserveRule { type: 'fixed' | 'percent'; value: number }
+export interface Reserve {
+  id: string; name: string; kind: ReserveKind; group: 'business' | 'savings'; rule: ReserveRule | null;
+  due: string | null; frequency: Frequency | null; system?: string | null; amount: number;
+}
+export interface Division {
+  amount: number; divided: boolean; paused: boolean; left: number;
+  reserves: { id: string; name: string }[];
+  parts: { reserve_id: string; name: string; amount: number; cut: boolean }[];
+}
+
+/** One day against its plan. "estimated" until the person says that all spending is entered. */
+export interface DayResult {
+  day: string;
+  status: 'estimated' | 'confirmed';
+  start_plan: number; // what the plan was when the day began; never changed
+  plan: number;
+  spent: number;
+  surplus: number;
+  over: number;
+  saved: number;
+  target: string | null;
+  choice: 'keep' | 'save' | 'split' | null;
+  /** Entries of a confirmed day changed afterwards */
+  changed: { spent: number; surplus: number; over: number } | null;
+}
+export interface DayState {
+  today: DayResult | null;
+  to_confirm: DayResult | null;
+  changed: DayResult | null;
+  last: DayResult | null;
+  rule: SurplusRule;
+}
+
+export interface ExpectedIncome {
+  id: string; name: string; amount: number | null; occurrence: string; late_days: number; business: boolean;
+  match: { id: string; amount: number; date: string; description: string } | null;
+}
+
+/** POST /simulate: the same calculation with and without the purchase. */
+export interface Simulation {
+  verdict: 'fits' | 'tight' | 'short';
+  without: SimulationSide;
+  with: SimulationSide;
+  from_savings: number;
+  missing: number;
+  over_budget: number;
+  monthly: number;
+  days_left: number;
+  until: string;
+}
+export interface SimulationSide { balance: number; free: number; per_day: number; left_at_payday: number | null; saved: number }
+
+export type AchievementKey =
+  | 'first_day' | 'first_surplus' | 'saved_100' | 'saved_500' | 'saved_1000' | 'first_goal' | 'month_on_plan' | 'three_months' | 'month_covered';
+export interface Progress {
+  achievements: { key: AchievementKey; done: boolean }[];
+  confirmed_days: number;
+  savings: { put_aside: number; from_surplus: number; transferred: number; planned: number; virtual: number; separate: number };
+  week: { put_aside: number };
+}
+
+export interface WeeklyReport {
+  from: string; to: string; unfinished: boolean; expenses: number; income: number; confirmed_days: number; days: number;
+  against_plan: number | null; put_aside: number; categories: { category: string; amount: number }[];
+}
+
+export interface MonthMoney {
+  fixed: number; variable: number; put_aside: number; transferred: number; held_now: number | null; goals_reached: string[];
+  cushion: { amount: number; target: number } | null; confirmed_days: number; against_plan: number | null;
+  next_month: { bills: number; other: number; set_aside: number } | null;
+}
+
 export interface PlanOverview {
+  day: DayState | null;
+  expected_income: ExpectedIncome[];
+  balance_at: string | null;
   configured: boolean;
   plan: SpendingPlan | null;
   week: WeekSummary | null;
@@ -341,6 +471,8 @@ export interface PlanOverview {
     payday_from: string | null; // name of the regular income the payday comes from
     payday_amount: number | null;
     payday_id: string | null;
+    aside_extra: number; // savings from earlier paydays, still in the account
+    horizon: Horizon;
   };
 }
 
@@ -366,6 +498,8 @@ export interface AdvisorStep {
   text: string;
   action: AdvisorAction;
   yearly: number;
+  /** About safety: a shortage, an old balance, late pay, a bill, an open day. Never behind Pro. */
+  essential?: boolean;
 }
 
 export interface AdvisorOverview {

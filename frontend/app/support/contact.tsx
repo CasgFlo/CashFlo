@@ -64,7 +64,7 @@ ${message}
   const faqItems = [
     {
       question: t('Jak dodać transakcję?'),
-      answer: t('Na ekranie głównym albo w zakładce Historia dotknij „Dodaj transakcję” i wpisz kwotę.'),
+      answer: t('Na ekranie głównym dotknij „Dodaj wydatek”. Przychód, przelew między kontami i korektę salda znajdziesz pod trzema kropkami obok.'),
     },
     {
       question: t('Jak poprawić albo usunąć transakcję?'),
@@ -77,6 +77,18 @@ ${message}
     {
       question: t('Jak zmienić budżet miesięczny?'),
       answer: t('W zakładce Więcej wybierz Budżet miesięczny i ustaw nowy limit.'),
+    },
+    {
+      question: t('Skąd się bierze kwota na dziś?'),
+      answer: t('Od salda odejmujemy rachunki, cele, oszczędności i rezerwy, a resztę dzielimy na dni do końca planu. Dotknij zielonej karty, a potem „Jak obliczyliśmy tę kwotę?”.'),
+    },
+    {
+      question: t('Czym nadwyżka różni się od oszczędności?'),
+      answer: t('Nadwyżka to część planu dnia, której nie wydano. Zostaje w budżecie na kolejne dni. Oszczędnością staje się dopiero, gdy ją odłożysz.'),
+    },
+    {
+      question: t('Nie mam stałej wypłaty. Jak ustawić plan?'),
+      answer: t('W Więcej → Ustawienia planu wybierz, na ile dni mają wystarczyć pieniądze. Przychód dodaj, gdy wpłynie.'),
     },
     {
       question: t('Nie pamiętam hasła. Co zrobić?'),

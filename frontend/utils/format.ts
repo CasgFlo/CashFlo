@@ -100,6 +100,16 @@ export function apiErrorMessage(error: any, fallback: string): string {
     'Import error: pdf': t('Wyciągu w PDF nie da się zaimportować. Pobierz z banku historię rachunku w formacie CSV albo Excel.'),
     'Import error: unreadable': t('Nie udało się odczytać pliku. Wybierz plik CSV albo Excel (.xlsx).'),
     'Import error: mapping': t('Wskaż kolumnę z datą i kolumnę z kwotą.'),
+    'This payment has changed': t('Ta płatność była już zmieniona. Odświeżyliśmy dane, sprawdź je jeszcze raz.'),
+    'Set up the plan first': t('Najpierw podaj stan konta.'),
+    'Payday is required': t('Podaj dzień wypłaty albo wybierz, na ile dni mają wystarczyć pieniądze.'),
+    'The plan has to end later than today': t('Plan musi kończyć się później niż dziś.'),
+    'Shares add up to more than 100%': t('Procenty wszystkich rezerw razem przekraczają 100%.'),
+    'The parts are more than the income': t('Suma części jest większa niż wpływ.'),
+    "There isn't that much in the reserve": t('W tej rezerwie nie ma tylu pieniędzy.'),
+    'The money of this goal is in another account. Move it with a transfer.': t('Pieniądze tego celu są na innym koncie. Użyj przelewu między kontami.'),
+    "Currency can't be changed once there are transactions": t('Waluty nie można zmienić, gdy są już transakcje. Kwoty stałyby się nieprawdziwe.'),
+    'Choose a later day': t('Wybierz późniejszy dzień.'),
     'Purchase could not be verified': t('Nie udało się potwierdzić zakupu. Jeśli pieniądze zostały pobrane, napisz do nas: cashflo2026@gmail.com.'),
   };
   if (typeof detail === 'string') {
@@ -125,13 +135,8 @@ export function isProLimitError(error: any): boolean {
   return (
     error?.response?.status === 403 &&
     typeof detail === 'string' &&
-    (detail.startsWith('Free users') || detail.includes('Pro feature'))
+    (detail.startsWith('Free users') || detail.includes('Pro feature') || detail.includes('needs Pro'))
   );
-}
-
-export function formatFrequency(frequency: string): string {
-  const labels: Record<string, string> = { weekly: t('co tydzień'), monthly: t('co miesiąc'), yearly: t('co rok') };
-  return labels[frequency] || frequency;
 }
 
 /** A calendar day sent by the server as "YYYY-MM-DD" (no time zone): read it as that day, locally. */

@@ -5,12 +5,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, ThemeColors } from '../../contexts/ThemeContext';
 import api from '../../utils/api';
-import { Category, MonthlyReport } from '../../utils/types';
+import { Category, MonthlyReport, MonthMoney } from '../../utils/types';
 import { formatChange, formatCurrency, formatMonthLabel, parseDay, formatShortDate } from '../../utils/format';
 import { makeCategoryLookup, categoryColor } from '../../utils/categories';
 import { brandText } from '../../components/brand';
-import { ScreenHeader, Card, EmptyState, InsightRow, LockedCard, ProgressBar, tabular, space, radius } from '../../components/ui';
+import { Button, ScreenHeader, Card, EmptyState, InsightRow, LockedCard, ProgressBar, tabular, space, radius } from '../../components/ui';
 import { t, plural, maskAmounts } from '../../utils/i18n';
+import { exact, withClock } from '../../utils/plan';
 import { proRoute } from '../../utils/events';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -38,7 +39,7 @@ export default function MonthlyReportScreen() {
   const load = async (year: number, month: number) => {
     try {
       const [reportRes, categoriesRes] = await Promise.all([
-        api.get(`/reports/monthly?year=${year}&month=${month}`),
+        api.get(withClock(`/reports/monthly?year=${year}&month=${month}`)),
         api.get('/categories'),
       ]);
       setReport(reportRes.data);
@@ -180,6 +181,9 @@ export default function MonthlyReportScreen() {
               />
             ) : null}
 
+            {/* Savings, the cushion and next month: kept apart from the cash flow above */}
+            {r.money ? <MonthMoneyCard money={r.money} current={r.is_current_month} /> : null}
+
             {/* Categories */}
             {r.categories.length > 0 ? (
               <Card>
@@ -259,6 +263,52 @@ export default function MonthlyReportScreen() {
         )}
       </ScrollView>
     </View>
+  );
+}
+
+function MonthMoneyCard({ money, current }: { money: MonthMoney; current: boolean }) {
+  const { colors } = useTheme();
+  const router = useRouter();
+  const styles = createStyles(colors);
+  const put = money.put_aside + money.transferred;
+  const rows: { label: string; value: string; hint?: string }[] = [
+    { label: t('Wydatki stałe'), value: exact(money.fixed) },
+    { label: t('Wydatki zmienne'), value: exact(money.variable) },
+    { label: t('Faktycznie odłożone'), value: `${put < 0 ? '−' : ''}${exact(Math.abs(put))}`, hint: t('Wpłaty na cele, odłożone nadwyżki i przelewy na oszczędności') },
+    ...(money.against_plan !== null
+      ? [{ label: t('Wynik względem planu'), value: `${money.against_plan < 0 ? '−' : '+'}${exact(Math.abs(money.against_plan))}`, hint: plural(money.confirmed_days, ['Z {n} potwierdzonego dnia. To nie są oszczędności.', 'Z {n} potwierdzonych dni. To nie są oszczędności.', 'Z {n} potwierdzonych dni. To nie są oszczędności.'], ['From {n} confirmed day. These are not savings.', 'From {n} confirmed days. These are not savings.']) }]
+      : []),
+    ...(current && money.held_now ? [{ label: t('Zarezerwowane teraz'), value: exact(money.held_now), hint: t('Cele, oszczędności i rezerwy na koncie') }] : []),
+    ...(money.cushion ? [{ label: t('Poduszka finansowa'), value: `${exact(money.cushion.amount)} / ${exact(money.cushion.target)}` }] : []),
+    ...(money.goals_reached.length ? [{ label: t('Zrealizowane cele'), value: `${money.goals_reached.length}`, hint: money.goals_reached.join(', ') }] : []),
+  ];
+  const next = money.next_month;
+  return (
+    <>
+      <Card>
+        <Text style={styles.cardTitleAlone}>{t('Plan i oszczędności')}</Text>
+        {rows.map((row, i) => (
+          <View key={row.label} style={[styles.statRow, i > 0 && styles.divider]}>
+            <View style={{ flex: 1, marginRight: space.sm }}>
+              <Text style={styles.statLabel}>{row.label}</Text>
+              {row.hint ? <Text style={styles.statHint}>{row.hint}</Text> : null}
+            </View>
+            <Text style={[styles.statValue, tabular]}>{row.value}</Text>
+          </View>
+        ))}
+      </Card>
+      {next && !current ? (
+        <Card>
+          <Text style={styles.cardTitleAlone}>{t('Propozycja na kolejny miesiąc')}</Text>
+          <Text style={styles.tipText}>
+            {t('Stałe płatności: {bills}. Pozostałe wydatki jak w tym miesiącu: {other}.', { bills: exact(next.bills), other: exact(next.other) })}
+            {next.set_aside ? ` ${t('Odkładanie: {amount}.', { amount: exact(next.set_aside) })}` : ''}
+            {` ${t('Razem: {amount}.', { amount: exact(next.bills + next.other + next.set_aside) })}`}
+          </Text>
+          <Button title={t('Ustaw taki budżet')} variant="secondary" onPress={() => router.push({ pathname: '/budget/settings', params: { limit: String(Math.round(next.bills + next.other)) } })} style={{ marginTop: space.md }} />
+        </Card>
+      ) : null}
+    </>
   );
 }
 

@@ -21,7 +21,7 @@ export function ReminderPrompt({ onDone }: { onDone: () => void }) {
     setBusy(true);
     try {
       const [settings, recurring, recent] = await Promise.all([getReminders(), api.get('/recurring'), api.get('/transactions?limit=5')]);
-      if (!(await saveReminders({ ...settings, daily: true }, recurring.data.items, hasEntryToday(recent.data)))) {
+      if (!(await saveReminders({ ...settings, daily: true }, { recurring: recurring.data.items, addedToday: hasEntryToday(recent.data) }))) {
         showMessage(t('Powiadomienia są wyłączone'), t('Włączysz je w ustawieniach telefonu, a przypomnienie w zakładce Więcej.'));
       }
       close();

@@ -7,21 +7,25 @@ import { ThemeColors, useTheme } from '../contexts/ThemeContext';
 import { useAuth } from '../contexts/AuthContext';
 import { brandText } from '../components/brand';
 import { CountUp, Rise } from '../components/motion';
-import { Button, Card, Chip, ProgressBar, radius, SegmentedControl, space, tabular } from '../components/ui';
+import { AmountField, Label, Note, Option } from '../components/form';
+import { HorizonPicker, horizonReady } from '../components/HorizonPicker';
+import { IncomeForm, incomePayload, incomeProblem } from '../components/IncomeForm';
+import { MoneyBar } from '../components/MoneyMap';
+import { Calculation } from './money';
+import { Button, Card, Chip, ProgressBar, radius, SegmentedControl, Sheet, space, tabular } from '../components/ui';
 import api from '../utils/api';
 import { track } from '../utils/events';
-import { planUrl } from '../utils/plan';
+import { incomeKinds, withoutPayday } from '../utils/money';
+import { exact, isoDay, planEnd, planUrl, rounded, spendable, untilLabel } from '../utils/plan';
 import { Category, Goal, PlanOverview, RecurringPayment, SpendingPlan } from '../utils/types';
-import { amountToInput, apiErrorMessage, formatCurrency, formatShortDate, isProLimitError, parseAmount, parseDay, sanitizeAmountInput } from '../utils/format';
-import { clearDraft, DraftBill, DraftGoal, emptyDraft, isoDay, loadDraft, nextDate, safeBillDay, saveDraft, SetupDraft } from '../utils/setup';
+import { amountToInput, apiErrorMessage, formatShortDate, isProLimitError, parseAmount, parseDay, sanitizeAmountInput } from '../utils/format';
+import { clearDraft, DraftBill, DraftGoal, loadDraft, newDraft, nextDate, safeBillDay, saveDraft, SetupDraft } from '../utils/setup';
 import { currencySymbol, plural, t } from '../utils/i18n';
 
-const STEPS = 4;
+const STEPS = 6;
 const MAX_BILLS = 12;
 const MAX_GOALS = 8;
 const toInput = (value: number) => amountToInput(value).replace(/[.,]00$/, '');
-const rounded = (value: number) => formatCurrency(Math.round(value), { hideZeroDecimals: true });
-const spendable = (value: number) => formatCurrency(value >= 10 ? Math.floor(value) : value, { hideZeroDecimals: true });
 
 const billIdeas = () => [
   { name: t('Czynsz'), subscription: false },
@@ -34,15 +38,15 @@ const billIdeas = () => [
 
 const goalIdeas = () => [t('Poduszka finansowa'), t('Wakacje'), t('Auto'), t('Remont')];
 
-/** Three or four questions after signing up, ending with the amount that can be spent each day. */
+/** A few questions after signing up, ending with the amount that can be spent each day. */
 export default function SetupScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const styles = createStyles(colors);
   const [loading, setLoading] = useState(true);
-  const [draft, setDraft] = useState<SetupDraft>(emptyDraft);
+  const [draft, setDraft] = useState<SetupDraft>(newDraft);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [overview, setOverview] = useState<PlanOverview | null>(null);
@@ -71,8 +75,12 @@ export default function SetupScreen() {
     setCategories(cats);
     setSavedGoals(goals.filter((g) => g.on_account && g.current_amount > 0));
     const known: SetupDraft = plan?.plan
-      ? { ...emptyDraft, balance: toInput(Math.abs(plan.plan.current)), overdrawn: plan.plan.current < 0, payday: plan.settings.payday_day, aside: plan.settings.set_aside ? toInput(plan.settings.set_aside) : '' }
-      : emptyDraft;
+      ? {
+          ...newDraft(), step: 1, balance: toInput(Math.abs(plan.plan.current)), overdrawn: plan.plan.current < 0, kind: user?.income_kind ?? null,
+          horizon: plan.settings.horizon.kind === 'payday' || plan.plan.ended ? newDraft().horizon : plan.settings.horizon,
+          ...(plan.settings.set_aside ? { saving: 'amount' as const, aside: toInput(plan.settings.set_aside) } : {}),
+        }
+      : newDraft();
     setDraft(kept ?? known);
     setLoading(false);
   }, [userId]);
@@ -95,11 +103,18 @@ export default function SetupScreen() {
     if (!loading && !result && userId) saveDraft(userId, draft);
   }, [draft, loading, result, userId]);
 
-  const incomeName = overview?.settings.payday_from ?? null;
-  const payday = useMemo(() => {
-    if (incomeName && overview?.settings.payday) return parseDay(overview.settings.payday);
-    return draft.payday ? nextDate(draft.payday, false) : null;
-  }, [incomeName, overview, draft.payday]);
+  const openEnded = withoutPayday(draft.kind);
+  const incomeName = openEnded ? null : overview?.settings.payday_from ?? null;
+  // The day the plan ends; bills before it are taken off
+  const end = useMemo(() => {
+    if (openEnded) {
+      const days = draft.horizon?.kind === 'rolling' ? draft.horizon.days ?? 30 : null;
+      if (days) return new Date(Date.now() + days * 86400000);
+      return draft.horizon?.until ? parseDay(draft.horizon.until) : null;
+    }
+    const day = incomeName ? overview?.settings.payday : draft.income.next;
+    return day ? parseDay(day) : null;
+  }, [openEnded, draft.horizon, draft.income.next, incomeName, overview]);
 
   const leave = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)'));
   const back = useCallback(() => {
@@ -120,8 +135,8 @@ export default function SetupScreen() {
   };
 
   const addBill = (name: string, subscription: boolean) => {
-    if (!payday || draft.bills.length >= MAX_BILLS) return;
-    const bill: DraftBill = { key: `${Date.now()}${draft.bills.length}`, name, amount: '', day: String(safeBillDay(payday)), subscription };
+    if (!end || draft.bills.length >= MAX_BILLS) return;
+    const bill: DraftBill = { key: `${Date.now()}${draft.bills.length}`, name, amount: '', day: String(safeBillDay(end)), subscription };
     change({ bills: [...draft.bills, bill] });
   };
   const changeBill = (key: string, patch: Partial<DraftBill>) => change({ bills: draft.bills.map((b) => (b.key === key ? { ...b, ...patch } : b)) });
@@ -131,13 +146,20 @@ export default function SetupScreen() {
   };
   const changeGoal = (key: string, patch: Partial<DraftGoal>) => change({ goals: draft.goals.map((g) => (g.key === key ? { ...g, ...patch } : g)) });
 
+  // What the percent is taken from: the pay when it is known, otherwise the money there is now
+  const pay = incomeName ? overview?.settings.payday_amount ?? 0 : !openEnded && !draft.income.unknown ? parseAmount(draft.income.amount) || 0 : 0;
+  const percentBase = pay || (draft.overdrawn ? 0 : parseAmount(draft.balance) || 0);
+  const aside = draft.saving === 'skip' ? 0 : draft.saving === 'amount' ? (draft.aside.trim() ? parseAmount(draft.aside) : 0) : Math.floor(percentBase * Number(draft.percent || 0)) / 100;
+
   const problem = (): string | null => {
-    if (draft.step === 0) return Number.isFinite(parseAmount(draft.balance)) ? null : t('Wpisz kwotę, np. 1500. Jeśli nie masz nic, wpisz 0.');
-    if (draft.step === 1) {
-      if (!payday) return t('Wybierz dzień wypłaty.');
-      return incomeName || !draft.income.trim() || parseAmount(draft.income) > 0 ? null : t('Sprawdź kwotę wypłaty.');
+    if (draft.step === 1) return Number.isFinite(parseAmount(draft.balance)) ? null : t('Wpisz kwotę, np. 1500. Jeśli nie masz nic, wpisz 0.');
+    if (draft.step === 2) return draft.kind ? null : t('Wybierz jedną odpowiedź. Zmienisz ją w każdej chwili.');
+    if (draft.step === 3) {
+      if (openEnded) return horizonReady(draft.horizon) ? null : t('Wybierz, na ile dni mają wystarczyć pieniądze.');
+      return incomeName ? null : incomeProblem(draft.income);
     }
-    if (draft.step === 2) {
+    if (draft.step === 4) {
+      if (draft.billsMode === 'total') return !draft.billsTotal.trim() || Number.isFinite(parseAmount(draft.billsTotal)) ? null : t('Sprawdź kwotę rachunków.');
       for (const b of draft.bills) {
         const day = Number(b.day);
         if (!b.name.trim()) return t('Nazwij każdy rachunek albo go usuń.');
@@ -146,20 +168,21 @@ export default function SetupScreen() {
       }
       return null;
     }
-    for (const g of draft.goals) {
-      if (!g.name.trim()) return t('Nazwij każdy cel albo go usuń.');
-      if (!(parseAmount(g.amount) > 0)) return t('{name}: wpisz odłożoną kwotę albo usuń ten cel.', { name: g.name });
-      if (g.target.trim() && !(parseAmount(g.target) > 0)) return t('{name}: sprawdź kwotę celu.', { name: g.name });
+    if (draft.step === 5) {
+      for (const g of draft.goals) {
+        if (!g.name.trim()) return t('Nazwij każdy cel albo go usuń.');
+        if (!(parseAmount(g.amount) > 0)) return t('{name}: wpisz odłożoną kwotę albo usuń ten cel.', { name: g.name });
+        if (g.target.trim() && !(parseAmount(g.target) > 0)) return t('{name}: sprawdź kwotę celu.', { name: g.name });
+      }
+      if (draft.saving === 'percent' && !(Number(draft.percent) >= 1 && Number(draft.percent) <= 100)) return t('Podaj procent od 1 do 100.');
+      return Number.isFinite(aside) ? null : t('Sprawdź kwotę, którą chcesz odkładać.');
     }
-    return !draft.aside.trim() || Number.isFinite(parseAmount(draft.aside)) ? null : t('Sprawdź kwotę, którą chcesz odkładać.');
+    return null;
   };
 
   const next = () => {
     const wrong = problem();
-    if (wrong) {
-      setError(wrong);
-      return;
-    }
+    if (wrong) return setError(wrong);
     if (draft.step === STEPS - 1) {
       finish();
       return;
@@ -177,18 +200,27 @@ export default function SetupScreen() {
   const finish = async () => {
     setSaving(true);
     setError(null);
-    let bills = draft.bills;
+    const total = draft.billsMode === 'total' && parseAmount(draft.billsTotal) > 0
+      ? [{ key: 'total', name: t('Rachunki razem'), amount: draft.billsTotal, day: String(safeBillDay(end!)), subscription: false }]
+      : [];
+    let bills = draft.billsMode === 'total' ? total : draft.bills;
     let goals = draft.goals;
     try {
+      await api.put('/auth/preferences', { income_kind: draft.kind });
+      if (!openEnded && !incomeName) {
+        await api.post('/recurring', { ...incomePayload(draft.income), is_main: true });
+        // Now it is known, so trying again can't add it twice
+        setOverview((await api.get(planUrl())).data);
+      }
       const balance = parseAmount(draft.balance);
       // The balance first and the bills after it: one due today is then taken off, not assumed to be paid
       await api.put(planUrl(), {
         balance: draft.overdrawn ? -balance : balance,
-        set_aside: draft.aside.trim() ? parseAmount(draft.aside) : 0,
-        payday: incomeName || !payday ? null : isoDay(payday),
-        income_amount: incomeName || !draft.income.trim() ? null : parseAmount(draft.income),
+        set_aside: aside,
+        aside_extra: overview?.plan ? null : 0,
+        horizon: openEnded ? draft.horizon : { kind: 'payday' },
       });
-      for (const bill of draft.bills) {
+      for (const bill of bills) {
         const made = await api.post('/recurring', {
           name: bill.name.trim(),
           amount: parseAmount(bill.amount),
@@ -206,6 +238,7 @@ export default function SetupScreen() {
         const have = parseAmount(goal.amount);
         const made = await api.post('/goals', {
           name: goal.name.trim(),
+          kind: goal.name === t('Poduszka finansowa') ? 'cushion' : goal.name === t('Wakacje') ? 'holiday' : goal.name === t('Auto') ? 'car' : goal.name === t('Remont') ? 'renovation' : 'other',
           current_amount: have,
           target_amount: goal.target.trim() ? Math.max(parseAmount(goal.target), have) : have,
           on_account: true,
@@ -216,6 +249,7 @@ export default function SetupScreen() {
       const plan = ((await api.get(planUrl())).data as PlanOverview).plan;
       if (!plan) throw new Error('no plan');
       await clearDraft();
+      refreshUser();
       setResult(plan);
       track('onboarding_completed');
     } catch (e) {
@@ -226,9 +260,9 @@ export default function SetupScreen() {
             : t('W planie darmowym zapiszesz 1 cel. Usuń pozostałe z listy i spróbuj ponownie.')
           : apiErrorMessage(e, t('Nie udało się zapisać. Spróbuj ponownie.'))
       );
-      if (isProLimitError(e) && bills.length > 0) setDraft((current) => ({ ...current, step: 2 }));
+      if (isProLimitError(e) && bills.length > 0) setDraft((current) => ({ ...current, step: 4 }));
     } finally {
-      setDraft((current) => ({ ...current, bills, goals }));
+      setDraft((current) => ({ ...current, ...(current.billsMode === 'total' ? { billsTotal: bills.length ? current.billsTotal : '' } : { bills }), goals }));
       setSaving(false);
     }
   };
@@ -248,21 +282,7 @@ export default function SetupScreen() {
   }
   if (result) return <Result plan={result} onDone={leave} onEdit={edit} />;
 
-  const input = (value: string, onChange: (text: string) => void, label: string, autoFocus = false) => (
-    <View style={styles.box}>
-      <TextInput
-        style={[styles.big, tabular]}
-        value={value}
-        onChangeText={(text) => onChange(sanitizeAmountInput(text))}
-        placeholder="0"
-        placeholderTextColor={colors.textLight}
-        keyboardType="decimal-pad"
-        accessibilityLabel={label}
-        autoFocus={autoFocus}
-      />
-      <Text style={styles.currency}>{currencySymbol()}</Text>
-    </View>
-  );
+  const noBills = draft.billsMode === 'total' ? !draft.billsTotal.trim() : draft.bills.length === 0;
 
   return (
     <KeyboardAvoidingView style={[styles.screen, { paddingTop: insets.top }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -283,9 +303,27 @@ export default function SetupScreen() {
       <ScrollView ref={scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {draft.step === 0 ? (
           <>
-            <Text style={styles.title}>{t('Ile masz teraz do dyspozycji?')}</Text>
-            <Text style={styles.text}>{t('Wpisz stan konta z aplikacji banku. To punkt startu, a nie przychód.')}</Text>
-            {input(draft.balance, (balance) => change({ balance }), t('Ile masz teraz do dyspozycji?'), true)}
+            <Text style={[styles.title, styles.promise]}>{t('Zobacz, ile możesz wydać i ile możesz odłożyć.')}</Text>
+            <Text style={styles.text}>{t('Kilka pytań, około minuty. Potem każdego dnia jedna kwota, której możesz zaufać.')}</Text>
+            {[
+              { icon: 'wallet-outline' as const, text: t('Ile masz i co z tego jest już zajęte') },
+              { icon: 'today-outline' as const, text: t('Ile możesz wydać dzisiaj') },
+              { icon: 'leaf-outline' as const, text: t('Co zrobić, gdy coś zostanie') },
+            ].map((x) => (
+              <View key={x.text} style={styles.point}>
+                <Ionicons name={x.icon} size={24} color={colors.primaryText} />
+                <Text style={styles.pointText}>{x.text}</Text>
+              </View>
+            ))}
+            <Note>{t('Nie łączymy się z bankiem. Liczymy tylko na tym, co wpiszesz.')}</Note>
+          </>
+        ) : null}
+
+        {draft.step === 1 ? (
+          <>
+            <Text style={styles.title}>{t('Ile pieniędzy masz teraz?')}</Text>
+            <Text style={styles.text}>{t('Wpisz stan głównego konta z aplikacji banku. Inne konta i gotówkę dodasz później.')}</Text>
+            <AmountField value={draft.balance} onChange={(balance) => change({ balance })} label={t('Ile pieniędzy masz teraz?')} big autoFocus />
             <View style={{ marginTop: space.md }}>
               <SegmentedControl<'plus' | 'minus'>
                 value={draft.overdrawn ? 'minus' : 'plus'}
@@ -296,61 +334,60 @@ export default function SetupScreen() {
           </>
         ) : null}
 
-        {draft.step === 1 ? (
+        {draft.step === 2 ? (
           <>
-            <Text style={styles.title}>{t('Ile dostaniesz i kiedy?')}</Text>
-            {incomeName && payday ? (
-              <TouchableOpacity
-                activeOpacity={0.8}
-                onPress={() => router.push({ pathname: '/recurring/edit', params: { id: overview?.settings.payday_id ?? '' } })}
-                accessibilityRole="button"
-              >
-                <Card style={styles.known}>
-                  <Ionicons name="checkmark-circle" size={22} color={colors.income} />
-                  <Text style={styles.knownText}>{`${incomeName}: ${rounded(overview?.settings.payday_amount ?? 0)}, ${formatShortDate(payday)}`}</Text>
-                  <Text style={styles.change}>{t('Zmień')}</Text>
-                </Card>
-              </TouchableOpacity>
-            ) : (
-              <>
-                <Text style={styles.text}>{t('W dniu wypłaty dodamy tę kwotę sami. Bywa różna? Zostaw puste.')}</Text>
-                {input(draft.income, (income) => change({ income }), t('Kwota wypłaty'))}
-                <Text style={styles.section}>{t('Dzień wypłaty')}</Text>
-                <View style={styles.days}>
-                  {Array.from({ length: 31 }, (_, i) => i + 1).map((day) => {
-                    const selected = draft.payday === day;
-                    return (
-                      <View key={day} style={styles.dayCell}>
-                        <TouchableOpacity
-                          style={[styles.day, selected && styles.daySelected]}
-                          onPress={() => change({ payday: day })}
-                          accessibilityRole="button"
-                          accessibilityState={{ selected }}
-                          accessibilityLabel={t('Dzień {n}', { n: day })}
-                        >
-                          <Text style={[styles.dayText, tabular, selected && { color: colors.onPrimary }]}>{day}</Text>
-                        </TouchableOpacity>
-                      </View>
-                    );
-                  })}
-                </View>
-                {payday ? (
-                  <Text style={styles.chosen}>
-                    {t('Najbliższa wypłata: {date}', { date: formatShortDate(payday) })}
-                    {parseAmount(draft.income) > 0 ? `, ${rounded(parseAmount(draft.income))}` : ''}
-                  </Text>
-                ) : (
-                  <Text style={styles.hint}>{t('Nie masz stałej wypłaty? Wybierz 1, a policzymy do końca miesiąca.')}</Text>
-                )}
-              </>
-            )}
+            <Text style={styles.title}>{t('Jak otrzymujesz pieniądze?')}</Text>
+            <View style={{ height: space.sm }} />
+            {incomeKinds().map((k) => (
+              <Option key={k.key} icon={k.icon} title={k.title} text={k.text} selected={draft.kind === k.key} onPress={() => change({ kind: k.key, income: { ...draft.income, variable: k.key === 'variable' } })} />
+            ))}
           </>
         ) : null}
 
-        {draft.step === 2 ? (
+        {draft.step === 3 ? (
+          openEnded ? (
+            <>
+              <Text style={styles.title}>{t('Na jak długo mają wystarczyć obecne pieniądze?')}</Text>
+              <Text style={styles.text}>{t('Przychód dodasz, gdy pieniądze wpłyną. Wtedy policzymy plan od nowa.')}</Text>
+              <HorizonPicker value={draft.horizon} onChange={(horizon) => change({ horizon })} />
+              {draft.kind === 'business' ? <Note>{t('Rezerwy na podatki, VAT i ZUS ustawisz zaraz potem w „Moich pieniądzach”. Wpływ firmowy nie trafi cały do prywatnych pieniędzy.')}</Note> : null}
+            </>
+          ) : (
+            <>
+              <Text style={styles.title}>{draft.kind === 'several' ? t('Od której wypłaty liczyć plan?') : t('Ile dostaniesz i kiedy?')}</Text>
+              {draft.kind === 'several' && !incomeName ? <Text style={styles.text}>{t('Zacznij od najważniejszej. Kolejne źródła dodasz w „Dochodach”.')}</Text> : null}
+              {incomeName && end ? (
+                <TouchableOpacity activeOpacity={0.8} onPress={() => router.push({ pathname: '/income/edit', params: { id: overview?.settings.payday_id ?? '' } })} accessibilityRole="button">
+                  <Card style={styles.known}>
+                    <Ionicons name="checkmark-circle" size={22} color={colors.income} />
+                    <Text style={styles.knownText}>{[incomeName, overview?.settings.payday_amount ? rounded(overview.settings.payday_amount) : null, formatShortDate(end)].filter(Boolean).join(', ')}</Text>
+                    <Text style={styles.change}>{t('Zmień')}</Text>
+                  </Card>
+                </TouchableOpacity>
+              ) : (
+                <IncomeForm value={draft.income} onChange={(patch) => change({ income: { ...draft.income, ...patch } })} named={draft.kind === 'several'} />
+              )}
+            </>
+          )
+        ) : null}
+
+        {draft.step === 4 ? (
           <>
-            <Text style={styles.title}>{t('Jakie rachunki masz jeszcze do zapłacenia?')}</Text>
-            <Text style={styles.text}>{t('Dotknij, aby dodać. Zapamiętamy je na kolejne miesiące.')}</Text>
+            <Text style={styles.title}>{t('Jakie rachunki czekają Cię w tym okresie?')}</Text>
+            <Text style={styles.text}>{end ? t('Do {date}. Zapamiętamy je na kolejne miesiące.', { date: formatShortDate(end) }) : t('Zapamiętamy je na kolejne miesiące.')}</Text>
+            <SegmentedControl<'list' | 'total'>
+              value={draft.billsMode}
+              onChange={(billsMode) => change({ billsMode })}
+              options={[{ value: 'list', label: t('Każdy osobno') }, { value: 'total', label: t('Jedna kwota') }]}
+            />
+            <View style={{ height: space.md }} />
+            {draft.billsMode === 'total' ? (
+              <>
+                <AmountField value={draft.billsTotal} onChange={(billsTotal) => change({ billsTotal })} label={t('Rachunki razem')} big />
+                <Note>{t('Szybko na start. Później rozpiszesz to na osobne rachunki.')}</Note>
+              </>
+            ) : (
+              <>
             <View style={styles.chips}>
               {billIdeas().filter((idea) => idea.subscription || !draft.bills.some((b) => b.name === idea.name)).map((idea) => (
                 <Chip key={idea.name} label={idea.name} icon="add" selected={false} onPress={() => addBill(idea.name, idea.subscription)} />
@@ -404,17 +441,33 @@ export default function SetupScreen() {
                 </View>
               </Card>
             ))}
-            {draft.bills.length > 0 ? <Text style={styles.hint}>{t('Nie pamiętasz dnia? Zostaw ten wpisany, a rachunek odejmiemy przed wypłatą.')}</Text> : null}
+              </>
+            )}
+            {draft.billsMode === 'list' && draft.bills.length > 0 ? <Text style={styles.hint}>{t('Nie pamiętasz dnia? Zostaw ten wpisany, a rachunek odejmiemy przed końcem planu.')}</Text> : null}
             {saved.length > 0 ? (
               <Text style={styles.hint}>{t('Już zapisane: {list}.', { list: saved.map((r) => `${r.name} ${rounded(r.amount)}`).join(', ') })}</Text>
             ) : null}
           </>
         ) : null}
 
-        {draft.step === 3 ? (
+        {draft.step === 5 ? (
           <>
-            <Text style={styles.title}>{t('Co z tych pieniędzy jest już odłożone?')}</Text>
-            <Text style={styles.text}>{t('Nie policzymy tego jako pieniędzy do wydania. Nic? Przejdź dalej.')}</Text>
+            <Text style={styles.title}>{t('Czy chcesz odłożyć część pieniędzy?')}</Text>
+            <View style={{ height: space.sm }} />
+            <Option title={t('Na razie pomijam')} selected={draft.saving === 'skip'} onPress={() => change({ saving: 'skip' })} />
+            <Option title={openEnded ? t('Własna kwota') : t('Własna kwota z każdej wypłaty')} selected={draft.saving === 'amount'} onPress={() => change({ saving: 'amount' })} />
+            {draft.saving === 'amount' ? <AmountField value={draft.aside} onChange={(value) => change({ aside: value })} label={t('Własna kwota')} big autoFocus /> : null}
+            <View style={{ height: draft.saving === 'amount' ? space.sm : 0 }} />
+            <Option title={pay ? t('Procent wypłaty') : t('Procent obecnych pieniędzy')} selected={draft.saving === 'percent'} onPress={() => change({ saving: 'percent' })} />
+            {draft.saving === 'percent' ? (
+              <>
+                <AmountField value={draft.percent} onChange={(value) => change({ percent: value.replace(/\D/g, '').slice(0, 3) })} label={t('Procent')} suffix="%" big />
+                <Note>{t('To {amount}.', { amount: exact(Number.isFinite(aside) ? aside : 0) })}</Note>
+              </>
+            ) : null}
+
+            <Label>{t('Czy coś z tych pieniędzy jest już odłożone?')}</Label>
+            <Text style={[styles.hint, { marginTop: 0, marginBottom: space.sm }]}>{t('Np. poduszka albo wakacje. Nie policzymy tego jako pieniędzy do wydania.')}</Text>
             <View style={styles.chips}>
               {goalIdeas().filter((name) => ![...draft.goals, ...savedGoals].some((g) => g.name === name)).map((name) => (
                 <Chip key={name} label={name} icon="add" selected={false} onPress={() => addGoal(name)} />
@@ -463,8 +516,6 @@ export default function SetupScreen() {
             {savedGoals.length > 0 ? (
               <Text style={styles.hint}>{t('Już zapisane: {list}.', { list: savedGoals.map((g) => `${g.name} ${rounded(g.current_amount)}`).join(', ') })}</Text>
             ) : null}
-            <Text style={styles.section}>{t('Ile chcesz odkładać z każdej wypłaty?')}</Text>
-            {input(draft.aside, (aside) => change({ aside }), t('Ile chcesz odkładać z każdej wypłaty?'))}
           </>
         ) : null}
 
@@ -473,7 +524,7 @@ export default function SetupScreen() {
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + space.md }]}>
         <Button
-          title={draft.step === STEPS - 1 ? t('Pokaż mój plan') : draft.step === 2 && draft.bills.length === 0 ? t('Nie mam rachunków, dalej') : t('Dalej')}
+          title={draft.step === 0 ? t('Zaczynamy') : draft.step === STEPS - 1 ? t('Pokaż mój plan') : draft.step === 4 && noBills ? t('Nie mam rachunków, dalej') : t('Dalej')}
           onPress={next}
           loading={saving}
         />
@@ -487,53 +538,47 @@ function Result({ plan, onDone, onEdit }: { plan: SpendingPlan; onDone: () => vo
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const styles = createStyles(colors);
-  const date = formatShortDate(parseDay(plan.payday));
+  const [how, setHow] = useState(false);
   const short = plan.status === 'short';
-  const nothing = !short && plan.per_day < 1;
   const rows = [
-    { label: t('Stan konta'), value: rounded(plan.current) },
-    { label: t('Rachunki do wypłaty'), value: plan.bills_total ? `−${rounded(plan.bills_total)}` : rounded(0) },
-    ...(plan.goals_total ? [{ label: t('Odłożone na cele'), value: `−${rounded(plan.goals_total)}` }] : []),
-    { label: t('Odkładasz'), value: plan.reserved ? `−${rounded(plan.reserved)}` : rounded(0) },
+    { label: t('Zarezerwowane na rachunki'), value: plan.bills_total },
+    { label: t('Zaplanowane oszczędności'), value: plan.reserved },
+    ...(plan.goals_total ? [{ label: t('Już odłożone na cele'), value: plan.goals_total }] : []),
+    { label: short ? t('Brakuje') : t('Do wykorzystania'), value: Math.abs(plan.free) },
   ];
   return (
     <View style={[styles.screen, { paddingTop: insets.top + space.xl }]}>
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.title}>{t('Twój plan jest gotowy')}</Text>
         <Rise from={60} style={styles.hero}>
-          <Text style={styles.heroText}>
-            {short ? t('Do wypłaty brakuje') : plan.days_left === 1 ? t('Możesz dziś wydać') : t('Możesz wydawać około')}
-          </Text>
+          <Text style={styles.heroText}>{short ? t('Do końca planu brakuje') : t('Możesz wydawać')}</Text>
           <CountUp value={short ? -plan.free : plan.per_day} format={short ? rounded : spendable} style={[styles.heroAmount, tabular]} adjustsFontSizeToFit numberOfLines={1} />
           <Text style={styles.heroText}>
             {short
-              ? t('Wypłata {date}. Możesz odłożyć mniej albo przesunąć któryś rachunek.', { date })
-              : nothing
-              ? t('Wszystko jest już przeznaczone na rachunki i oszczędności. Wypłata {date}.', { date })
-              : plan.days_left === 1
-              ? t('Jutro wypłata.')
-              : plural(plan.days_left, ['dziennie przez najbliższy {n} dzień', 'dziennie przez najbliższe {n} dni', 'dziennie przez najbliższe {n} dni'], ['a day for the next {n} day', 'a day for the next {n} days'])}
+              ? t('Możesz odłożyć mniej albo przesunąć któryś rachunek.')
+              : plan.per_day < 1
+              ? t('Wszystko jest już przeznaczone na rachunki i oszczędności.')
+              : `${plural(plan.days_left, ['dziennie przez {n} dzień', 'dziennie przez {n} dni', 'dziennie przez {n} dni'], ['a day for {n} day', 'a day for {n} days'])}, ${untilLabel(plan)} (${planEnd(plan)})`}
           </Text>
         </Rise>
         <Card>
+          <MoneyBar segments={plan.segments} />
+          <View style={{ height: space.sm }} />
           {rows.map((row, i) => (
             <View key={row.label} style={[styles.sumRow, i > 0 && styles.divider]}>
               <Text style={styles.sumLabel}>{row.label}</Text>
-              <Text style={[styles.sumValue, tabular]}>{row.value}</Text>
+              <Text style={[styles.sumValue, tabular]}>{rounded(row.value)}</Text>
             </View>
           ))}
-          <View style={[styles.sumRow, styles.divider]}>
-            <Text style={[styles.sumLabel, { color: colors.text, fontWeight: '700' }]}>{short ? t('Brakuje') : t('Zostaje na życie')}</Text>
-            <Text style={[styles.sumValue, tabular, { fontSize: 18 }]}>{rounded(Math.abs(plan.free))}</Text>
-          </View>
         </Card>
-        {plan.payday_amount ? <Text style={styles.hint}>{t('{date} dojdzie wypłata {amount}, a kwota policzy się od nowa.', { date, amount: rounded(plan.payday_amount) })}</Text> : null}
+        <Button title={t('Zobacz, jak to obliczyliśmy')} variant="secondary" onPress={() => setHow(true)} />
         <Text style={styles.hint}>{t('Każdy dodany wydatek od razu zmienia tę kwotę. To wyliczenie z Twoich danych, decyzja należy do Ciebie.')}</Text>
       </ScrollView>
       <View style={[styles.footer, { paddingBottom: insets.bottom + space.md }]}>
         <Button title={t('Przejdź do aplikacji')} onPress={onDone} />
         <Button title={t('Popraw dane')} variant="ghost" onPress={onEdit} style={{ marginTop: space.xs }} />
       </View>
+      <Sheet visible={how} title={t('Jak obliczyliśmy tę kwotę?')} onClose={() => setHow(false)}><Calculation plan={plan} /></Sheet>
     </View>
   );
 }
@@ -547,6 +592,9 @@ const createStyles = (colors: ThemeColors) =>
     skipText: { fontSize: 15, fontWeight: '600', color: colors.textSecondary },
     content: { paddingHorizontal: space.lg, paddingBottom: space.xl, paddingTop: space.md },
     title: { ...brandText, fontSize: 28, lineHeight: 34, letterSpacing: -0.6, color: colors.text, marginBottom: space.sm },
+    promise: { fontSize: 36, lineHeight: 42, letterSpacing: -1, marginTop: space.xl },
+    point: { flexDirection: 'row', alignItems: 'center', paddingVertical: space.md },
+    pointText: { flex: 1, fontSize: 17, lineHeight: 23, fontWeight: '600', color: colors.text, marginLeft: space.md },
     text: { fontSize: 15, lineHeight: 22, color: colors.textSecondary, marginBottom: space.lg },
     box: {
       flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface, borderRadius: radius.lg,

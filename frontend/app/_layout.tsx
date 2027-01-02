@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 import { useFonts } from 'expo-font';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { onReminderOpened } from '../utils/reminders';
 import { AuthProvider, useAuth } from '../contexts/AuthContext';
 import { ThemeProvider, useTheme } from '../contexts/ThemeContext';
 import { PreferencesProvider } from '../contexts/PreferencesContext';
@@ -108,6 +109,12 @@ function AuthGate() {
       router.replace('/auth/login');
     }
   }, [isAuthenticated, loading, segments]);
+
+  // A tapped reminder opens the screen it is about
+  useEffect(() => {
+    if (loading || !isAuthenticated) return;
+    return onReminderOpened((url) => router.push(url as any));
+  }, [isAuthenticated, loading]);
 
   return null;
 }

@@ -60,10 +60,12 @@ export const PreferencesProvider = ({ children }: { children: ReactNode }) => {
   }, [user?.id, user?.language, user?.currency]);
 
   const save = async (patch: { language?: Language; currency?: string }) => {
+    // The server may refuse a new currency, because old amounts would become false
+    if (user && patch.currency) await api.put('/auth/preferences', { currency: patch.currency });
     update(patch);
-    if (user) {
+    if (user && patch.language) {
       try {
-        await api.put('/auth/preferences', patch);
+        await api.put('/auth/preferences', { language: patch.language });
       } catch (error) {
         console.log('Saving preferences failed:', error);
       }

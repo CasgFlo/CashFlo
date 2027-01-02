@@ -6,11 +6,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, ThemeColors } from '../../contexts/ThemeContext';
 import api from '../../utils/api';
 import { RecurringList, RecurringPayment, RecurringSuggestion } from '../../utils/types';
-import { apiErrorMessage, formatCurrency, formatDueDate, formatFrequency, isProLimitError, parseDay, parseServerDate } from '../../utils/format';
+import { apiErrorMessage, formatCurrency, formatDueDate, isProLimitError, parseDay, parseServerDate } from '../../utils/format';
 import { promptPro } from '../../utils/pro';
 import { showMessage } from '../../utils/confirm';
 import { brandText } from '../../components/brand';
 import { ScreenHeader, Card, Button, EmptyState, LetterBubble, SectionHeader, tabular, space, radius } from '../../components/ui';
+import { frequencyName } from '../../utils/money';
 import { t, plural } from '../../utils/i18n';
 import { proRoute } from '../../utils/events';
 
@@ -180,7 +181,7 @@ export default function RecurringScreen() {
                     <View style={{ flex: 1, marginLeft: space.md }}>
                       <Text style={styles.rowTitle} numberOfLines={1}>{s.name}</Text>
                       <Text style={styles.rowSubtitle}>
-                        {formatFrequency(s.frequency)} · {plural(s.occurrences, ['{n} płatność w historii', '{n} płatności w historii', '{n} płatności w historii'], ['{n} payment in history', '{n} payments in history'])}
+                        {frequencyName(s.frequency)} · {plural(s.occurrences, ['{n} płatność w historii', '{n} płatności w historii', '{n} płatności w historii'], ['{n} payment in history', '{n} payments in history'])}
                       </Text>
                     </View>
                     <Text style={[styles.rowAmount, tabular]}>{formatCurrency(s.amount)}</Text>
@@ -223,7 +224,7 @@ export default function RecurringScreen() {
                   <TouchableOpacity
                     key={r.id}
                     style={[styles.row, index > 0 && styles.divider, !r.active && { opacity: 0.55 }]}
-                    onPress={() => router.push({ pathname: '/recurring/edit', params: { id: r.id } })}
+                    onPress={() => router.push({ pathname: isIncome ? '/income/edit' : r.active ? '/recurring/pay' : '/recurring/edit', params: { id: r.id } })}
                     activeOpacity={0.7}
                   >
                     <LetterBubble name={r.name} />
@@ -231,7 +232,7 @@ export default function RecurringScreen() {
                       <Text style={styles.rowTitle} numberOfLines={1}>{r.name}</Text>
                       <Text style={styles.rowSubtitle} numberOfLines={2}>
                         {r.active
-                          ? `${formatFrequency(r.frequency)} · ${t('następna {when}', { when: formatDueDate(parseServerDate(r.next_date)) })}`
+                          ? `${frequencyName(r.frequency)} · ${t('następna {when}', { when: formatDueDate(parseServerDate(r.next_date)) })}`
                           : t('wstrzymana')}
                       </Text>
                     </View>
@@ -257,7 +258,7 @@ export default function RecurringScreen() {
 
         {items.length > 0 ? (
           <Text style={styles.footnote}>
-            {t('Płatności dodają się do wydatków same w dniu płatności. Usunięcie stałej płatności nie usuwa transakcji, które już dodała.')}
+            {t('Rachunki dodają się do wydatków same w dniu płatności, a o wypłatę zawsze pytamy. Usunięcie stałej płatności nie usuwa transakcji, które już dodała.')}
           </Text>
         ) : null}
       </ScrollView>

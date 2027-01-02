@@ -98,7 +98,7 @@ export function t(text: string, params?: Params): string {
  * A text that depends on a number: Polish has three forms ("1 dzień", "2 dni", "5 dni"),
  * English two ("1 day", "2 days"). Use {n} for the number.
  */
-export function plural(n: number, polish: [string, string, string], english: [string, string]): string {
+export function plural(n: number, polish: [string, string, string], english: [string, string], params: Record<string, string | number> = {}): string {
   let form: string;
   if (language === 'en') {
     form = n === 1 ? english[0] : english[1];
@@ -107,7 +107,7 @@ export function plural(n: number, polish: [string, string, string], english: [st
     const mod100 = n % 100;
     form = n === 1 ? polish[0] : mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14) ? polish[1] : polish[2];
   }
-  return fill(form, { n });
+  return fill(form, { n, ...params });
 }
 
 /** Locale for date-fns: format(date, 'd MMMM', { locale: dateLocale() }) */

@@ -14,7 +14,7 @@ import { CoachSection } from '../../components/CoachSection';
 import { WeekCard } from '../../components/PlanSection';
 import { TrendCard } from '../../components/TrendCard';
 import { usePreferences } from '../../contexts/PreferencesContext';
-import { LargeTitle, Card, ProgressBar, EmptyState, tabular, space, radius } from '../../components/ui';
+import { LargeTitle, Card, ListRow, ProgressBar, EmptyState, tabular, space, radius } from '../../components/ui';
 import { t } from '../../utils/i18n';
 
 export default function StatsScreen() {
@@ -248,6 +248,11 @@ export default function StatsScreen() {
             }}
           />
           {isCurrentMonth && week ? <WeekCard week={week} /> : null}
+          {isCurrentMonth ? (
+            <Card style={{ paddingVertical: space.xs }}>
+              <ListRow icon="calendar-outline" title={t('Podsumowanie tygodnia')} subtitle={t('Wydatki, wynik planu i odłożone')} onPress={() => router.push('/report/week')} />
+            </Card>
+          ) : null}
           {isCurrentMonth ? <CoachSection coach={coach} onChange={setCoach} /> : null}
           {tips.length > 0 ? (
             <Card>

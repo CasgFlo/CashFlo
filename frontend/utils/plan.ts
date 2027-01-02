@@ -1,38 +1,66 @@
-import { SpendingPlan } from './types';
+/** Addresses and small helpers for everything counted by the server. The app never works out amounts itself. */
+import { addDays } from 'date-fns';
+import { formatCurrency, formatShortDate, parseDay, parseServerDate } from './format';
+import { plural, t } from './i18n';
+import { HorizonKind, SpendingPlan } from './types';
 
-/** Address of the plan, with how many minutes the phone's clock is ahead of UTC (Poland in winter: 60). */
-export const planUrl = () => `/plan?offset=${-new Date().getTimezoneOffset()}`;
-export const advisorUrl = (path = '') => `/advisor${path}?offset=${-new Date().getTimezoneOffset()}`;
+const zone = (() => {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+  } catch {
+    return '';
+  }
+})();
 
-export interface PurchaseEffect {
-  freeBefore: number; // to live on until payday, after bills and savings
-  freeAfter: number;
-  dailyBefore: number;
-  dailyAfter: number;
-  reservedBefore: number;
-  reservedAfter: number;
-  fromSavings: number; // how much the purchase takes out of the money put aside
-  missing: number; // what would be missing before payday even without savings
-  overBudget: number;
-}
+/**
+ * Adds the phone's clock: minutes ahead of UTC (Poland in winter: 60) and the name of the time zone.
+ * `v=2` says that this version asks about incomes instead of expecting them to be added by themselves.
+ */
+export const withClock = (path: string) =>
+  `${path}${path.includes('?') ? '&' : '?'}v=2&offset=${-new Date().getTimezoneOffset()}${zone ? `&tz=${encodeURIComponent(zone)}` : ''}`;
+export const planUrl = () => withClock('/plan');
+export const advisorUrl = (path = '') => withClock(`/advisor${path}`);
 
-/** What a purchase would change. The same sums as `per_day_after` and `_afford` in backend/advisor.py. */
-export function purchaseEffect(plan: SpendingPlan, price: number): PurchaseEffect {
-  const left = plan.free - price;
-  const saved = plan.reserved + plan.goals_total; // put aside and already on goals
-  const fromSavings = Math.min(Math.max(-left, 0), saved);
-  const budget = plan.budget && !plan.budget.used_up ? plan.budget : null;
-  let daily = (plan.free + plan.spent_today - price) / plan.days_left;
-  if (budget) daily = Math.min(daily, (budget.left + plan.spent_today - price) / budget.days);
-  return {
-    freeBefore: Math.max(plan.free, 0),
-    freeAfter: Math.max(left, 0),
-    dailyBefore: plan.per_day,
-    dailyAfter: Math.max(daily, 0),
-    reservedBefore: saved,
-    reservedAfter: saved - fromSavings,
-    fromSavings,
-    missing: Math.max(-left - saved, 0),
-    overBudget: budget ? Math.max(price - Math.max(budget.left, 0), 0) : 0,
+/** An id for one form. Sending the same form twice then does a thing once. */
+export const newOp = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}-${Math.random().toString(36).slice(2, 8)}`;
+
+export const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export const today = () => isoDay(new Date());
+export const inDays = (n: number) => isoDay(addDays(new Date(), n));
+export const endOfMonth = (from = new Date()) => isoDay(new Date(from.getFullYear(), from.getMonth() + 1, 1));
+
+/** Rounded down, so the app never promises more than there is. */
+export const spendable = (amount: number) => formatCurrency(amount >= 10 ? Math.floor(amount) : amount, { hideZeroDecimals: true });
+export const rounded = (amount: number) => formatCurrency(Math.round(amount), { hideZeroDecimals: true });
+/** To the cent, but without ",00". */
+export const exact = (amount: number) => formatCurrency(amount, { hideZeroDecimals: true });
+
+/** "12 dni do wypłaty", "12 dni do końca planu", "zapas na 30 dni" */
+export function daysLabel(plan: Pick<SpendingPlan, 'days_left' | 'horizon'>): string {
+  const n = plan.days_left;
+  const words: Record<HorizonKind, string> = {
+    payday: plural(n, ['{n} dzień do wypłaty', '{n} dni do wypłaty', '{n} dni do wypłaty'], ['{n} day to payday', '{n} days to payday']),
+    date: plural(n, ['{n} dzień do końca planu', '{n} dni do końca planu', '{n} dni do końca planu'], ['{n} day left in the plan', '{n} days left in the plan']),
+    rolling: plural(n, ['Zapas na {n} dzień', 'Zapas na {n} dni', 'Zapas na {n} dni'], ['Buffer for {n} day', 'Buffer for {n} days']),
   };
+  return words[plan.horizon];
 }
+
+/** "do wypłaty" / "do końca planu": how the time of the plan is called in a sentence. */
+export const untilLabel = (plan: Pick<SpendingPlan, 'horizon'>) => (plan.horizon === 'payday' ? t('do wypłaty') : t('do końca planu'));
+
+/** "dzisiaj o 14:32", "wczoraj o 9:05" or "12 sty" */
+export function balanceTime(value: string): string {
+  const at = parseServerDate(value);
+  const time = `${at.getHours()}:${String(at.getMinutes()).padStart(2, '0')}`;
+  const day = isoDay(at);
+  if (day === today()) return t('Saldo zaktualizowane dzisiaj o {time}.', { time });
+  if (day === inDays(-1)) return t('Saldo zaktualizowane wczoraj o {time}.', { time });
+  return t('Saldo zaktualizowane {date}.', { date: formatShortDate(at) });
+}
+
+export const shortDay = (value: string) => formatShortDate(parseDay(value));
+
+/** The last day covered by the plan; for a payday, the payday itself. */
+export const planEnd = (plan: Pick<SpendingPlan, 'horizon' | 'payday'>) =>
+  formatShortDate(plan.horizon === 'payday' ? parseDay(plan.payday) : addDays(parseDay(plan.payday), -1));

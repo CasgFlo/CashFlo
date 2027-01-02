@@ -22,12 +22,13 @@ import api from '../../utils/api';
 import { Goal } from '../../utils/types';
 import { formatCurrency, parseAmount, sanitizeAmountInput, apiErrorMessage, parseServerDate } from '../../utils/format';
 import { confirmAction, showMessage } from '../../utils/confirm';
-import { ScreenHeader, Card, ProgressBar, Fab, Button, Chip, IconBubble, tabular, space, radius } from '../../components/ui';
+import { ScreenHeader, Card, ProgressBar, Fab, Button, Chip, IconBubble, ListRow, Sheet, tabular, space, radius } from '../../components/ui';
 import { Rise } from '../../components/motion';
 import { brandText } from '../../components/brand';
 import * as Haptics from 'expo-haptics';
 import { t, dateLocale, currencySymbol, getCurrency, plural } from '../../utils/i18n';
 import { proRoute } from '../../utils/events';
+import { goalIcon } from '../../utils/money';
 
 /** Goals to start from, with an amount that makes sense in the user's currency. */
 const examples = (): { icon: React.ComponentProps<typeof Ionicons>['name']; name: string; hint: string; target: number }[] => {
@@ -56,6 +57,7 @@ export default function GoalsScreen() {
   const [canAddMore, setCanAddMore] = useState(true);
   const [upgradeModalVisible, setUpgradeModalVisible] = useState(false);
   const [reached, setReached] = useState<Goal | null>(null);
+  const [history, setHistory] = useState<{ goal: Goal; rows: { at: string; amount: number; kind: string }[] | null } | null>(null);
 
   const styles = createStyles(colors);
 
@@ -90,6 +92,31 @@ export default function GoalsScreen() {
       await api.put(`/goals/${goal.id}`, { on_account: onAccount });
     } catch (error) {
       change(goal.on_account);
+      showMessage(t('Błąd'), apiErrorMessage(error, t('Spróbuj ponownie za chwilę.')));
+    }
+  };
+
+  const openHistory = async (goal: Goal) => {
+    setHistory({ goal, rows: null });
+    try {
+      const res = await api.get(`/goals/${goal.id}/history`);
+      setHistory((h) => (h?.goal.id === goal.id ? { goal, rows: res.data } : h));
+    } catch (error) {
+      setHistory(null);
+      showMessage(t('Błąd'), apiErrorMessage(error, t('Spróbuj ponownie za chwilę.')));
+    }
+  };
+
+  /** One place up: the order decides which goal is the main one and gets a surplus first. */
+  const moveUp = async (index: number) => {
+    const before = goals;
+    const next = [...goals];
+    [next[index - 1], next[index]] = [next[index], next[index - 1]];
+    setGoals(next);
+    try {
+      for (const [i, g] of next.entries()) if (g.priority !== i + 1) await api.put(`/goals/${g.id}`, { priority: i + 1 });
+    } catch (error) {
+      setGoals(before);
       showMessage(t('Błąd'), apiErrorMessage(error, t('Spróbuj ponownie za chwilę.')));
     }
   };
@@ -217,7 +244,7 @@ export default function GoalsScreen() {
             <Button title={t('Utwórz własny cel')} icon="add" onPress={onAddGoal} style={{ marginTop: space.md }} />
           </>
         ) : (
-          goals.map((goal) => {
+          goals.map((goal, index) => {
             const done = goal.progress >= 100;
             const left = Math.max(goal.target_amount - goal.current_amount, 0);
             const deadline = goal.deadline ? parseServerDate(goal.deadline) : null;
@@ -225,7 +252,7 @@ export default function GoalsScreen() {
             return (
               <Card key={goal.id}>
                 <View style={styles.goalHeader}>
-                  <IconBubble name={done ? 'checkmark' : 'flag'} color={done ? colors.success : colors.primaryText} size={40} />
+                  <IconBubble name={done ? 'checkmark' : goalIcon(goal.kind)} color={done ? colors.success : colors.primaryText} size={40} />
                   <View style={styles.goalTitleBox}>
                     <Text style={styles.goalName} numberOfLines={2}>{goal.name}</Text>
                     {deadline ? (
@@ -262,6 +289,16 @@ export default function GoalsScreen() {
                   <Chip label={t('Osobno')} selected={goal.on_account === false} onPress={() => setPlace(goal, false)} />
                 </View>
 
+                {!done && goal.months_left ? (
+                  <Text style={[styles.goalMeta, { marginTop: space.sm }]}>
+                    {plural(Math.max(Math.ceil(goal.months_left), 1), ['Przy obecnym tempie cel za ok. {n} miesiąc.', 'Przy obecnym tempie cel za ok. {n} miesiące.', 'Przy obecnym tempie cel za ok. {n} miesięcy.'], ['At this pace you get there in about {n} month.', 'At this pace you get there in about {n} months.'])}
+                  </Text>
+                ) : null}
+                <View style={styles.links}>
+                  <TouchableOpacity onPress={() => openHistory(goal)} style={styles.linkButton} accessibilityRole="button"><Text style={styles.link}>{t('Historia')}</Text></TouchableOpacity>
+                  <TouchableOpacity onPress={() => router.push({ pathname: '/goal/add', params: { id: goal.id } })} style={styles.linkButton} accessibilityRole="button"><Text style={styles.link}>{t('Edytuj')}</Text></TouchableOpacity>
+                  {index > 0 ? <TouchableOpacity onPress={() => moveUp(index)} style={styles.linkButton} accessibilityRole="button"><Text style={styles.link}>{t('Ważniejszy')}</Text></TouchableOpacity> : null}
+                </View>
                 <View style={styles.goalButtons}>
                   {goal.current_amount > 0 ? <Button title={t('Wypłać')} variant={done ? 'primary' : 'ghost'} onPress={() => openSheet(goal, true)} style={{ flex: 1 }} /> : null}
                   {!done ? <Button title={t('Odłóż kwotę')} icon="add" variant="secondary" onPress={() => openSheet(goal, false)} style={{ flex: 1.4 }} /> : null}
@@ -306,6 +343,21 @@ export default function GoalsScreen() {
           </View>
         </KeyboardAvoidingView>
       </Modal>
+
+      <Sheet visible={!!history} title={history ? t('Historia: {name}', { name: history.goal.name }) : ''} onClose={() => setHistory(null)}>
+        {!history?.rows ? <ActivityIndicator color={colors.primaryText} /> : history.rows.length === 0 ? (
+          <Text style={styles.goalMeta}>{t('Nie ma jeszcze wpłat ani wypłat. Kwota początkowa nie jest wpłatą.')}</Text>
+        ) : history.rows.map((h, i) => (
+          <ListRow
+            key={`${h.at}${i}`}
+            icon={h.amount > 0 ? 'add' : 'remove'}
+            title={h.kind === 'surplus' ? t('Nadwyżka dnia') : h.amount > 0 ? t('Wpłata') : t('Wypłata z celu')}
+            subtitle={format(parseServerDate(h.at), 'd MMMM yyyy', { locale: dateLocale() })}
+            divider={i > 0}
+            right={<Text style={[styles.exampleAmount, tabular]}>{`${h.amount > 0 ? '+' : '−'}${formatCurrency(Math.abs(h.amount))}`}</Text>}
+          />
+        ))}
+      </Sheet>
 
       {/* Goal reached */}
       <Modal visible={!!reached} transparent animationType="fade" onRequestClose={() => setReached(null)}>
@@ -368,6 +420,9 @@ const createStyles = (colors: ThemeColors) =>
     exampleAmount: { fontSize: 15, fontWeight: '700', color: colors.text, marginRight: space.sm },
     reachedTitle: { ...brandText, fontSize: 28, color: colors.text, letterSpacing: -0.8, marginBottom: space.sm },
     placeRow: { flexDirection: 'row', flexWrap: 'wrap', marginTop: space.md },
+    links: { flexDirection: 'row', flexWrap: 'wrap', marginTop: space.xs },
+    linkButton: { minHeight: 44, justifyContent: 'center', marginRight: space.lg },
+    link: { fontSize: 14, fontWeight: '700', color: colors.primaryText },
     goalButtons: { flexDirection: 'row', gap: space.sm, marginTop: space.xs },
     goalHeader: { flexDirection: 'row', alignItems: 'center' },
     goalTitleBox: { flex: 1, marginHorizontal: space.md },

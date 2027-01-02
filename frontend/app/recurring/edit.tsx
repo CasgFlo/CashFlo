@@ -22,11 +22,9 @@ import { Category, Frequency, RecurringPayment } from '../../utils/types';
 import { apiErrorMessage, isProLimitError, parseAmount, parseServerDate, sanitizeAmountInput, formatCurrency, amountToInput } from '../../utils/format';
 import { confirmAction } from '../../utils/confirm';
 import { promptPro } from '../../utils/pro';
-import { ScreenHeader, SegmentedControl, Chip, Button, space, radius, tabular, Toggle } from '../../components/ui';
+import { ScreenHeader, Chip, Button, space, radius, tabular, Toggle } from '../../components/ui';
 import { t, dateLocale, currencySymbol } from '../../utils/i18n';
 import { proRoute } from '../../utils/events';
-
-type TxType = 'expense' | 'income';
 
 const atNoon = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12, 0, 0);
 
@@ -43,7 +41,6 @@ export default function RecurringEditScreen() {
   const [error, setError] = useState<string | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
 
-  const [type, setType] = useState<TxType>('expense');
   const [name, setName] = useState('');
   const [amount, setAmount] = useState('');
   const [category, setCategory] = useState('');
@@ -53,7 +50,7 @@ export default function RecurringEditScreen() {
   const [active, setActive] = useState(true);
   const [showDatePicker, setShowDatePicker] = useState(false);
 
-  const filtered = useMemo(() => categories.filter((c) => (c.type || 'expense') === type), [categories, type]);
+  const filtered = useMemo(() => categories.filter((c) => (c.type || 'expense') === 'expense'), [categories]);
 
   useEffect(() => {
     (async () => {
@@ -66,7 +63,6 @@ export default function RecurringEditScreen() {
           if (!r) {
             setError(t('Ta stała płatność została już usunięta.'));
           } else {
-            setType(r.type);
             setName(r.name);
             setAmount(amountToInput(r.amount));
             setCategory(r.category);
@@ -89,14 +85,6 @@ export default function RecurringEditScreen() {
     })();
   }, []);
 
-  const changeType = (value: TxType) => {
-    setType(value);
-    const list = categories.filter((c) => (c.type || 'expense') === value);
-    const pick = value === 'income' ? list.find((c) => c.name === t('Wypłata')) || list[0] : list[0];
-    setCategory(pick ? pick.name : '');
-    if (value === 'income') setIsSubscription(false);
-  };
-
   const save = async () => {
     setError(null);
     const value = parseAmount(amount);
@@ -115,11 +103,11 @@ export default function RecurringEditScreen() {
     const payload = {
       name: name.trim(),
       amount: value,
-      type,
+      type: 'expense',
       category,
       frequency,
       next_date: nextDate.toISOString(),
-      is_subscription: type === 'expense' && isSubscription,
+      is_subscription: isSubscription,
     };
     setSaving(true);
     try {
@@ -172,7 +160,7 @@ export default function RecurringEditScreen() {
   const inMonth = addMonths(today, 1);
   const dateMode = isSameDay(nextDate, today) ? 'today' : isSameDay(nextDate, tomorrow) ? 'tomorrow' : 'other';
   const value = parseAmount(amount);
-  const yearly = Number.isFinite(value) ? (frequency === 'weekly' ? value * 52 : frequency === 'yearly' ? value : value * 12) : 0;
+  const yearly = Number.isFinite(value) ? (frequency === 'weekly' ? value * 52 : frequency === 'biweekly' ? value * 26 : frequency === 'yearly' ? value : value * 12) : 0;
 
   return (
     <KeyboardAvoidingView style={[styles.screen, { paddingTop: insets.top }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -190,21 +178,12 @@ export default function RecurringEditScreen() {
           }
         />
 
-        <SegmentedControl<TxType>
-          value={type}
-          onChange={changeType}
-          options={[
-            { value: 'expense', label: t('Wydatek'), color: colors.expense },
-            { value: 'income', label: t('Przychód'), color: colors.income },
-          ]}
-        />
-
         <Text style={styles.label}>{t('Nazwa')}</Text>
         <TextInput
           style={styles.input}
           value={name}
           onChangeText={setName}
-          placeholder={type === 'income' ? t('np. pensja') : t('np. Netflix, czynsz, telefon')}
+          placeholder={t('np. Netflix, czynsz, telefon')}
           placeholderTextColor={colors.textLight}
           maxLength={60}
         />
@@ -223,16 +202,15 @@ export default function RecurringEditScreen() {
         </View>
 
         <Text style={styles.label}>{t('Jak często')}</Text>
-        <SegmentedControl<Frequency>
-          value={frequency}
-          onChange={setFrequency}
-          options={[
-            { value: 'weekly', label: t('Co tydzień') },
+        <View style={styles.chips}>
+          {[
             { value: 'monthly', label: t('Co miesiąc') },
+            { value: 'weekly', label: t('Co tydzień') },
+            { value: 'biweekly', label: t('Co 2 tygodnie') },
             { value: 'yearly', label: t('Co rok') },
-          ]}
-        />
-        {yearly > 0 && type === 'expense' ? (
+          ].map((f) => <Chip key={f.value} label={f.label} selected={frequency === f.value} onPress={() => setFrequency(f.value)} />)}
+        </View>
+        {yearly > 0 ? (
           <Text style={[styles.hint, tabular]}>{t('To {amount} w ciągu roku.', { amount: formatCurrency(yearly, { hideZeroDecimals: true }) })}</Text>
         ) : null}
 
@@ -266,8 +244,7 @@ export default function RecurringEditScreen() {
           ))}
         </View>
 
-        {type === 'expense' ? (
-          <View style={styles.optionCard}>
+        <View style={styles.optionCard}>
             <Ionicons name="play-circle-outline" size={22} color={colors.primaryText} />
             <View style={styles.optionText}>
               <Text style={styles.optionTitle}>{t('To subskrypcja')}</Text>
@@ -275,7 +252,6 @@ export default function RecurringEditScreen() {
             </View>
             <Toggle value={isSubscription} onChange={setIsSubscription} label={t('To subskrypcja')} />
           </View>
-        ) : null}
 
         {editId ? (
           <View style={styles.optionCard}>

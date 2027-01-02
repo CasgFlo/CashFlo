@@ -1,5 +1,8 @@
 /** The answers of the first setup, kept on the phone until they are sent, so nothing is typed twice. */
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Horizon, IncomeKind } from './types';
+import { inDays } from './plan';
+import { emptyIncome, IncomeDraft } from '../components/IncomeForm';
 
 export interface DraftBill {
   key: string;
@@ -21,21 +24,34 @@ export interface SetupDraft {
   step: number;
   balance: string;
   overdrawn: boolean;
-  payday: number | null; // day of the month
-  income: string; // how much comes on that day
+  kind: IncomeKind | null;
+  income: IncomeDraft;
+  horizon: Horizon | null;
+  billsMode: 'total' | 'list';
+  billsTotal: string;
   bills: DraftBill[];
   goals: DraftGoal[];
+  saving: 'skip' | 'amount' | 'percent';
   aside: string;
+  percent: string;
 }
 
-const KEY = 'setupDraft';
+const KEY = 'setupDraft2';
 
-export const emptyDraft: SetupDraft = { step: 0, balance: '', overdrawn: false, payday: null, income: '', bills: [], goals: [], aside: '' };
+export const newDraft = (): SetupDraft => ({
+  step: 0, balance: '', overdrawn: false, kind: null, income: emptyIncome(), horizon: { kind: 'date', until: inDays(30) },
+  billsMode: 'list', billsTotal: '', bills: [], goals: [], saving: 'skip', aside: '', percent: '10',
+});
 
 export async function loadDraft(userId: string): Promise<SetupDraft | null> {
   try {
     const saved = JSON.parse((await AsyncStorage.getItem(KEY)) || 'null');
-    return saved?.userId === userId ? { ...emptyDraft, ...saved.draft } : null;
+    if (saved?.userId !== userId) return null;
+    const draft: SetupDraft = { ...newDraft(), ...saved.draft };
+    // A day chosen last week may already be over
+    if (draft.horizon?.kind === 'date' && (draft.horizon.until ?? '') <= inDays(0)) draft.horizon = { kind: 'date', until: inDays(30) };
+    if (draft.income.next && draft.income.next < inDays(0)) draft.income = { ...draft.income, next: null };
+    return draft;
   } catch {
     return null;
   }
@@ -53,10 +69,9 @@ export function nextDate(day: number, includeToday: boolean, now = new Date()): 
   return atDay(today.getFullYear(), today.getMonth() + 1, day);
 }
 
-export const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-
-/** For a bill without a known date: the day before payday, so it is certainly taken off in time. */
-export function safeBillDay(payday: Date, now = new Date()): number {
-  const before = new Date(payday.getFullYear(), payday.getMonth(), payday.getDate() - 1);
-  return (before < now ? now : before).getDate();
+/** For a bill without a known date: the day before the plan ends, so it is certainly taken off in time. */
+export function safeBillDay(end: Date, now = new Date()): number {
+  const before = new Date(end.getFullYear(), end.getMonth(), end.getDate() - 1);
+  const inMonth = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 27);
+  return (before < now ? now : before > inMonth ? inMonth : before).getDate();
 }

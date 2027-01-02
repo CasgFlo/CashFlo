@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -21,8 +21,9 @@ import * as ImagePicker from 'expo-image-picker';
 import { isToday, isYesterday, subDays, format } from 'date-fns';
 import { useTheme, ThemeColors } from '../../contexts/ThemeContext';
 import api from '../../utils/api';
-import { Category, Transaction } from '../../utils/types';
-import { parseAmount, sanitizeAmountInput, apiErrorMessage, parseServerDate, isProLimitError, amountToInput } from '../../utils/format';
+import { Account, Category, Transaction } from '../../utils/types';
+import { isoDay, newOp, withClock } from '../../utils/plan';
+import { parseAmount, sanitizeAmountInput, apiErrorMessage, parseServerDate, isProLimitError, amountToInput, parseDay } from '../../utils/format';
 import { confirmAction, showMessage } from '../../utils/confirm';
 import { promptPro } from '../../utils/pro';
 import { cancelTodaysReminder } from '../../utils/reminders';
@@ -41,7 +42,7 @@ const atNoon = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate(),
 
 export default function AddTransactionScreen() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ id?: string; amount?: string }>();
+  const params = useLocalSearchParams<{ id?: string; amount?: string; type?: string; day?: string; description?: string; repeat?: string }>();
   const editId = typeof params.id === 'string' && params.id ? params.id : null;
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
@@ -54,12 +55,16 @@ export default function AddTransactionScreen() {
 
   // A price checked before the purchase comes filled in; saving it is still up to the person
   const [amount, setAmount] = useState(() => (Number(params.amount) > 0 ? amountToInput(Number(params.amount)).replace(/[.,]00$/, '') : ''));
-  const [type, setType] = useState<TxType>('expense');
+  const [type, setType] = useState<TxType>(params.type === 'income' ? 'income' : 'expense');
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [account, setAccount] = useState<string | null>(null); // null: the main account
+  const [business, setBusiness] = useState(false);
+  const op = useRef(newOp());
   const [category, setCategory] = useState('');
-  const [description, setDescription] = useState('');
-  const [date, setDate] = useState<Date>(new Date());
+  const [description, setDescription] = useState(params.description ?? '');
+  const [date, setDate] = useState<Date>(() => (params.day && params.day !== isoDay(new Date()) ? parseDay(params.day) : new Date()));
   const [showDatePicker, setShowDatePicker] = useState(false);
-  const [isRecurring, setIsRecurring] = useState(false);
+  const [isRecurring, setIsRecurring] = useState(params.repeat === '1');
   // null = not chosen yet: guessed from the name and category (Netflix, Spotify, Rozrywka...)
   const [subscriptionChoice, setSubscriptionChoice] = useState<boolean | null>(null);
   const isSubscription = type === 'expense' && (subscriptionChoice ?? looksLikeSubscription(description, category));
@@ -83,6 +88,7 @@ export default function AddTransactionScreen() {
   useEffect(() => {
     load();
     // For the one-tap suggestions; the form works without them
+    if (!editId) api.get(withClock('/accounts')).then((res) => setAccounts((res.data.accounts as Account[]).filter((a) => a.purpose !== 'excluded'))).catch(() => {});
     if (!editId) api.get('/transactions?limit=100').then((res) => setHistory(res.data)).catch(() => {});
   }, []);
 
@@ -119,8 +125,9 @@ export default function AddTransactionScreen() {
         setDate(parseServerDate(tx.date));
         setReceiptImage(tx.receipt_image || null);
       } else {
-        const firstExpense = cats.find((c) => (c.type || 'expense') === 'expense');
-        if (firstExpense) setCategory(firstExpense.name);
+        const list = cats.filter((c) => (c.type || 'expense') === type);
+        const first = (type === 'income' && list.find((c) => c.name === t('Wypłata'))) || list[0];
+        if (first) setCategory(first.name);
       }
     } catch (e) {
       setError(apiErrorMessage(e, editId ? t('Nie udało się wczytać transakcji.') : t('Nie udało się wczytać kategorii.')));
@@ -206,6 +213,7 @@ export default function AddTransactionScreen() {
           category,
           description: description.trim(),
           date: date.toISOString(),
+          local_day: isoDay(date),
         };
         if (receiptChanged) {
           if (receiptImage) payload.receipt_image = receiptImage;
@@ -213,7 +221,11 @@ export default function AddTransactionScreen() {
         }
         await api.put(`/transactions/${editId}`, payload);
       } else {
-        await api.post('/transactions', {
+        const made = await api.post('/transactions', {
+          local_day: isoDay(date),
+          account_id: account,
+          business: type === 'income' && business,
+          op_id: op.current,
           amount: value,
           type,
           category,
@@ -225,6 +237,10 @@ export default function AddTransactionScreen() {
           receipt_image: receiptImage,
         });
         if (isToday(date)) cancelTodaysReminder();
+        if (type === 'income' && business) {
+          router.replace({ pathname: '/income/divide', params: { id: made.data.id } });
+          return;
+        }
       }
       router.back();
     } catch (e) {
@@ -382,6 +398,16 @@ export default function AddTransactionScreen() {
           <DateTimePicker value={date} mode="date" maximumDate={new Date()} onChange={onPickDate} />
         ) : null}
 
+        {accounts.length > 0 ? (
+          <>
+            <Text style={styles.label}>{type === 'income' ? t('Na które konto?') : t('Z którego konta?')}</Text>
+            <View style={styles.chips}>
+              <Chip label={t('Główne konto')} selected={account === null} onPress={() => setAccount(null)} />
+              {accounts.map((a) => <Chip key={a.id} label={a.name} selected={account === a.id} onPress={() => setAccount(a.id)} />)}
+            </View>
+          </>
+        ) : null}
+
         {/* Description */}
         <Text style={styles.label}>{t('Opis (opcjonalnie)')}</Text>
         <TextInput
@@ -393,6 +419,20 @@ export default function AddTransactionScreen() {
           placeholderTextColor={colors.textLight}
         />
 
+        {!editId && type === 'income' && !isRecurring ? (
+          <View style={[styles.optionCard, styles.optionRow]}>
+            <Ionicons name="briefcase-outline" size={22} color={colors.primaryText} />
+            <View style={styles.optionText}>
+              <Text style={styles.optionTitle}>{t('To wpływ firmowy')}</Text>
+              <Text style={styles.optionSubtitle}>{t('Zaproponujemy podział na podatki i koszty.')}</Text>
+            </View>
+            <Toggle value={business} onChange={setBusiness} label={t('To wpływ firmowy')} />
+          </View>
+        ) : null}
+        {editId && original?.type === 'income' && original.business && !original.divided ? (
+          <Button title={t('Podziel wpływ na rezerwy')} icon="git-compare-outline" variant="secondary" onPress={() => router.replace({ pathname: '/income/divide', params: { id: editId } })} style={{ marginTop: space.lg }} />
+        ) : null}
+
         {/* Recurring (only when adding) */}
         {!editId ? (
           <View style={styles.optionCard}>
@@ -402,7 +442,9 @@ export default function AddTransactionScreen() {
                 <Text style={styles.optionTitle}>{t('Powtarzaj co miesiąc')}</Text>
                 <Text style={styles.optionSubtitle}>
                   {isRecurring
-                    ? t('Kolejne płatności dodamy same, {day}. dnia każdego miesiąca.', { day: date.getDate() })
+                    ? type === 'income'
+                    ? t('Każdego miesiąca {day}. dnia zapytamy, czy wpłynęło.', { day: date.getDate() })
+                    : t('Kolejne płatności dodamy same, {day}. dnia każdego miesiąca.', { day: date.getDate() })
                     : t('Np. czynsz, abonament, pensja')}
                 </Text>
               </View>

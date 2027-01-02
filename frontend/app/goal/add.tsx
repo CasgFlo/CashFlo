@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, TextInput, TouchableOpacity, ScrollView, KeyboardAvoidingView, Platform, Modal } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -7,10 +7,12 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { format } from 'date-fns';
 import { useTheme, ThemeColors } from '../../contexts/ThemeContext';
 import api from '../../utils/api';
-import { amountToInput, parseAmount, sanitizeAmountInput, apiErrorMessage } from '../../utils/format';
-import { ScreenHeader, Button, SegmentedControl, space, radius, tabular } from '../../components/ui';
+import { amountToInput, parseAmount, sanitizeAmountInput, apiErrorMessage, parseServerDate } from '../../utils/format';
+import { ScreenHeader, Button, Chip, SegmentedControl, space, radius, tabular } from '../../components/ui';
 import { t, dateLocale, currencySymbol } from '../../utils/i18n';
 import { proRoute } from '../../utils/events';
+import { goalKinds } from '../../utils/money';
+import { Goal, GoalKind } from '../../utils/types';
 
 const atNoon = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12, 0, 0);
 
@@ -23,13 +25,28 @@ export default function AddGoalScreen() {
   const [error, setError] = useState<string | null>(null);
   const [limitReached, setLimitReached] = useState(false);
   // Filled in when an example was tapped on the goals screen
-  const example = useLocalSearchParams<{ name?: string; target?: string }>();
+  const example = useLocalSearchParams<{ id?: string; name?: string; target?: string }>();
   const [name, setName] = useState(example.name ?? '');
   const [targetAmount, setTargetAmount] = useState(Number(example.target) > 0 ? amountToInput(Number(example.target)).replace(/[.,]00$/, '') : '');
   const [currentAmount, setCurrentAmount] = useState('');
   const [place, setPlace] = useState<'here' | 'elsewhere'>('here');
   const [deadline, setDeadline] = useState<Date | null>(null);
   const [showDatePicker, setShowDatePicker] = useState(false);
+
+  const [kind, setKind] = useState<GoalKind>(() => goalKinds().find((k) => k.name === example.name)?.key ?? 'other');
+  const id = example.id;
+
+  useEffect(() => {
+    if (!id) return;
+    api.get('/goals').then((res) => {
+      const g = (res.data as Goal[]).find((x) => x.id === id);
+      if (!g) return;
+      setName(g.name);
+      setTargetAmount(amountToInput(g.target_amount).replace(/[.,]00$/, ''));
+      setDeadline(g.deadline ? parseServerDate(g.deadline) : null);
+      setKind(g.kind ?? 'other');
+    }).catch((e) => setError(apiErrorMessage(e, t('Nie udało się wczytać danych.'))));
+  }, [id]);
 
   const handleSubmit = async () => {
     setError(null);
@@ -50,7 +67,9 @@ export default function AddGoalScreen() {
 
     setSaving(true);
     try {
-      await api.post('/goals', {
+      if (id) await api.put(`/goals/${id}`, { name: name.trim(), target_amount: target, kind, deadline: deadline ? deadline.toISOString() : undefined });
+      else await api.post('/goals', {
+        kind,
         name: name.trim(),
         target_amount: target,
         current_amount: current,
@@ -74,9 +93,25 @@ export default function AddGoalScreen() {
   return (
     <KeyboardAvoidingView style={[styles.screen, { paddingTop: insets.top }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.xl }]} keyboardShouldPersistTaps="handled">
-        <ScreenHeader title={t('Nowy cel')} icon="close" onBack={() => router.back()} />
+        <ScreenHeader title={id ? t('Edytuj cel') : t('Nowy cel')} icon="close" onBack={() => router.back()} />
 
         <Text style={styles.label}>{t('Na co odkładasz?')}</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+          {goalKinds().map((k) => (
+            <Chip
+              key={k.key}
+              label={k.name}
+              icon={k.icon}
+              selected={kind === k.key}
+              onPress={() => {
+                // The name follows the kind until it is typed by hand
+                if (!name.trim() || goalKinds().some((x) => x.name === name)) setName(k.key === 'other' ? '' : k.name);
+                setKind(k.key);
+                setError(null);
+              }}
+            />
+          ))}
+        </View>
         <TextInput
           style={styles.textInput}
           placeholder={t('np. Wakacje, poduszka finansowa, laptop')}
@@ -86,7 +121,7 @@ export default function AddGoalScreen() {
             setError(null);
           }}
           maxLength={60}
-          autoFocus={!example.name}
+          autoFocus={!example.name && !id}
           placeholderTextColor={colors.textLight}
         />
 
@@ -106,6 +141,8 @@ export default function AddGoalScreen() {
           <Text style={styles.currency}>{currencySymbol()}</Text>
         </View>
 
+        {id ? null : (
+          <>
         <Text style={styles.label}>{t('Ile już masz? (opcjonalnie)')}</Text>
         <View style={styles.amountBox}>
           <TextInput
@@ -131,6 +168,8 @@ export default function AddGoalScreen() {
         <Text style={styles.placeHint}>
           {place === 'here' ? t('Odejmiemy je od kwoty, którą możesz wydać.') : t('Np. konto oszczędnościowe lub gotówka. Nie liczymy ich w stanie konta.')}
         </Text>
+          </>
+        )}
 
         {Platform.OS !== 'web' ? (
           <>
@@ -156,7 +195,7 @@ export default function AddGoalScreen() {
           <Button title={t('Zobacz Cashflo Pro')} variant="secondary" icon="star" onPress={() => router.push(proRoute('goals'))} style={{ marginTop: space.md }} />
         ) : null}
 
-        <Button title={t('Utwórz cel')} onPress={handleSubmit} loading={saving} style={{ marginTop: space.xl }} />
+        <Button title={id ? t('Zapisz') : t('Utwórz cel')} onPress={handleSubmit} loading={saving} style={{ marginTop: space.xl }} />
       </ScrollView>
 
       {Platform.OS === 'ios' ? (

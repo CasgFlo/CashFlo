@@ -512,7 +512,8 @@ async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(s
     token = credentials.credentials
     payload = verify_token(token)
     user_id = payload.get("user_id")
-    if not user_id or not ObjectId.is_valid(user_id):
+    # A token made for one thing (the export link, seen in browser history) is not a sign-in
+    if not user_id or not ObjectId.is_valid(user_id) or payload.get("purpose"):
         raise HTTPException(status_code=401, detail="Invalid token")
 
     user = await db.users.find_one({"_id": ObjectId(user_id)})

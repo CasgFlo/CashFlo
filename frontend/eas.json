@@ -14,6 +14,13 @@
         "EXPO_PUBLIC_BACKEND_URL": "https://api-production-affb.up.railway.app"
       }
     },
+    "test": {
+      "extends": "preview",
+      "env": {
+        "EXPO_PUBLIC_BACKEND_URL": "https://api-test-test-7580e025.up.railway.app",
+        "EXPO_PUBLIC_STORE": "play"
+      }
+    },
     "production": {
       "env": {
         "EXPO_PUBLIC_BACKEND_URL": "https://api-production-affb.up.railway.app",

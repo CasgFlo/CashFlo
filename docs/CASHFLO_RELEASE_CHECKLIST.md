@@ -52,5 +52,5 @@ Dlatego przed wycofaniem zrób kopię, a samo wycofanie wykonaj w ciągu pierwsz
 - [x] Regulamin i polityka prywatności: Dawid Trzeciak, Mrowla 64a, 36-054 Mrowla, kontakt@cashflo.cash (aplikacja i strona na tej gałęzi).
 - [ ] Sprawdzić, że skrzynka kontakt@cashflo.cash odbiera wiadomości.
 - [x] Zmiany z `main` (poprawki bezpieczeństwa serwera i nowa strona) połączone z tą gałęzią.
-- [ ] Serwer testowy: na Railway jest pusty projekt „CashFlo test”. Serwer i baza czekają na zgodę na koszt.
-- [ ] Wersja testowa na Androida z adresem serwera testowego (osobny profil w `eas.json`).
+- [x] Serwer testowy: projekt „CashFlo test” na Railway, adres https://api-test-test-7580e025.up.railway.app, osobna pusta baza, gałąź `odswiezenie`. Koszt ok. 3–5 USD miesięcznie. Usunąć po testach.
+- [ ] Wersja testowa na Androida z adresem serwera testowego (profil `test` w `eas.json`).

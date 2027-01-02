@@ -47,7 +47,7 @@ export function MoneyMap({ plan }: { plan: SpendingPlan }) {
         <MoneyBar segments={plan.segments} />
         <View style={styles.cols}>
           {rows.map((r, i) => (
-            <View key={r.label} style={{ flex: 1 }}>
+            <View key={r.label} style={{ flexShrink: 1 }}>
               <Text style={[styles.label, { color: colors.textSecondary }]} numberOfLines={1}>{r.label}</Text>
               <Text style={[styles.value, tabular, { color: i === 2 ? colors.primaryText : colors.text }]} numberOfLines={1} adjustsFontSizeToFit>{rounded(r.value)}</Text>
             </View>
@@ -62,7 +62,7 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   title: { fontSize: 15, fontWeight: '700' },
   bar: { flexDirection: 'row', overflow: 'hidden', gap: 2, marginTop: space.md },
-  cols: { flexDirection: 'row', gap: space.md, marginTop: space.md },
+  cols: { flexDirection: 'row', justifyContent: 'space-between', gap: space.md, marginTop: space.md },
   label: { fontSize: 12 },
   value: { fontSize: 17, fontWeight: '800', marginTop: 2 },
 });

@@ -2,15 +2,21 @@
 
 Every test makes its own user. Days are moved by changing stored dates, never the clock of the server.
 """
+import os
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta
 
 
-import insights
-import server
-import spending
-from test_api import client, make_user, noon  # noqa: F401
+import pytest
+
+if not os.environ.get("MONGO_URL"):
+    pytest.skip("MONGO_URL not set", allow_module_level=True)
+
+import insights  # noqa: E402
+import server  # noqa: E402
+import spending  # noqa: E402
+from test_api import make_user, noon  # noqa: E402
 
 TODAY = lambda: datetime.utcnow().date()  # noqa: E731
 op = lambda: uuid.uuid4().hex  # noqa: E731

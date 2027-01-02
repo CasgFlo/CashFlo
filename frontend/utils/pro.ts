@@ -28,7 +28,7 @@ export interface ProFeature {
 export const proFeatures = (): ProFeature[] => [
   { icon: 'compass', title: t('Prywatny asystent'), free: t('1 krok, 5 pytań dziennie'), pro: t('Bez limitu') },
   { icon: 'calculator', title: t('„Czy mogę to kupić?”'), free: '–', pro: t('Tak') },
-  { icon: 'leaf', title: t('Podział nadwyżek'), free: t('Ręcznie'), pro: t('Automatycznie') },
+  { icon: 'leaf', title: t('Podział nadwyżek'), free: t('Ręcznie'), pro: t('Samo') },
   { icon: 'briefcase', title: t('Rezerwy na podatki i koszty'), free: t('Ręcznie'), pro: t('Procent wpływu') },
   {
     icon: 'cloud-upload',

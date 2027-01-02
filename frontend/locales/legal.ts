@@ -16,14 +16,15 @@ const CONTACT = 'cashflo2026@gmail.com';
 
 const privacyPl: LegalDocument = {
   title: 'Polityka prywatności',
-  updated: 'Ostatnia aktualizacja: 1 stycznia 2027 · Pełna wersja: cashflo.cash/prywatnosc',
+  updated: 'Ostatnia aktualizacja: 2 stycznia 2027 · Pełna wersja: cashflo.cash/prywatnosc',
   blocks: [
     { p: 'Ochrona Twoich danych jest dla nas ważna. Ta polityka wyjaśnia, jakie dane zbieramy, do czego ich używamy i jakie masz prawa.' },
     { h: '1. Administrator danych' },
     { p: `Administratorem danych jest Dawid Trzeciak, twórca aplikacji Cashflo. Kontakt: ${CONTACT}.` },
     { h: '2. Jakie dane zbieramy' },
     { li: '**Konto:** adres e-mail, imię lub nazwa, jednokierunkowy skrót hasła, wybrany język i waluta.' },
-    { li: '**Dane wpisywane w aplikacji:** transakcje, kategorie, budżety, cele, stałe płatności, podany stan konta i dzień wypłaty, zdjęcia paragonów dodane do transakcji oraz odpowiedzi na pytania o wydatki. Podajesz je dobrowolnie; bez adresu e-mail i hasła nie założysz konta.' },
+    { li: '**Dane wpisywane w aplikacji:** transakcje, kategorie, budżety, cele, stałe płatności i źródła dochodu, stan kont, przelewy między nimi, rezerwy, dzień wypłaty i wyniki dni w planie, zdjęcia paragonów dodane do transakcji oraz odpowiedzi na pytania o wydatki. Podajesz je dobrowolnie; bez adresu e-mail i hasła nie założysz konta.' },
+    { li: '**Strefa czasowa telefonu:** potrzebna, aby wydatek trafił do właściwego dnia. Nie sprawdzamy lokalizacji.' },
     { li: '**Pytania do asystenta:** odpowiedź liczy nasz serwer z Twoich wpisów. Treści pytań nie zapisujemy i nie wysyłamy do zewnętrznej AI. Zapamiętujemy tylko liczbę pytań w danym dniu i podpowiedzi odłożone na później.' },
     { li: '**Pliki do importu:** historia rachunku lub arkusz, który sam wgrywasz. Odczytujemy datę, kwotę, opis i kategorię. Podgląd wygasa po 2 godzinach. Dane tymczasowe usuwamy po imporcie lub automatycznie po wygaśnięciu podglądu.' },
     { li: '**Dane techniczne:** daty logowań i adres IP (bezpieczeństwo konta i statystyki powrotów do aplikacji).' },
@@ -75,14 +76,15 @@ const privacyPl: LegalDocument = {
 
 const privacyEn: LegalDocument = {
   title: 'Privacy policy',
-  updated: 'Last updated: 1 January 2027 · Full version: cashflo.cash/privacy',
+  updated: 'Last updated: 2 January 2027 · Full version: cashflo.cash/privacy',
   blocks: [
     { p: 'We care about your data. This policy explains what we collect, what we use it for and what your rights are.' },
     { h: '1. Who is responsible' },
     { p: `The controller of your data is Dawid Trzeciak, the creator of Cashflo (Poland). Contact: ${CONTACT}.` },
     { h: '2. What we collect' },
     { li: '**Account:** e-mail address, name, password hash, chosen language and currency.' },
-    { li: '**What you enter in the app:** transactions, categories, budgets, goals, regular payments, the account balance and payday you give, receipt photos added to transactions and your answers to questions about spending. Giving them is voluntary; without an e-mail address and password you can\'t open an account.' },
+    { li: '**What you enter in the app:** transactions, categories, budgets, goals, regular payments and sources of income, account balances, transfers between them, reserves, your payday and the results of days in the plan, receipt photos added to transactions and your answers to questions about spending. Giving them is voluntary; without an e-mail address and password you can\'t open an account.' },
+    { li: '**The time zone of your phone:** needed so that an expense lands on the right day. We don\'t check your location.' },
     { li: '**Questions to the assistant:** our server works out the answer from your entries. We don\'t store your questions or send them to an outside AI. We only remember how many you asked that day and which tips you put off.' },
     { li: '**Files you import:** a bank statement or spreadsheet you upload. We read the date, amount, description and category. The preview expires after 2 hours. We delete temporary data after import or automatically after expiry.' },
     { li: '**Technical data:** sign-in dates and IP address (account security and usage statistics).' },
@@ -134,7 +136,7 @@ const privacyEn: LegalDocument = {
 
 const termsPl: LegalDocument = {
   title: 'Regulamin',
-  updated: 'Ostatnia aktualizacja: 1 stycznia 2027',
+  updated: 'Ostatnia aktualizacja: 2 stycznia 2027',
   blocks: [
     { h: '1. Postanowienia ogólne' },
     { p: `Regulamin określa zasady korzystania z aplikacji Cashflo (dalej „Aplikacja”), którą udostępnia Dawid Trzeciak, kontakt: ${CONTACT} (dalej „Usługodawca”).` },
@@ -185,7 +187,7 @@ const termsPl: LegalDocument = {
 
 const termsEn: LegalDocument = {
   title: 'Terms of service',
-  updated: 'Last updated: 1 January 2027',
+  updated: 'Last updated: 2 January 2027',
   blocks: [
     { h: '1. General' },
     { p: `These terms govern the use of the Cashflo app (the “App”), provided by Dawid Trzeciak, Poland, contact: ${CONTACT} (the “Provider”).` },

@@ -73,6 +73,7 @@ export default function MonthlyReportScreen() {
     setPeriod({ year, month });
   };
 
+  const [allInsights, setAllInsights] = useState(false);
   const openPro = () => router.push(proRoute('report'));
   const r = report;
 
@@ -157,9 +158,10 @@ export default function MonthlyReportScreen() {
                   <Ionicons name="bulb" size={18} color={colors.warning} />
                   <Text style={styles.cardTitle}>{t('Najważniejsze wnioski')}</Text>
                 </View>
-                {r.insights.map((i, index) => (
+                {(allInsights ? r.insights : r.insights.slice(0, 3)).map((i, index) => (
                   <InsightRow key={index} icon={i.icon} text={maskAmounts(i.text)} tone={i.tone} divider={index > 0} />
                 ))}
+                {!allInsights && r.insights.length > 3 ? <Button title={t('Pokaż wszystkie wnioski')} variant="ghost" onPress={() => setAllInsights(true)} /> : null}
               </Card>
             ) : null}
 

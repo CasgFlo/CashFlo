@@ -1,12 +1,16 @@
 """What the assistant notices by itself, and its newer questions."""
-from datetime import date, datetime, timedelta
+import os
+from datetime import date, datetime
 
 import pytest
 
-import advisor
-import watch
-from test_money_system import client, bill, db, income, iso, make_user, next_day, op, plan, setup, spend, user_id  # noqa: F401
-import server
+if not os.environ.get("MONGO_URL"):
+    pytest.skip("MONGO_URL not set", allow_module_level=True)
+
+import advisor  # noqa: E402
+import watch  # noqa: E402
+from test_money_system import bill, db, income, iso, make_user, next_day, op, plan, setup, spend, user_id  # noqa: E402, F401
+import server  # noqa: E402
 
 TODAY = date(2027, 3, 18)
 
@@ -82,7 +86,7 @@ def test_losing_income_and_days_ask_for_what_is_missing():
     assert advisor.answer("Ile udało mi się odłożyć?", facts([]))["title"].startswith("Nie ma jeszcze")
 
 
-def test_warnings_are_free_and_ordered(client):  # noqa: F811
+def test_warnings_are_free_and_ordered(client):
     h = make_user(client)
     bill(client, h, 100, days=2)
     setup(client, h, 2000, days=12)
@@ -95,12 +99,16 @@ def test_warnings_are_free_and_ordered(client):  # noqa: F811
     assert client.get("/api/reports/monthly", headers=h).json()["money"] is None
 
 
-def test_monthly_report_keeps_cash_flow_and_savings_apart(client):  # noqa: F811
+def test_monthly_report_keeps_cash_flow_and_savings_apart(client):
     h = make_user(client, pro=True)
     gid = client.post("/api/goals", headers=h, json={"name": "Poduszka", "kind": "cushion", "target_amount": 3000, "on_account": True}).json()["id"]
     setup(client, h, 3000, days=12)
     client.put(f"/api/goals/{gid}", headers=h, json={"current_amount": 200})
     spend(client, h, 60)
+    # The rent was typed in by hand and is also a regular payment: counted once, as fixed
+    bill(client, h, 1800, days=20, name="Czynsz")
+    spend(client, h, 1800, description="czynsz")
     money = client.get("/api/reports/monthly", headers=h).json()["money"]
-    assert (money["variable"], money["fixed"], money["put_aside"], money["against_plan"]) == (60, 0, 200, None)
+    assert (money["variable"], money["fixed"], money["put_aside"], money["against_plan"]) == (60, 1800, 200, None)
+    assert (money["next_month"]["bills"], money["next_month"]["other"]) == (1800, 60)
     assert money["cushion"] == {"amount": 200, "target": 3000} and money["held_now"] == 200

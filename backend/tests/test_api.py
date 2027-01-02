@@ -13,21 +13,9 @@ import pytest
 if not os.environ.get("MONGO_URL"):
     pytest.skip("MONGO_URL not set", allow_module_level=True)
 
-os.environ["DB_NAME"] = f"cashflo_test_{uuid.uuid4().hex[:8]}"
-os.environ.setdefault("JWT_SECRET_KEY", "test-secret-key")
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from fastapi.testclient import TestClient  # noqa: E402
-
 import server  # noqa: E402
-
-
-@pytest.fixture(scope="module")
-def client():
-    with TestClient(server.app) as c:
-        yield c
-        c.portal.call(server.client.drop_database, os.environ["DB_NAME"])
-
 
 def make_user(client, pro=False):
     email = f"test-{uuid.uuid4().hex[:8]}@example.com"

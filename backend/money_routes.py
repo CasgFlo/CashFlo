@@ -21,6 +21,7 @@ import insights
 import localization
 import server as app
 import spending
+from importer import fold
 from planner import cents
 
 Money = Field(gt=0, lt=100_000_000)
@@ -1011,7 +1012,10 @@ async def month_extras(user: dict, offset: int, year: int, month: int, rows: Lis
     facts = await app.money_facts(user, offset)
     plan = app.calculate(facts)
     spent = [t for t in rows if t["type"] == "expense"]
-    fixed = sum(cents(t["amount"]) for t in spent if t.get("recurring_id"))
+    regular = [r for r in facts["recurring"] if r.get("type", "expense") == "expense"]
+    # A bill typed in or imported by hand is the same bill as the one in regular payments
+    names = {fold(r.get("name") or "").strip() for r in regular} - {""}
+    fixed = sum(cents(t["amount"]) for t in spent if t.get("recurring_id") or fold(t.get("description") or "").strip() in names)
     ops = await app.db.reserve_ops.find({
         "user_id": uid(user), "at": {"$gte": start, "$lt": end}, "$or": [{"target": {"$regex": "^goal:"}}, {"kind": "surplus"}],
     }).to_list(None)
@@ -1019,7 +1023,6 @@ async def month_extras(user: dict, offset: int, year: int, month: int, rows: Lis
     moved = sum(cents(t["amount"]) * ((t["to"] in savings_accounts) - (t["from"] in savings_accounts)) for t in facts["transfers"] if start <= t["at"] < end)
     days = await app.db.days.find({"user_id": uid(user), "status": "confirmed", "day": {"$gte": start.date().isoformat(), "$lt": end.date().isoformat()}}).to_list(None)
     cushion = [g for g in facts["goals"] if spending.is_cushion(g)]
-    regular = [r for r in facts["recurring"] if r.get("type", "expense") == "expense"]
     other = sum(cents(t["amount"]) for t in spent) - fixed
     return {
         "fixed": fixed / 100, "variable": other / 100,

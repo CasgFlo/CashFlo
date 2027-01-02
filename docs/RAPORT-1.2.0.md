@@ -1,5 +1,7 @@
 # Raport z wersji 1.2.0 (1 stycznia 2027)
 
+> Raport sprzed ostatniego etapu. Aktualny stan: [CASHFLO_IMPLEMENTATION_STATUS.md](CASHFLO_IMPLEMENTATION_STATUS.md).
+
 Gałąź `odswiezenie`. Nic nie jest połączone z `main`, wdrożone ani opublikowane.
 
 ## 1. Co było gotowe

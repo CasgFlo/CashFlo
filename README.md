@@ -1,6 +1,6 @@
 # Cashflo
 
-[Android 1.1.1 — plan testów w Polsce, ceny i instrukcja wydania](docs/BETA-PL.md)
+**Dokumentacja:** [stan prac](docs/CASHFLO_IMPLEMENTATION_STATUS.md) · [jak liczymy pieniądze](docs/CASHFLO_FINANCIAL_LOGIC.md) · [dochody](docs/CASHFLO_INCOME_SYSTEM.md) · [nadwyżki](docs/CASHFLO_SURPLUS_SYSTEM.md) · [testy](docs/CASHFLO_TEST_REPORT.md) · [lista przed publikacją](docs/CASHFLO_RELEASE_CHECKLIST.md)
 
 Aplikacja mobilna do śledzenia wydatków, budżetu i celów oszczędnościowych.
 
@@ -34,6 +34,9 @@ npx expo start
 | Funkcja | Darmowy | Pro |
 | --- | --- | --- |
 | Kwota na dziś i ostrzeżenie przed brakiem pieniędzy | tak | tak |
+| Dochody regularne i nieregularne, kilka kont, aktualizacja salda | tak | tak |
+| Zamykanie dnia i odkładanie nadwyżki | ręcznie | automatycznie |
+| Rezerwy na podatki i koszty | ręcznie, stała kwota | także procent wpływu |
 | Asystent: kolejne kroki i pytania o własne finanse | 1 krok, 5 pytań dziennie | bez limitu |
 | Symulacja zakupu, powód wzrostu wydatków w tygodniu | – | tak |
 | Import historii z banku (CSV) i arkuszy Excel (.xlsx) | 1 import (podgląd zawsze) | bez limitu |
@@ -47,7 +50,8 @@ Limity są sprawdzane na serwerze (`FREE_*` w `backend/server.py`).
 
 - **Asystent** (`backend/advisor.py`): `GET /api/advisor`, `POST /api/advisor/ask` i `/dismiss`. Stałe reguły liczone na wpisach
   użytkownika, bez zewnętrznej AI i bez porad inwestycyjnych. Treść pytań nie jest zapisywana.
-- **Pierwsza konfiguracja** (`frontend/app/setup.tsx`): stan konta, wypłata, rachunki, oszczędności i wynik na dzień.
+- **Pierwsza konfiguracja** (`frontend/app/setup.tsx`): saldo, rodzaj dochodów, wypłata albo liczba dni, rachunki, oszczędności i wynik na dzień.
+- **Pieniądze** (`backend/spending.py`, `backend/money_routes.py`): plan, konta, przelewy, rezerwy, dochody, zamykanie dnia i symulacja.
 - **Statystyki użycia** (`backend/events.py`, `POST /api/events`, `GET /api/admin/metrics`): nazwa kroku i data, bez kwot i treści.
   Tylko w naszej bazie, do wyłączenia w Więcej. Wyniki: Panel administratora.
 - **Podsumowanie 10 dni Pro** (`GET /api/trial`): liczby z prawdziwej aktywności i jedna wskazówka naraz.
@@ -55,8 +59,8 @@ Limity są sprawdzane na serwerze (`FREE_*` w `backend/server.py`).
 - **Import** (`backend/importer.py`): rozpoznaje kolumny po nagłówkach (mBank, ING, PKO BP, Pekao, Millennium,
   Revolut i własne arkusze), a bez nagłówków po zawartości. Kategorie dobiera z nazw sklepów, duplikaty
   pomija. Podgląd wygasa po 2 godzinach, a usuwanie przebiega asynchronicznie (`import_sessions`, indeks TTL). Import można cofnąć.
-- **Stałe płatności** (`recurring_payments`): należne płatności dodają się jako transakcje przy każdym
-  pobraniu danych przez aplikację (bez zadań w tle). Wykrywanie subskrypcji: `backend/insights.py`.
+- **Stałe płatności** (`recurring_payments`): należne rachunki dodają się jako transakcje przy każdym
+  pobraniu danych przez aplikację (bez zadań w tle). O wypłatę nowa wersja aplikacji zawsze pyta. Wykrywanie subskrypcji: `backend/insights.py`.
 - **Podsumowanie miesiąca**: `GET /api/reports/monthly?year=&month=`, teksty w `backend/insights.py`.
 - **Eksport**: `POST /api/export/link` daje link ważny 10 minut, telefon pobiera plik w przeglądarce.
 
@@ -68,7 +72,7 @@ pip install -r requirements-dev.txt
 MONGO_URL=mongodb://localhost:27017 JWT_SECRET_KEY=test python -m pytest tests
 ```
 
-Testy API (`tests/test_api.py`) potrzebują MongoDB i bez `MONGO_URL` są pomijane.
+Testy API (`test_api.py`, `test_money_system.py`, `test_watch.py`) potrzebują MongoDB i bez `MONGO_URL` są pomijane.
 
 Na GitHubie przy każdym pushu (`.github/workflows/ci.yml`): testy serwera z prawdziwą bazą,
 kontrola typów aplikacji i zbudowanie paczki na Androida. Gdy zmienia się `package.json`, bot sam

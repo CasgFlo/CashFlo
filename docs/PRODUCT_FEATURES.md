@@ -1,6 +1,6 @@
 # Cashflo: funkcje, limity i trial
 
-Źródło informacji dla marketingu i strony. Stan: wersja 1.2.0, gałąź `odswiezenie`, 1 stycznia 2027.
+Źródło informacji dla marketingu i strony. Stan: wersja 1.2.0, gałąź `odswiezenie`, 2 stycznia 2027.
 
 **Statusy**
 
@@ -14,14 +14,23 @@
 | Funkcja | Darmowy | Pro | Status |
 |---|---|---|---|
 | Kwota na dziś: stan konta minus rachunki i oszczędności, podzielony na dni do wypłaty | tak | tak | Gotowe |
-| Pierwsza konfiguracja w 4 krokach (ostatni opcjonalny) | tak | tak | Gotowe |
+| Pierwsza konfiguracja w 6 krokach, ok. minuty | tak | tak | Gotowe |
 | Ostrzeżenie, że w tym tempie zabraknie pieniędzy | tak | tak | Gotowe |
+| Plan bez stałej wypłaty: do wybranego dnia albo stały zapas na kilka dni | tak | tak | Gotowe |
+| Kilka źródeł dochodu, potwierdzanie wypłaty | tak | tak | Gotowe |
+| „Moje pieniądze”: na co jest każda część salda i rozpisany rachunek | tak | tak | Gotowe |
+| Kilka kont i przelewy między nimi (zapis, nie przesyłanie pieniędzy) | tak | tak | Gotowe |
+| Aktualizacja salda z powodem różnicy i historią | tak | tak | Gotowe |
+| Zamykanie dnia i odkładanie nadwyżki | ręcznie | automatycznie, własne proporcje | Gotowe |
+| Rezerwy na podatki i koszty (bez obliczania podatków) | ręcznie, stała kwota | także procent wpływu | Gotowe |
+| Postępy i osiągnięcia | 14 dni historii | cała historia | Gotowe |
+| Raport tygodniowy | tak | tak | Gotowe |
 | Dodawanie transakcji ręcznie, zdjęcie paragonu | bez limitu | bez limitu | Gotowe; aparat do testu na telefonie |
 | Budżet miesięczny | tak | tak | Gotowe |
 | Limity dla kategorii | nie | tak | Gotowe |
 | „Czy mogę to kupić?”: kwota dzienna, budżet i oszczędności przed i po zakupie | nie | tak | Gotowe |
 | Asystent: pytania o własne finanse | 5 dziennie | bez limitu | Gotowe |
-| Asystent: kolejne kroki | 1 | wszystkie | Gotowe |
+| Asystent: kolejne kroki | ostrzeżenia o pieniądzach i 1 rada | wszystkie | Gotowe |
 | Import z banku (CSV) i Excela | 1 plik | bez limitu | Gotowe; wybór pliku do testu na telefonie |
 | Stałe płatności i subskrypcje | 3 aktywne | bez limitu | Gotowe |
 | Podsumowanie miesiąca | sumy, kategorie, 1 wniosek | porównania, wszystkie wnioski, porada | Gotowe |
@@ -32,10 +41,10 @@
 | Własne kategorie | 3 | bez limitu | Gotowe |
 | Eksport do Excela | nie | tak | Gotowe |
 | Wieczorne przypomnienie o wybranej godzinie | tak | tak | Do testu na telefonie |
-| Przypomnienie dzień przed rachunkiem | tak | tak | Do testu na telefonie |
+| Przypomnienia: rachunek, wypłata, zamknięcie dnia, saldo, podsumowania, ryzyko braku pieniędzy | tak | tak | Do testu na telefonie |
 | Blokada odciskiem palca, twarzą lub PIN-em | tak | tak | Do testu na telefonie |
 | Ukrywanie kwot, ciemny motyw | tak | tak | Gotowe |
-| Język polski i angielski, 12 walut (bez przeliczania) | tak | tak | Gotowe |
+| Język polski i angielski, 12 walut (bez przeliczania, do wyboru przed pierwszą transakcją) | tak | tak | Gotowe |
 | Zakup Pro w Google Play | – | – | Wymaga konfiguracji |
 | Zakup Pro w App Store | – | – | Wymaga konfiguracji |
 | Zakup Pro przez Stripe (wersja przeglądarkowa) | – | – | Wymaga konfiguracji |

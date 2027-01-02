@@ -6,17 +6,24 @@ Przed testem: serwer w wersji 1.2.0. Android: kompilacja `preview` (plik APK). i
 
 - [ ] Rejestracja → konfiguracja otwiera się sama.
 - [ ] Klawiatura liczbowa nie zasłania pola ani przycisku „Dalej”.
-- [ ] Stan konta 2000, wypłata za 12 dni, rachunki 500 i 48, oszczędności 300 → **96 zł dziennie przez 12 dni**.
+- [ ] Saldo 2640, wypłata 5000 za 12 dni, rachunki 1188, oszczędności 300 → **96 zł dziennie przez 12 dni**.
 - [ ] Od pierwszego kroku do wyniku poniżej 60 sekund.
 - [ ] „Później” w połowie, zamknięcie aplikacji i powrót → nic nie trzeba wpisywać drugi raz.
 - [ ] Przycisk wstecz na Androidzie cofa o krok.
 - [ ] Konto „na minusie” → aplikacja mówi, ile brakuje.
 
-## 2. Zakup
+- [ ] Nieregularne dochody, saldo 3000, 30 dni → **100 zł dziennie**, bez pytania o wypłatę.
 
-- [ ] „Czy mogę to kupić?” z ceną 499 → **54,42 zł dziennie**, różnica 41,58 zł.
-- [ ] Bez zapisania nic nie pojawia się w Historii.
-- [ ] „Kupione? Zapisz wydatek” → formularz z kwotą, zapis dopiero po przycisku.
+## 2. Pieniądze, dzień i zakup
+
+- [ ] Wydatek 60 → „36 zł” i „Wydano 60 zł z 96 zł”.
+- [ ] „Moje pieniądze”: każda część paska otwiera szczegóły. Cienkie części da się trafić palcem.
+- [ ] Zakończ dzień → gratulacje i 36 zł → „Podziel pół na pół” → od jutra **97,63 zł**. Cofnięcie przywraca 36 zł.
+- [ ] Zamknięcie dnia na dwóch telefonach naraz → jedna odłożona kwota.
+- [ ] „Zaktualizuj saldo” z inną kwotą → pytanie o powód, wpis w historii zmian.
+- [ ] Gotówka jako drugie konto, przelew między kontami → suma bez zmian, brak wydatku.
+- [ ] Dzień wypłaty: pytanie, „inna kwota”, „zmień termin”. Saldo rośnie dopiero po potwierdzeniu.
+- [ ] „Czy mogę to kupić?” z ceną 499 (przed zamknięciem dnia, bez wydatków) → **54,41 zł dziennie**. Bez potwierdzenia nic nie pojawia się w Historii.
 
 ## 3. Przypomnienia
 
@@ -28,7 +35,9 @@ Przed testem: serwer w wersji 1.2.0. Android: kompilacja `preview` (plik APK). i
 - [ ] Zmień strefę czasową, otwórz aplikację → godzina według nowej strefy. Bez otwarcia aplikacji zostaje stara.
 - [ ] Wyłącz → nic nie przychodzi.
 - [ ] Wyloguj się, zaloguj na inne konto → brak przypomnień poprzedniej osoby.
-- [ ] Przypomnienie o rachunku nie pokazuje kwoty na ekranie blokady.
+- [ ] W trybie prywatnym żadne przypomnienie nie pokazuje kwoty na ekranie blokady.
+- [ ] Dotknięcie przypomnienia otwiera właściwy ekran, także gdy aplikacja była zamknięta.
+- [ ] „Dopisz wydatki” i „Zamknij dzień” włączone razem → jedno powiadomienie wieczorem.
 - [ ] Android z oszczędzaniem baterii (Xiaomi, Samsung): czy powiadomienie przychodzi na czas.
 
 ## 4. Trial i Pro

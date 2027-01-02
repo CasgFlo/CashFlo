@@ -9,7 +9,7 @@ Co jest gotowe w kodzie, a co trzeba kliknąć w panelach. Kolejność ma znacze
 ## Gotowe w kodzie (grudzień 2026)
 
 - Aplikacja po polsku i angielsku. Język wybiera się sam z ustawień telefonu, można go zmienić w Więcej → Język.
-- Waluta konta (PLN, EUR, USD, GBP, CHF, CZK, SEK, NOK, DKK, CAD, AUD, UAH) w Więcej → Waluta. Zmienia tylko wyświetlanie, kwot nie przelicza.
+- Waluta konta (PLN, EUR, USD, GBP, CHF, CZK, SEK, NOK, DKK, CAD, AUD, UAH) w Więcej → Waluta. Kwot nie przelicza, więc po pierwszej transakcji jest zablokowana.
 - Nowe konta po angielsku dostają angielskie kategorie, podsumowania, pytania, eksport do Excela i e-mail z kodem.
 - Pytania o wydatki i licznik „Zaoszczędzone dzięki Cashflo”.
 - Zakup Pro przez Google Play (RevenueCat): plany i ceny ze sklepu, okres próbny, „Przywróć zakupy”, „Zarządzaj subskrypcją”.

@@ -60,7 +60,7 @@ export default function DayScreen() {
     setBusy(name);
     setError(null);
     try {
-      const res = await api.post(withClock(`/days/${day!.day}/close`), { choice, target: choice === 'save' || choice === 'split' ? target : null });
+      const res = await api.post(withClock(`/days/${day!.day}/close`), { choice, target: choice === 'save' || choice === 'split' ? (day!.changed ? day!.target : target) : null });
       setData(res.data);
       setPicking(null);
       setChanging(false);

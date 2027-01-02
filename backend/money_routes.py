@@ -438,6 +438,8 @@ async def apply_to_goal(op: dict) -> None:
         {"_id": ObjectId(op["target"][5:]), "user_id": op["user_id"], "applied": {"$ne": op["op_id"]}},
         {"$inc": {"current_amount": op["cents"] / 100}, "$push": {"applied": {"$each": [op["op_id"]], "$slice": -400}}},
     )
+    # Taking a surplus back from a goal that was emptied in the meantime: there is nothing below zero
+    await app.db.goals.update_one({"_id": ObjectId(op["target"][5:]), "user_id": op["user_id"], "current_amount": {"$lt": 0}}, {"$set": {"current_amount": 0}})
     await app.db.reserve_ops.update_one({"_id": op["_id"]}, {"$set": {"applied": True}})
 
 
@@ -776,6 +778,8 @@ async def close_day(day: date, body: CloseDay, offset: int = Offset, user: dict 
         automatic = app.is_pro_user(user) and rule["mode"] != "flexible"
         choice = {"saving": "save", "balanced": "split"}.get(rule["mode"], "keep") if automatic else "keep"
         percent, target = rule.get("percent") or FREE_SPLIT, rule.get("target")
+        if target and not await app.db.goals.find_one({"_id": ObjectId(target[5:]), "user_id": uid(user), "on_account": {"$ne": False}}):
+            target = None  # the goal of the rule is gone: the day can still be closed
     elif choice == "split" and percent != FREE_SPLIT:
         need_pro(user, "Another proportion")
 

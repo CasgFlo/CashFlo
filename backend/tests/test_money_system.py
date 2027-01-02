@@ -147,6 +147,21 @@ def test_1b_surplus_to_a_goal_and_back(client):
     assert client.post(f"{url}/close", headers=h, json={"choice": "save", "target": f"goal:{other}"}).status_code == 400
 
 
+def test_1c_goal_deleted_or_emptied_in_the_meantime(client):
+    h = make_user(client, pro=True)
+    first(client, h)
+    goal = lambda name: client.post("/api/goals", headers=h, json={"name": name, "target_amount": 900, "on_account": True}).json()["id"]  # noqa: E731
+    url, gid = f"/api/days/{iso()}", goal("Auto")
+    client.post(f"{url}/close", headers=h, json={"choice": "save", "target": f"goal:{gid}"})
+    client.put(f"/api/goals/{gid}", headers=h, json={"current_amount": 0})
+    assert client.post(f"{url}/reopen", headers=h).status_code == 200
+    assert client.get("/api/goals", headers=h).json()[0]["current_amount"] == 0
+    client.put("/api/surplus-rule", headers=h, json={"mode": "saving", "target": f"goal:{gid}"})
+    client.delete(f"/api/goals/{gid}", headers=h)
+    closed = client.post(f"{url}/close", headers=h, json={"choice": "auto"})
+    assert closed.status_code == 200 and closed.json()["plan"]["savings_total"] == 36
+
+
 # ---- 2, 3: what is free
 
 def test_2_bills_cushion_goals_and_business_reserves(client):

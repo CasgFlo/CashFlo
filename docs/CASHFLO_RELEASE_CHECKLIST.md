@@ -13,7 +13,7 @@ Kolejność ma znaczenie. Punkty **[Dawid]** wymagają Twojej decyzji albo konta
 ## 2. Testy na telefonie
 
 - [ ] Cała lista [TESTY-TELEFON.md](TESTY-TELEFON.md) na Androidzie (plik `preview`).
-- [ ] iPhone: najpierw Expo Go, pełna wersja po założeniu Apple Developer (99 USD rocznie).
+- [ ] iPhone: wersja w Safari albo TestFlight po założeniu Apple Developer (99 USD rocznie).
 
 ## 3. Sprawy formalne
 

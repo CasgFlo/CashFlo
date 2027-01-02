@@ -45,3 +45,12 @@ Zmiany bazy tylko dodają pola i kolekcje, więc poprzednia wersja serwera uruch
 - częstotliwości „co 2 tygodnie”, „dwa razy w miesiącu” i własną stary serwer potraktuje jak miesięczne.
 
 Dlatego przed wycofaniem zrób kopię, a samo wycofanie wykonaj w ciągu pierwszych dni.
+
+
+## Dane usługodawcy i serwer testowy (2 stycznia 2027)
+
+- [x] Regulamin i polityka prywatności: Dawid Trzeciak, Mrowla 64a, 36-054 Mrowla, kontakt@cashflo.cash (aplikacja i strona na tej gałęzi).
+- [ ] Sprawdzić, że skrzynka kontakt@cashflo.cash odbiera wiadomości.
+- [x] Zmiany z `main` (poprawki bezpieczeństwa serwera i nowa strona) połączone z tą gałęzią.
+- [ ] Serwer testowy: na Railway jest pusty projekt „CashFlo test”. Serwer i baza czekają na zgodę na koszt.
+- [ ] Wersja testowa na Androida z adresem serwera testowego (osobny profil w `eas.json`).

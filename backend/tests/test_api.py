@@ -915,3 +915,9 @@ def test_payday_comes_with_its_amount(client):
         await server.db.recurring_payments.update_many({"name": "Wypłata", "amount": 5200}, {"$set": {"next_date": datetime.utcnow()}})
     client.portal.call(arrive)
     assert plan_of(client, h)["current"] == 7200
+
+
+def test_docs_are_hidden_and_answers_are_not_cached(client):
+    assert client.get("/openapi.json").status_code == 404 and client.get("/docs").status_code == 404
+    r = client.get("/api/health")
+    assert r.headers["cache-control"] == "no-store" and "strict-transport-security" in r.headers

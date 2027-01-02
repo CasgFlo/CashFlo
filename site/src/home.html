@@ -1,0 +1,154 @@
+<section class="hero field">
+  <div class="in">
+    <div class="hero-txt">
+      <h1 id="naglowek">Wiesz, ile masz. Wiesz, ile możesz.</h1>
+      <p class="lead">Sprawdź, ile możesz dziś wydać, kontroluj rachunki i podejmuj lepsze decyzje zakupowe z pomocą Twojego osobistego asystenta finansowego.</p>
+      <div class="row"><a class="btn" id="hero-cta" data-hero="kalkulator" href="/#kalkulator">Sprawdź swój budżet</a><a class="wtorny" data-hero="demo" href="/#demo">Zobacz, jak działa CashFlo</a></div>
+      {{PROBA_HERO}}
+    </div>
+    <div class="hero-obraz" id="hero-obraz"><div class="phone"><img src="/img/kwota-na-dzis.webp" width="640" height="1296" fetchpriority="high" alt="Ekran główny aplikacji CashFlo na przykładowych danych: możesz dziś wydać 96 zł, 12 dni do wypłaty"></div></div>
+  </div>
+</section>
+
+<section class="band" id="kalkulator">
+  <div class="in">
+    <div class="head"><h2>Ile możesz wydać do wypłaty?</h2><p>Wystarczą trzy informacje. Bez rejestracji, a kwoty zostają w Twojej przeglądarce. Liczymy co do grosza.</p></div>
+    <div class="calc">
+      <form id="kalkulator-form" autocomplete="off" novalidate>
+        <div class="f"><label for="k-stan">Ile masz teraz na koncie?</label><div class="inp"><input id="k-stan" inputmode="decimal" enterkeyhint="next" placeholder="np. 2640" aria-describedby="k-stan-blad"><span>zł</span></div><small class="err" id="k-stan-blad"></small></div>
+        <div class="f"><label for="k-wyplata">Kiedy następna wypłata?</label><div class="inp"><input id="k-wyplata" type="date" aria-describedby="k-wyplata-blad"></div><div class="chips"><button type="button" data-dzien="10">10. dnia</button><button type="button" data-dzien="25">25. dnia</button><button type="button" data-dzien="0">ostatniego dnia</button></div><small class="err" id="k-wyplata-blad"></small></div>
+        <div class="f"><label for="k-rachunki">Ile rachunków zapłacisz do tego czasu?</label><div class="inp"><input id="k-rachunki" inputmode="decimal" enterkeyhint="done" placeholder="np. 1188" aria-describedby="k-rachunki-blad"><span>zł</span></div><small class="err" id="k-rachunki-blad"></small></div>
+        <details class="wiecej"><summary>Dokładniejszy wynik: oszczędności i codzienne wydatki</summary>
+          <div class="f"><label for="k-odkladam">Ile chcesz odłożyć?</label><div class="inp"><input id="k-odkladam" inputmode="decimal" placeholder="np. 300" aria-describedby="k-odkladam-blad"><span>zł</span></div><small class="err" id="k-odkladam-blad"></small></div>
+          <div class="f"><label for="k-zwykle">Ile zwykle wydajesz dziennie?</label><div class="inp"><input id="k-zwykle" inputmode="decimal" placeholder="np. 110" aria-describedby="k-zwykle-blad"><span>zł</span></div><small class="err" id="k-zwykle-blad"></small></div>
+        </details>
+        <p class="nastepny" id="k-nastepny"></p>
+        <div class="row"><button class="btn solid" type="submit">Pokaż wynik</button><button class="btn text" type="reset">Wyczyść</button></div>
+      </form>
+
+      <div class="wynik" id="wynik">
+        <p class="tag" id="k-przyklad">Przykład. Wpisz swoje kwoty, a wynik zmieni się od razu.</p>
+        <div class="coin" id="k-moneta">
+          <svg viewBox="0 0 240 240" aria-hidden="true"><g fill="none" stroke-width="16" transform="rotate(-90 120 120)"><circle cx="120" cy="120" r="110" stroke="#0a5443"/><circle id="r-rachunki" cx="120" cy="120" r="110" stroke="#04281f" pathLength="100" stroke-dasharray="45 100"/><circle id="r-odkladam" cx="120" cy="120" r="110" stroke="#8fd3bb" pathLength="100" stroke-dasharray="11.4 100" stroke-dashoffset="-45"/><circle id="r-zycie" cx="120" cy="120" r="110" stroke="#f5c344" pathLength="100" stroke-dasharray="43.6 100" stroke-dashoffset="-56.4"/></g><circle class="disc" cx="120" cy="120" r="90" fill="#f5c344"/></svg>
+          <p><span id="k-nad">Możesz wydawać</span><b id="k-kwota">96&nbsp;zł</b><span id="k-opis">dziennie, 12&nbsp;dni do wypłaty</span></p>
+        </div>
+        <dl class="podzial">
+          <div><dt>Stan konta</dt><dd id="k-w-stan">2&nbsp;640&nbsp;zł</dd></div>
+          <div><dt><i style="background:#04281f"></i>Rachunki</dt><dd id="k-w-rachunki">1&nbsp;188&nbsp;zł</dd></div>
+          <div id="k-wiersz-odkladam"><dt><i style="background:#8fd3bb"></i>Oszczędności</dt><dd id="k-w-odkladam">300&nbsp;zł</dd></div>
+          <div class="razem"><dt><i style="background:#f5c344"></i><span id="k-w-dostepne-nazwa">Zostaje na życie</span></dt><dd id="k-w-dostepne">1&nbsp;152&nbsp;zł</dd></div>
+        </dl>
+        <p class="dzialanie" id="k-dzialanie">1&nbsp;152&nbsp;zł ÷ 12&nbsp;dni = 96&nbsp;zł</p>
+        <div class="diagnoza">
+          <h3 id="k-tytul">Przy obecnym tempie wydatków zabraknie Ci 168&nbsp;zł.</h3>
+          <div class="tempo" id="k-tempo"><div><span>Zwykle wydajesz</span><b id="k-t-zwykle">110&nbsp;zł</b><i id="k-t-zwykle-pasek" style="--w:100"></i></div><div><span>Wystarczy do wypłaty przy</span><b id="k-t-moze">96&nbsp;zł</b><i class="ok" id="k-t-moze-pasek" style="--w:87"></i></div></div>
+          <p id="k-wyjasnienie">Wystarczy ograniczyć wydatki średnio o 14&nbsp;zł dziennie, aby zmieścić się w planie.</p>
+          <div id="k-porada"></div>
+        </div>
+        <div class="most" id="k-most"><h3 id="k-most-tytul">A co, jeśli jutro wydasz więcej?</h3><p id="k-most-opis">CashFlo pamięta rachunki i przelicza kwotę po każdym zapisanym wydatku.</p>{{CTA_KALKULATOR}}</div>
+        <p class="sr" id="k-glos" aria-live="polite"></p>
+      </div>
+    </div>
+    <noscript><p>Kalkulator potrzebuje JavaScriptu. Sposób liczenia krok po kroku opisujemy w <a href="/poradnik/ile-wydac-do-wyplaty">poradniku</a>.</p></noscript>
+  </div>
+</section>
+
+<section class="band soft" id="demo">
+  <div class="in">
+    <div class="head"><h2>Wypróbuj CashFlo</h2><p>Zobacz, jak jedna decyzja zmienia Twój budżet.</p></div>
+    <div class="demo" id="demo-srodek">
+      <div class="akcje">
+        <h3>Co się dzisiaj wydarzyło?</h3>
+        <div class="przyciski"><button type="button" data-akcja="kawa">{{I:kawa}}<span>Kawa</span><b>−15&nbsp;zł</b></button><button type="button" data-akcja="zakupy">{{I:koszyk}}<span>Zakupy spożywcze</span><b>−120&nbsp;zł</b></button><button type="button" data-akcja="przychod">{{I:plus}}<span>Dodatkowy przychód</span><b>+500&nbsp;zł</b></button><button type="button" data-akcja="rachunek">{{I:rachunek}}<span>Nowy rachunek</span><b>−49&nbsp;zł</b></button></div>
+        <p class="wyjasnienie" id="d-wyjasnienie" tabindex="-1">Wybierz, co się dzisiaj wydarzyło, i patrz na kwotę w telefonie.</p>
+        <button class="btn text" type="button" id="d-reset" hidden>Zacznij od nowa</button>
+        <div class="most jasny" id="d-cta" hidden><h3>Tak może wyglądać Twój codzienny budżet.</h3>{{CTA_DEMO}}</div>
+      </div>
+      <div class="phone demo-tel" id="demo-telefon" role="group" aria-label="Demonstracja ekranu głównego CashFlo"><div class="ekran">
+        <p class="czesc"><small>Demonstracja na przykładowych danych</small>Cześć, Ania</p>
+        <div class="karta"><span id="d-nazwa">Możesz dziś wydać</span><b id="d-kwota">96&nbsp;zł</b><small id="d-szczegol">12 dni do wypłaty</small><dl><div><dt>Stan konta</dt><dd id="d-stan">2&nbsp;640&nbsp;zł</dd></div><div><dt>Rachunki</dt><dd id="d-rachunki">1&nbsp;188&nbsp;zł</dd></div><div><dt>Odkładasz</dt><dd id="d-odkladasz">300&nbsp;zł</dd></div></dl></div>
+        <p class="ost">Dzisiaj</p><p class="pusto" id="d-pusto">Jeszcze nic nie dodano.</p><ul id="d-historia"></ul>
+      </div></div>
+    </div>
+  </div>
+</section>
+
+<section class="band deep" id="asystent">
+  <div class="in asy">
+    <div class="asy-txt">
+      <h2>Twoje finanse mają teraz własnego asystenta.</h2>
+      <p>Zadaj pytanie o swoje pieniądze i otrzymaj odpowiedź opartą na danych, które wprowadzasz do CashFlo.</p>
+      <div class="pytania" role="group" aria-label="Przykładowe pytania">{{ASY_PYTANIA}}</div>
+      {{CTA_ASYSTENT}}
+    </div>
+    <div class="czat">
+      <p class="czat-gora">{{LOGO_F}}<span>Asystent<small>Demonstracja na przykładowych danych</small></span></p>
+      <div class="rozmowa" id="a-rozmowa" aria-live="polite">{{ASY_START}}</div>
+      <p class="czat-dol">Liczy tylko na Twoich wpisach, według stałych zasad. Nie zgaduje i nie doradza inwestycji.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="zakup">
+  <div class="in">
+    <div class="head"><h2>Zanim klikniesz „Kup teraz”, sprawdź, co będzie później.</h2><p>Funkcja „Czy mogę to kupić?” <span class="pro">CashFlo Pro</span></p></div>
+    <div class="zakup">
+      <div class="zak-lewo">
+        <div class="wybor" role="group" aria-label="Przykładowy zakup"><button type="button" data-zakup="499" data-nazwa="Słuchawki" aria-pressed="true">Słuchawki<b>499&nbsp;zł</b></button><button type="button" data-zakup="240" data-nazwa="Kurtka" aria-pressed="false">Kurtka<b>240&nbsp;zł</b></button><button type="button" data-zakup="1499" data-nazwa="Telefon" aria-pressed="false">Telefon<b>1&nbsp;499&nbsp;zł</b></button></div>
+        <p class="zak-dane">Przykład: dostępny budżet 1&nbsp;152&nbsp;zł, 12&nbsp;dni do wypłaty.</p>
+        <p class="zak-wynik" id="z-wynik" aria-live="polite">Jeden zakup zmniejszy Twój dzienny budżet o 41,59&nbsp;zł.</p>
+        <p class="zak-dz" id="z-dzialanie">(1152&nbsp;zł − 499&nbsp;zł) ÷ 12 dni = 54,41&nbsp;zł, zostaje 0,08&nbsp;zł</p>
+        <p class="note">Własne zakupy sprawdzisz w aplikacji, zanim zapłacisz.</p>
+      </div>
+      <div class="monety" id="z-monety">
+        <div><div class="moneta"><b>96&nbsp;zł</b><small>dziennie</small></div><span>Przed zakupem</span></div>
+        {{I:strzalka}}
+        <div><div class="moneta po" id="z-moneta" style="--s:.753"><b id="z-kwota">54,41&nbsp;zł</b><small id="z-opis">dziennie</small></div><span>Po zakupie</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+{{PRO}}{{CENNIK}}
+<section class="band soft" id="bezpieczenstwo">
+  <div class="in">
+    <div class="head"><h2>Twoje finanse. Twoja kontrola.</h2></div>
+    <ul class="fakty">
+      <li>{{I:klucz}}<h3>Bez hasła do banku</h3><p>CashFlo nie łączy się z bankiem. Nie prosimy o login ani hasło i nie możemy wykonać przelewu.</p></li>
+      <li>{{I:telefon}}<h3>Kalkulator liczy u Ciebie</h3><p>Kwoty z tej strony zostają w przeglądarce i znikają po jej zamknięciu.</p></li>
+      <li>{{I:olowek}}<h3>Ty decydujesz, co wpisać</h3><p>W aplikacji są tylko dane, które podasz albo wgrasz z pliku. Pytań do Asystenta nie zapisujemy.</p></li>
+      <li>{{I:kosz}}<h3>Usuniesz konto, kiedy chcesz</h3><p>W aplikacji albo <a href="/usun-konto">na stronie</a>, razem z danymi. Nie sprzedajemy ich i nie wyświetlamy reklam. Więcej w <a href="/prywatnosc">polityce prywatności</a>.</p></li>
+    </ul>
+  </div>
+</section>
+
+<section class="band" id="nauka">
+  <div class="in">
+    <div class="split">
+      <div class="side"><h2>Od czego zacząć?</h2><p>Krótkie odpowiedzi na pytania, które prawie każdy ma o swoich pieniądzach.</p></div>
+      <div>{{QA}}</div>
+    </div>
+        {{GUIDES}}
+    <p><a class="tl" href="/poradnik">Całe centrum wiedzy</a></p>
+  </div>
+</section>
+{{OPINIE}}
+<section class="band soft" id="faq">
+  <div class="in split">
+    <h2>Pytania o aplikację</h2>
+    <div>
+{{FAQ}}
+      <details id="rodo"><summary>Co dzieje się z danymi z formularza?</summary>
+        <dl>
+          <div><dt>Administrator danych</dt><dd>Dawid Trzeciak, kontakt: kontakt@cashflo.cash</dd></div>
+          <div><dt>Jakie dane</dt><dd>Adres e-mail i odpowiedzi podane w formularzu.</dd></div>
+          <div><dt>Cel</dt><dd>Powiadomienie o starcie aplikacji CashFlo oraz analiza odpowiedzi, żeby dopasować aplikację i jej cenę.</dd></div>
+          <div><dt>Podstawa</dt><dd>Twoja zgoda (art. 6 ust. 1 lit. a RODO).</dd></div>
+          <div><dt>Jak długo</dt><dd>Do startu aplikacji albo do wycofania zgody, jeśli nastąpi wcześniej.</dd></div>
+          <div><dt>Kto ma dostęp</dt><dd>Oprócz administratora: Tally, dostawca formularza, przez który zbieramy zgłoszenia. Stronę udostępniamy przez Cloudflare i Railway; nie zapisujemy na niej żadnych danych z formularza.</dd></div>
+          <div><dt>Twoje prawa</dt><dd>Możesz poprosić o dostęp do swoich danych, ich poprawienie lub usunięcie oraz w każdej chwili wycofać zgodę, pisząc na adres powyżej. Wycofanie zgody nie wpływa na wcześniejsze przetwarzanie. Masz też prawo złożyć skargę do Prezesa UODO.</dd></div>
+        </dl>
+      </details>
+    </div>
+  </div>
+</section>

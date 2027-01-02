@@ -1,0 +1,7 @@
+{
+  "A-naglowek": {"opis": "Nagłówek: korzyść czy konkretny problem", "tekst": {"#naglowek": "Ile możesz dziś wydać, żeby wystarczyło Ci do wypłaty?"}},
+  "B-hero-cta": {"opis": "Tekst głównego przycisku", "tekst": {"#hero-cta": "Oblicz, ile możesz wydać"}},
+  "C-demo-w-hero": {"opis": "Zrzut ekranu czy interaktywne demo na górze", "klasa": "demo-w-hero"},
+  "D-cta-pobierz": {"opis": "Tekst przycisku pobrania (tylko tryb live)", "tekst": {"[data-cta=koniec]": "Zacznij kontrolować wydatki"}},
+  "E-cta-po-wyniku": {"opis": "Przycisk nad rozbiciem kwoty zamiast pod nim", "klasa": "cta-wyzej"}
+}

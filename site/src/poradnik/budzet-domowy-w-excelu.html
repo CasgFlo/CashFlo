@@ -1,0 +1,32 @@
+<!--
+title: Budżet domowy w Excelu: prosty arkusz w 15 minut
+lead: Nie potrzebujesz dwudziestu zakładek. Wystarczą cztery kolumny, jedna formuła i nawyk, który da się utrzymać.
+short: Cztery kolumny, jedna formuła i gotowy szablon do pobrania.
+min: 4
+kat: Budżet domowy
+ekran: import
+data: 2027-01-01
+cta: Arkusz zostaje, przepisywanie znika
+ctatext: Swój arkusz wgrasz do CashFlo i dalej dodajesz wydatki w telefonie. Sumy i podsumowania robią się same.
+-->
+<p>Większość domowych arkuszy umiera w trzecim tygodniu. Zwykle nie z braku chęci, tylko dlatego, że jest w nich za dużo do wypełniania. Dlatego zacznij od najmniejszej wersji, która odpowiada na jedno pytanie: na co idą pieniądze.</p>
+<p>{{FILE}}</p>
+<h2>Zakładka pierwsza: wydatki</h2>
+<p>Jeden wiersz to jeden wydatek. Cztery kolumny w zupełności wystarczą.</p>
+<div class="scroll"><table><thead><tr><th>Data</th><th>Kategoria</th><th>Opis</th><th>Kwota</th></tr></thead><tbody>
+<tr><td>02.01.2027</td><td>Rachunki</td><td>Czynsz</td><td>980,00</td></tr><tr><td>03.01.2027</td><td>Jedzenie</td><td>Zakupy na tydzień</td><td>184,20</td></tr><tr><td>04.01.2027</td><td>Transport</td><td>Paliwo</td><td>210,00</td></tr></tbody></table></div>
+<p>Kategorii zrób od sześciu do ośmiu, na przykład: jedzenie, jedzenie na mieście, rachunki, transport, zdrowie, zakupy, rozrywka, inne. Przy dwudziestu będziesz się zastanawiać, gdzie wpisać szampon.</p>
+<h2>Zakładka druga: podsumowanie</h2>
+<p>W komórce B3 wpisz pierwszy dzień miesiąca, a w kolumnie A kategorie, zaczynając od A6. Obok wklej tę formułę i przeciągnij w dół:</p>
+<pre>=SUMA.WARUNKÓW(Wydatki!$D:$D;Wydatki!$B:$B;A6;
+ Wydatki!$A:$A;"&gt;="&amp;$B$3;
+ Wydatki!$A:$A;"&lt;"&amp;NR.SER.DATY($B$3;1))</pre>
+<p>Dodaje kwoty z wybranej kategorii, ale tylko z tego miesiąca. Żeby zobaczyć inny miesiąc, zmieniasz jedną datę.</p>
+<h2>Trzy zasady, dzięki którym arkusz przetrwa</h2>
+<ol>
+<li><strong>Jedna stała pora.</strong> Pięć minut w niedzielę z historią konta działa lepiej niż ambitny plan na każdy wieczór.</li>
+<li><strong>Przepisuj prosto z historii konta.</strong> Wtedy kwoty zgadzają się co do grosza i niczego nie szacujesz z pamięci.</li>
+<li><strong>Jeden wniosek na miesiąc.</strong> Wybierz kategorię, która najbardziej Cię zaskoczyła, i zmień tylko ją.</li>
+</ol>
+<h2>Kiedy arkusz przestaje wystarczać</h2>
+<p>Arkusz dobrze pokazuje przeszłość. Gorzej odpowiada na pytanie przy kasie: czy mogę to teraz kupić? Jeśli wpisywanie na komputerze zaczyna Ci ciążyć, możesz przenieść się do telefonu razem ze swoimi danymi.</p>

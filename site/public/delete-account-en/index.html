@@ -3,26 +3,27 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Delete account – Cashflo</title>
-<meta name="description" content="How to delete your Cashflo account and all the data in it.">
+<title>Delete account – CashFlo</title>
+<meta name="description" content="How to delete your CashFlo account and all the data in it.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0D6A54">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Onest:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
+<link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="/fonts.css">
 <link rel="stylesheet" href="/legal.css">
 </head>
 <body>
 <div class="page">
   <header class="top">
-    <a class="brand" href="/" aria-label="Cashflo, home page"><span class="dot" aria-hidden="true"></span>Cashflo</a>
+    <a class="brand" href="/" aria-label="CashFlo, home page"><span class="dot" aria-hidden="true"></span>CashFlo</a>
     <a href="/privacy">Privacy policy</a>
   </header>
 
   <main>
-    <span class="label">Cashflo app · Dawid Trzeciak · <a href="/usun-konto" lang="pl">Polski</a></span>
-    <h1 style="margin-top:10px">Delete your Cashflo account</h1>
+    <span class="label">CashFlo app · Dawid Trzeciak · <a href="/usun-konto" lang="pl">Polski</a></span>
+    <h1 style="margin-top:10px">Delete your CashFlo account</h1>
     <p class="lead">Deleting your account erases all your data in the app. This can't be undone. You don't need to install the app: the form below is enough.</p>
 
     <section class="box" aria-labelledby="form-title">
@@ -67,68 +68,11 @@
   </main>
 
   <footer class="foot">
-    <span>Cashflo · Dawid Trzeciak</span>
+    <span>CashFlo · Dawid Trzeciak</span>
     <span><a href="/">Home</a> · <a href="/privacy">Privacy policy</a> · kontakt@cashflo.cash</span>
   </footer>
 </div>
 
-<script>
-  (function () {
-    var API = "https://api-production-affb.up.railway.app/api";
-    var form = document.getElementById("delete-form");
-    var msg = document.getElementById("form-msg");
-    var button = document.getElementById("submit");
-
-    function show(kind, text) {
-      msg.className = "msg " + kind;
-      msg.textContent = text;
-      msg.hidden = false;
-    }
-
-    function post(path, body, token) {
-      var headers = { "Content-Type": "application/json" };
-      if (token) headers.Authorization = "Bearer " + token;
-      return fetch(API + path, { method: "POST", headers: headers, body: JSON.stringify(body) });
-    }
-
-    form.addEventListener("submit", function (event) {
-      event.preventDefault();
-      var email = form.email.value.trim();
-      var password = form.password.value;
-      if (!email || !password) { show("error", "Enter your e-mail and password."); return; }
-      if (!form.confirm.checked) { show("error", "Tick the box to confirm you understand this can't be undone."); return; }
-
-      button.disabled = true;
-      button.textContent = "Deleting…";
-      msg.hidden = true;
-
-      post("/auth/login", { email: email, password: password })
-        .then(function (res) {
-          if (res.status === 401 || res.status === 422) throw new Error("credentials");
-          if (!res.ok) throw new Error("server");
-          return res.json();
-        })
-        .then(function (data) {
-          return post("/auth/delete-account", { password: password }, data.access_token);
-        })
-        .then(function (res) {
-          if (res.status === 403) throw new Error("credentials");
-          if (res.status === 502) throw new Error("subscription");
-          if (!res.ok) throw new Error("server");
-          form.reset();
-          form.querySelectorAll("input, button").forEach(function (el) { el.disabled = true; });
-          button.textContent = "Account deleted";
-          show("ok", "Done. Your account and all data have been deleted. You can simply uninstall the app.");
-        })
-        .catch(function (error) {
-          button.disabled = false;
-          button.textContent = "Delete account forever";
-          if (error.message === "credentials") show("error", "Wrong e-mail or password.");
-          else if (error.message === "subscription") show("error", "Couldn't cancel the Pro subscription, so the account was not changed. Try again in a moment or write to kontakt@cashflo.cash.");
-          else show("error", "Couldn't connect to the server. Try again in a moment or write to kontakt@cashflo.cash.");
-        });
-    });
-  })();
-</script>
+<script src="/delete-account.js"></script>
 </body>
 </html>

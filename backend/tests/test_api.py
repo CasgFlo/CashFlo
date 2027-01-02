@@ -432,3 +432,51 @@ def test_store_purchase_turns_pro_on_and_off(client, monkeypatch):
                     json={"event": {"type": "EXPIRATION", "app_user_id": user_id}})
     assert r.status_code == 200
     assert client.get("/api/auth/me", headers=h).json()["is_pro"] is False
+
+
+def test_guessing_a_password_is_stopped(client):
+    email = f"test-{uuid.uuid4().hex[:8]}@example.com"
+    account = {"email": email, "password": "haslo123"}
+    client.post("/api/auth/register", json={**account, "name": "Test"})
+    wrong = {"email": email.upper(), "password": "zgadywane"}
+    assert [client.post("/api/auth/login", json=wrong).status_code for _ in range(10)] == [401] * 10
+    assert client.post("/api/auth/login", json=wrong).status_code == 429
+    assert client.post("/api/auth/login", json=account).status_code == 429
+    # Other people are not affected, and it ends on its own
+    make_user(client)
+    client.portal.call(server.db.rate_limits.update_many, {}, {"$set": {"until": datetime.utcnow() - timedelta(minutes=1)}})
+    assert client.post("/api/auth/login", json=account).status_code == 200
+
+
+def test_one_address_cannot_open_accounts_without_end(client):
+    def register():
+        body = {"email": f"test-{uuid.uuid4().hex[:8]}@example.com", "password": "haslo123", "name": "Test"}
+        # A made-up X-Forwarded-For doesn't help
+        headers = {"X-Real-IP": "203.0.113.7", "X-Forwarded-For": uuid.uuid4().hex}
+        return client.post("/api/auth/register", json=body, headers=headers).status_code
+    assert [register() for _ in range(21)] == [200] * 20 + [429]
+
+
+def test_export_link_is_not_a_login(client):
+    h = make_user(client, pro=True)
+    url = client.post("/api/export/link", headers=h).json()["url"]
+    token = url.split("token=")[1]
+    assert client.get("/api/export/download", params={"token": token}).status_code == 200
+    assert client.get("/api/auth/me", headers={"Authorization": f"Bearer {token}"}).status_code == 401
+
+
+def test_docs_are_hidden_and_answers_are_not_cached(client):
+    assert client.get("/openapi.json").status_code == 404 and client.get("/docs").status_code == 404
+    r = client.get("/api/health")
+    assert r.headers["cache-control"] == "no-store" and "strict-transport-security" in r.headers
+
+
+def test_users_cannot_reach_each_others_data(client):
+    mine, other = make_user(client, pro=True), make_user(client, pro=True)
+    tx = client.post("/api/transactions", headers=mine, json={"amount": 10, "type": "expense", "category": "Inne", "date": noon()}).json()
+    goal = client.post("/api/goals", headers=mine, json={"name": "Rower", "target_amount": 100}).json()
+    for path in (f"/api/transactions/{tx['id']}", f"/api/goals/{goal['id']}"):
+        assert client.delete(path, headers=other).status_code == 404
+    assert client.get(f"/api/transactions/{tx['id']}", headers=other).status_code == 404
+    assert client.get("/api/admin/users", headers=other).status_code == 403
+    assert client.get(f"/api/transactions/{tx['id']}", headers=mine).status_code == 200

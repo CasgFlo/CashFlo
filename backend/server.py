@@ -122,10 +122,23 @@ RESET_CODE_MAX_ATTEMPTS = 5
 
 # Password hashing
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+DUMMY_HASH = pwd_context.hash(secrets.token_hex(16))
+
+# How often one address or one e-mail may try something: (how many, in how many minutes)
+RATE_LIMITS = {
+    "login": (10, 15),         # wrong passwords for one e-mail
+    "login_ip": (60, 15),      # wrong passwords from one address
+    "register_ip": (20, 60),
+    "reset_mail": (5, 60),     # codes sent to one e-mail
+    "reset_ip": (20, 60),
+    "reset_try_ip": (40, 60),  # codes typed in from one address
+    "delete": (10, 15),        # wrong passwords when deleting an account
+    "import": (30, 60),
+}
 security = HTTPBearer()
 
 # Create the main app
-app = FastAPI()
+app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 api_router = APIRouter(prefix="/api")
 
 # ============= MODELS =============
@@ -377,6 +390,39 @@ def public_base_url(request: Request) -> str:
     return PUBLIC_API_URL or str(request.base_url).rstrip('/')
 
 
+def client_ip(request: Request) -> Optional[str]:
+    """Railway's proxy sets X-Real-IP itself; X-Forwarded-For can be made up by the caller."""
+    return request.headers.get("x-real-ip")
+
+
+def _rate_key(kind: str, who: str) -> str:
+    # Hashed, so neither e-mails nor addresses are kept in this collection
+    return hmac.new(SECRET_KEY.encode(), f"{kind}:{who}".encode(), hashlib.sha256).hexdigest()
+
+
+async def check_rate(kind: str, who: Optional[str]) -> None:
+    """Refuses when `who` has used up the attempts."""
+    if not who:
+        return
+    row = await db.rate_limits.find_one({"_id": _rate_key(kind, who)})
+    if row and row["until"] > datetime.utcnow() and row["count"] >= RATE_LIMITS[kind][0]:
+        raise HTTPException(status_code=429, detail="Too many attempts")
+
+
+async def count_rate(kind: str, who: Optional[str]) -> None:
+    if not who:
+        return
+    key, now = _rate_key(kind, who), datetime.utcnow()
+    counted = await db.rate_limits.update_one({"_id": key, "until": {"$gt": now}}, {"$inc": {"count": 1}})
+    if not counted.matched_count:
+        until = now + timedelta(minutes=RATE_LIMITS[kind][1])
+        await db.rate_limits.update_one({"_id": key}, {"$set": {"count": 1, "until": until}}, upsert=True)
+
+
+async def clear_rate(kind: str, who: str) -> None:
+    await db.rate_limits.delete_one({"_id": _rate_key(kind, who)})
+
+
 def smtp_ready() -> bool:
     return bool(SMTP_HOST and SMTP_USER and SMTP_PASSWORD)
 
@@ -520,7 +566,10 @@ async def health():
 # ============= AUTH ENDPOINTS =============
 
 @api_router.post("/auth/register", response_model=TokenResponse)
-async def register(user_data: UserCreate):
+async def register(user_data: UserCreate, request: Request):
+    ip = client_ip(request)
+    await check_rate("register_ip", ip)
+    await count_rate("register_ip", ip)
     email = normalize_email(user_data.email)
     name = user_data.name.strip()
     if not name:
@@ -570,10 +619,20 @@ async def register(user_data: UserCreate):
 
 
 @api_router.post("/auth/login", response_model=TokenResponse)
-async def login(user_data: UserLogin):
-    user = await db.users.find_one({"email": normalize_email(user_data.email)}, collation=EMAIL_COLLATION)
-    if not user or not pwd_context.verify(user_data.password, user["password_hash"]):
+async def login(user_data: UserLogin, request: Request):
+    email, ip = normalize_email(user_data.email), client_ip(request)
+    await check_rate("login", email)
+    await check_rate("login_ip", ip)
+    user = await db.users.find_one({"email": email}, collation=EMAIL_COLLATION)
+    # An unknown e-mail takes as long as a wrong password, so timing doesn't reveal who has an account
+    hashed = user["password_hash"] if user else DUMMY_HASH
+    correct = await run_in_threadpool(pwd_context.verify, user_data.password, hashed)
+    if not user or not correct:
+        await count_rate("login", email)
+        await count_rate("login_ip", ip)
         raise HTTPException(status_code=401, detail="Invalid credentials")
+
+    await clear_rate("login", email)
 
     now = datetime.utcnow()
     # Keep only the last 100 logins for retention metrics
@@ -615,7 +674,7 @@ async def update_preferences(body: PreferencesUpdate, current_user: dict = Depen
 
 
 @api_router.post("/auth/forgot-password")
-async def forgot_password(body: ForgotPasswordRequest):
+async def forgot_password(body: ForgotPasswordRequest, request: Request):
     """E-mail a 6-digit code for setting a new password.
 
     Answers the same way whether or not the address has an account,
@@ -624,6 +683,9 @@ async def forgot_password(body: ForgotPasswordRequest):
     if not smtp_ready():
         logger.error("Password reset requested, but SMTP is not configured")
         raise HTTPException(status_code=503, detail="Password reset is not available")
+    for kind, who in (("reset_mail", normalize_email(body.email)), ("reset_ip", client_ip(request))):
+        await check_rate(kind, who)
+        await count_rate(kind, who)
 
     user = await db.users.find_one({"email": normalize_email(body.email)}, collation=EMAIL_COLLATION)
     if not user:
@@ -673,7 +735,10 @@ async def forgot_password(body: ForgotPasswordRequest):
 
 
 @api_router.post("/auth/reset-password")
-async def reset_password(body: ResetPasswordRequest):
+async def reset_password(body: ResetPasswordRequest, request: Request):
+    ip = client_ip(request)
+    await check_rate("reset_try_ip", ip)
+    await count_rate("reset_try_ip", ip)
     invalid = HTTPException(status_code=400, detail="Invalid or expired code")
 
     user = await db.users.find_one({"email": normalize_email(body.email)}, collation=EMAIL_COLLATION)
@@ -760,7 +825,9 @@ async def delete_own_account(
     Required by the App Store for apps with sign-up, and by GDPR (right to erasure).
     The password is asked again so a borrowed, unlocked phone can't wipe the account.
     """
-    if not pwd_context.verify(body.password, current_user["password_hash"]):
+    await check_rate("delete", str(current_user["_id"]))
+    if not await run_in_threadpool(pwd_context.verify, body.password, current_user["password_hash"]):
+        await count_rate("delete", str(current_user["_id"]))
         raise HTTPException(status_code=403, detail="Invalid password")
 
     # Stop future charges first; if that fails, nothing is deleted
@@ -1820,6 +1887,8 @@ async def import_preview_response(session: dict, current_user: dict) -> dict:
 
 @api_router.post("/import/preview")
 async def import_preview(file: UploadFile = File(...), current_user: dict = Depends(get_current_user)):
+    await check_rate("import", str(current_user["_id"]))
+    await count_rate("import", str(current_user["_id"]))
     content = await file.read(importer.MAX_FILE_BYTES + 1)
     file_name = (file.filename or "plik")[:120]
     try:
@@ -2813,6 +2882,18 @@ async def admin_activity_timeline(
 # Include router
 app.include_router(api_router)
 
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    # Answers hold someone's finances: nothing on the way may keep a copy
+    response.headers.setdefault("Cache-Control", "no-store")
+    return response
+
 # CORS
 app.add_middleware(
     CORSMiddleware,
@@ -2839,6 +2920,7 @@ async def create_indexes():
         await db.recurring_payments.create_index([("user_id", 1), ("active", 1), ("next_date", 1)])
         await db.imports.create_index([("user_id", 1), ("created_at", -1)])
         await db.import_sessions.create_index("created_at", expireAfterSeconds=2 * 3600)
+        await db.rate_limits.create_index("until", expireAfterSeconds=0)
         await db.recurring_dismissed.create_index([("user_id", 1), ("key", 1)])
         await db.coach_answers.create_index([("user_id", 1), ("key", 1)], unique=True)
         await db.categories.create_index("user_id")

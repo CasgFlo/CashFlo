@@ -90,12 +90,12 @@ for k in json.loads(sys.argv[2]):
     out.append([p['status'],p['left_today'],p['over_today'],p['per_day'],p['tomorrow_per_day']])
 print(json.dumps(out))`;
   const app = JSON.parse(execFileSync('python3', ['-c', py, path.join(__dirname, '../../backend'), JSON.stringify(kroki)]));
-  // Aplikacja zaokrągla kwoty dzienne w dół do grosza
+  // Aplikacja zaokrągla do grosza: kwoty dzienne w dół, przekroczenie w górę
   const r = (n) => Math.floor(n * 100 + 1e-6) / 100, st = { ok: 'ok', over: 'ponad', short: 'brak' };
   kroki.forEach((k, i) => {
     const s = { konto: 2640, rachunki: 1188, odklada: 300, dni: 12, wydanoDzis: 0 };
     for (const a of k) { if (a === 'rachunek') s.rachunki += 49; else if (a === 'przychod') s.konto += 500; else { const q = a === 'kawa' ? 15 : 120; s.konto -= q; s.wydanoDzis += q; } }
     const p = C.planDnia(s), [status, dzis, ponad, nd, jutro] = app[i];
-    assert.deepEqual([p.status, r(p.dzis), r(p.ponad), r(p.naDzien), r(p.jutro)], [st[status], dzis, ponad, nd, jutro], k.join('+'));
+    assert.deepEqual([p.status, r(p.dzis), C.wGore(p.ponad), r(p.naDzien), r(p.jutro)], [st[status], dzis, ponad, nd, jutro], k.join('+'));
   });
 });

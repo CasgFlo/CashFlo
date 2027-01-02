@@ -274,7 +274,7 @@ def test_goal_with_a_deadline():
     said = text_of(answer("Kiedy uzbieram na wakacje?", facts(goals=[goal])))
     assert "Wakacje: uzbierasz w marcu 2027" in said
     assert "Brakuje 3 600 zł z 4 000 zł" in said
-    assert "odkładaj 1 765 zł miesięcznie" in said
+    assert "odkładaj 1 765,16 zł miesięcznie" in said
 
 
 def test_bills_and_subscriptions():

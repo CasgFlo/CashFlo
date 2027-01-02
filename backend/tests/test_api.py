@@ -382,7 +382,7 @@ def test_english_account_gets_english_categories_and_texts(client):
         "next_date": noon(-10), "is_subscription": True,
     })
     q = client.get("/api/coach", headers=h).json()["questions"][0]
-    assert q["title"] == "Netflix: $15 a month"
+    assert q["title"] == "Netflix: $15.49 a month"
 
     # Changing the settings later
     r = client.put("/api/auth/preferences", headers=h, json={"language": "pl", "currency": "EUR"})

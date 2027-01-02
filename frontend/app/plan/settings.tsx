@@ -5,7 +5,7 @@ import { useTheme } from '../../contexts/ThemeContext';
 import api from '../../utils/api';
 import { Horizon, PlanOverview } from '../../utils/types';
 import { amountToInput, apiErrorMessage, parseAmount } from '../../utils/format';
-import { balanceTime, exact, planUrl, rounded, shortDay } from '../../utils/plan';
+import { balanceTime, exact, planUrl, shortDay } from '../../utils/plan';
 import { t } from '../../utils/i18n';
 import { AmountField, FormScreen, Label, Note, Option } from '../../components/form';
 import { HorizonPicker, horizonReady } from '../../components/HorizonPicker';
@@ -89,7 +89,7 @@ export default function PlanSettingsScreen() {
           {s.suggested_set_aside > 0 ? (
             <TouchableOpacity onPress={() => setAside(toInput(s.suggested_set_aside))} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button">
               <Text style={{ color: colors.primaryText, fontSize: 13, fontWeight: '600', marginTop: space.sm }}>
-                {t('Twoje cele potrzebują ok. {amount} miesięcznie. Wpisz tę kwotę', { amount: rounded(s.suggested_set_aside) })}
+                {t('Twoje cele potrzebują ok. {amount} miesięcznie. Wpisz tę kwotę', { amount: exact(s.suggested_set_aside) })}
               </Text>
             </TouchableOpacity>
           ) : null}

@@ -28,8 +28,8 @@ export function TrendCard({ months: all, selected, onSelect }: { months: TrendMo
       {average !== null ? (
         <Text style={styles.text}>
           {average >= 0
-            ? t('Średnio zostaje {amount} miesięcznie', { amount: formatCurrency(Math.round(average), { hideZeroDecimals: true }) })
-            : t('Średnio brakuje {amount} miesięcznie', { amount: formatCurrency(Math.round(-average), { hideZeroDecimals: true }) })}
+            ? t('Średnio zostaje {amount} miesięcznie', { amount: formatCurrency(average, { hideZeroDecimals: true }) })
+            : t('Średnio brakuje {amount} miesięcznie', { amount: formatCurrency(-average, { hideZeroDecimals: true }) })}
         </Text>
       ) : null}
       <View style={styles.chart}>

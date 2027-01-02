@@ -9,7 +9,7 @@ import { usePreferences } from '../contexts/PreferencesContext';
 import api from '../utils/api';
 import { DayResult, Goal, PlanOverview } from '../utils/types';
 import { apiErrorMessage } from '../utils/format';
-import { exact, planUrl, shortDay, spendable, today, withClock } from '../utils/plan';
+import { exact, planUrl, shortDay, today, withClock } from '../utils/plan';
 import { remindLater } from '../utils/reminders';
 import { plural, t } from '../utils/i18n';
 import { brandText } from '../components/brand';
@@ -223,8 +223,8 @@ function Recovery({ day, overview }: { day: DayResult; overview: PlanOverview })
         {t('Wydatki przekroczyły plan o {amount}.', { amount: exact(day.over) })}{' '}
         {days > 0 && next > 0 && less > 0
           ? plural(days, ['Jeśli przez następny {n} dzień wydasz o {less} mniej, czyli {next}, wrócisz do planu.', 'Jeśli przez kolejne {n} dni wydasz średnio o {less} mniej, czyli {next} dziennie, wrócisz do planu.', 'Jeśli przez kolejne {n} dni wydasz średnio o {less} mniej, czyli {next} dziennie, wrócisz do planu.'],
-            ['Spend {less} less on the next {n} day, {next}, and you are back on plan.', 'Spend {less} less a day for the next {n} days, {next} a day, and you are back on plan.'], { less: exact(less), next: spendable(next) })
-          : days > 0 && next > 0 ? t('Od jutra {amount} dziennie i wystarczy do końca planu.', { amount: spendable(next) }) : ''}
+            ['Spend {less} less on the next {n} day, {next}, and you are back on plan.', 'Spend {less} less a day for the next {n} days, {next} a day, and you are back on plan.'], { less: exact(less), next: exact(next) })
+          : days > 0 && next > 0 ? t('Od jutra {amount} dziennie i wystarczy do końca planu.', { amount: exact(next) }) : ''}
       </Text>
     </Card>
   );

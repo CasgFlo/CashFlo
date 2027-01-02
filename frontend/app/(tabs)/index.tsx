@@ -15,7 +15,7 @@ import { PlanHero, SetupHero } from '../../components/PlanSection';
 import { brandText } from '../../components/brand';
 import { Rise } from '../../components/motion';
 import { StepRow } from '../../components/Advisor';
-import { advisorUrl, exact, planUrl, rounded, shortDay, withClock } from '../../utils/plan';
+import { advisorUrl, exact, planUrl, shortDay, withClock } from '../../utils/plan';
 import { goalIcon } from '../../utils/money';
 import { trialDaysLeft, trialLeftLabel } from '../../utils/pro';
 import { proRoute } from '../../utils/events';
@@ -362,7 +362,7 @@ export default function DashboardScreen() {
                 <ListRow icon="wallet-outline" title={t('Odłożone w Cashflo: {amount}', { amount: exact(progress.savings.put_aside + Math.max(progress.savings.transferred, 0)) })} subtitle={progress.savings.from_surplus > 0 ? t('w tym z nadwyżek {amount}', { amount: exact(progress.savings.from_surplus) }) : undefined} divider onPress={() => router.push('/progress')} />
               ) : null}
               {mainGoal ? (
-                <ListRow icon={goalIcon(mainGoal.kind)} title={mainGoal.name} subtitle={`${rounded(mainGoal.current_amount)} / ${rounded(mainGoal.target_amount)} · ${Math.floor(mainGoal.progress)}%`} divider onPress={() => router.push({ pathname: '/(tabs)/goals', params: { from: 'home' } })} />
+                <ListRow icon={goalIcon(mainGoal.kind)} title={mainGoal.name} subtitle={`${exact(mainGoal.current_amount)} / ${exact(mainGoal.target_amount)} · ${Math.floor(mainGoal.progress)}%`} divider onPress={() => router.push({ pathname: '/(tabs)/goals', params: { from: 'home' } })} />
               ) : null}
             </Card>
           </Rise>

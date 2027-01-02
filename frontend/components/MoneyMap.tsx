@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../contexts/ThemeContext';
 import { MoneySegment, SegmentKey, SpendingPlan } from '../utils/types';
-import { rounded } from '../utils/plan';
+import { exact } from '../utils/plan';
 import { segmentColor, segmentLabel } from '../utils/money';
 import { t } from '../utils/i18n';
 import { Card, space, tabular } from './ui';
@@ -20,7 +20,7 @@ export function MoneyBar({ segments, height = 12, onPress, chosen }: { segments:
       {shown.map((s) => {
         const style = { flexGrow: s.amount / total, flexBasis: 0, minWidth: onPress ? 10 : 3, backgroundColor: segmentColor(s.key, colors), opacity: chosen && chosen !== s.key ? 0.4 : 1 };
         return onPress ? (
-          <TouchableOpacity key={s.key} style={style} onPress={() => onPress(s.key)} accessibilityRole="button" accessibilityLabel={`${segmentLabel(s.key)}: ${rounded(s.amount)}`} />
+          <TouchableOpacity key={s.key} style={style} onPress={() => onPress(s.key)} accessibilityRole="button" accessibilityLabel={`${segmentLabel(s.key)}: ${exact(s.amount)}`} />
         ) : <View key={s.key} style={style} />;
       })}
     </View>
@@ -38,7 +38,7 @@ export function MoneyMap({ plan }: { plan: SpendingPlan }) {
     { label: t('Do wykorzystania'), value: free },
   ];
   return (
-    <TouchableOpacity activeOpacity={0.8} onPress={() => router.push('/money')} accessibilityRole="button" accessibilityLabel={`${t('Moje pieniądze')}. ${rows.map((r) => `${r.label}: ${rounded(r.value)}`).join('. ')}`}>
+    <TouchableOpacity activeOpacity={0.8} onPress={() => router.push('/money')} accessibilityRole="button" accessibilityLabel={`${t('Moje pieniądze')}. ${rows.map((r) => `${r.label}: ${exact(r.value)}`).join('. ')}`}>
       <Card>
         <View style={styles.head}>
           <Text style={[styles.title, { color: colors.text }]}>{t('Moje pieniądze')}</Text>
@@ -49,7 +49,7 @@ export function MoneyMap({ plan }: { plan: SpendingPlan }) {
           {rows.map((r, i) => (
             <View key={r.label} style={{ flexShrink: 1 }}>
               <Text style={[styles.label, { color: colors.textSecondary }]} numberOfLines={1}>{r.label}</Text>
-              <Text style={[styles.value, tabular, { color: i === 2 ? colors.primaryText : colors.text }]} numberOfLines={1} adjustsFontSizeToFit>{rounded(r.value)}</Text>
+              <Text style={[styles.value, tabular, { color: i === 2 ? colors.primaryText : colors.text }]} numberOfLines={1} adjustsFontSizeToFit>{exact(r.value)}</Text>
             </View>
           ))}
         </View>

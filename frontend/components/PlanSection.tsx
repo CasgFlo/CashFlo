@@ -5,7 +5,7 @@ import { useRouter } from 'expo-router';
 import { useTheme, ThemeColors } from '../contexts/ThemeContext';
 import { DayState, SpendingPlan, WeekSummary } from '../utils/types';
 import { formatShortDate, parseDay } from '../utils/format';
-import { daysLabel, exact, planEnd, rounded } from '../utils/plan';
+import { daysLabel, exact, planEnd } from '../utils/plan';
 import { t } from '../utils/i18n';
 import { brandText } from './brand';
 import { CountUp } from './motion';
@@ -125,19 +125,19 @@ export function WeekCard({ week }: { week: WeekSummary }) {
         <Text style={styles.noticeTitle}>{t('Twój tydzień')}</Text>
         <Text style={styles.muted}>{`${formatShortDate(parseDay(week.from))} – ${formatShortDate(parseDay(week.to))}`}</Text>
       </View>
-      <Text style={[styles.weekAmount, tabular]}>{rounded(week.spent)}</Text>
+      <Text style={[styles.weekAmount, tabular]}>{exact(week.spent)}</Text>
       <Text style={[styles.muted, !similar && { color: more ? colors.expense : colors.income, fontWeight: '600' }]}>
         {similar
           ? t('Tyle, co zwykle w tygodniu')
           : more
-            ? t('{amount} więcej niż zwykle', { amount: rounded(week.difference) })
-            : t('{amount} mniej niż zwykle', { amount: rounded(-week.difference) })}
+            ? t('{amount} więcej niż zwykle', { amount: exact(week.difference) })
+            : t('{amount} mniej niż zwykle', { amount: exact(-week.difference) })}
       </Text>
       {week.top ? (
         <Text style={styles.text}>
           {t('Najbardziej wzrosło: {name}. Wróć tu do zwykłego poziomu, a w tym tygodniu zostanie Ci {amount} więcej.', {
             name: week.top.category,
-            amount: rounded(week.top.extra),
+            amount: exact(week.top.extra),
           })}
         </Text>
       ) : null}

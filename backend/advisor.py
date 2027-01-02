@@ -390,7 +390,7 @@ def build_steps(facts: dict, dismissed: Sequence[str] = (), lang: str = "pl", cu
         # The same amount as on the home screen, unless today's is already spent
         enough = (plan.get("tomorrow_per_day") or 0) if plan["status"] == "over" else plan["per_day"]
         day = date.fromisoformat(forecast["runs_out"])
-        add(f"pace:{plan['payday']}", "speedometer", T(f"Zwolnij do {m(math.floor(enough))} dziennie", f"Slow down to {m(math.floor(enough))} a day"),
+        add(f"pace:{plan['payday']}", "speedometer", T(f"Zwolnij do {m(enough)} dziennie", f"Slow down to {m(enough)} a day"),
             T(f"Zwykle wydajesz ok. {m(forecast['pace'])} dziennie. W tym tempie pieniądze skończą się {day:%d.%m}, przed wypłatą.",
               f"You usually spend about {m(forecast['pace'])} a day. At this pace the money runs out on {day:%d/%m}, before payday."),
             _route(T("Zobacz wydatki", "See spending"), "/stats"))
@@ -667,7 +667,7 @@ def _afford(amount: float, facts, T, m, lang) -> dict:
         # Checking a purchase is a Pro feature everywhere in the app; what can be spent today is free
         known = plan is not None and plan["left_today"] > 0
         return _reply(
-            T(f"Dziś możesz wydać {m(math.floor(plan['left_today']))}", f"You can spend {m(math.floor(plan['left_today']))} today") if known else
+            T(f"Dziś możesz wydać {m(plan['left_today'])}", f"You can spend {m(plan['left_today'])} today") if known else
             T("Zakupy sprawdza Cashflo Pro", "Cashflo Pro checks purchases"),
             [T(f"Czy {m(amount)} zmieści się w budżecie i wystarczy do wypłaty, policzysz w Cashflo Pro.",
                f"Whether {m(amount)} fits your budget and lasts until payday is worked out in Cashflo Pro.")],
@@ -950,7 +950,7 @@ def _lasts(facts, T, m, lang) -> dict:
     see = _route(T("Zobacz wydatki", "See spending"), "/stats")
     if not forecast:
         enough = plan["per_day"] if plan["status"] == "ok" else plan.get("tomorrow_per_day") or 0
-        return _reply(T(f"Wystarczy, jeśli wydasz do {m(math.floor(enough))} dziennie", f"Yes, if you spend up to {m(math.floor(enough))} a day"),
+        return _reply(T(f"Wystarczy, jeśli wydasz do {m(enough)} dziennie", f"Yes, if you spend up to {m(enough)} a day"),
                       [T(f"Wypłata {when}, zostało dni: {plan['days_left']}. Po rachunkach i oszczędnościach masz {m(max(plan['free'], 0))}.",
                          f"Payday is {when}, {plan['days_left']} days away. After bills and savings you have {m(max(plan['free'], 0))}."),
                        T("Twoje zwykłe tempo poznam po dwóch tygodniach wpisów.", "I will know your usual pace after two weeks of entries.")])
@@ -960,7 +960,7 @@ def _lasts(facts, T, m, lang) -> dict:
         return _reply(T(f"W tym tempie zabraknie {m(-forecast['left_at_payday'])}", f"At this pace you will be {m(-forecast['left_at_payday'])} short"),
                       [T(f"Zwykle wydajesz {m(forecast['pace'])} dziennie, więc pieniądze skończą się {end:%d.%m}, a wypłata jest {when}.",
                          f"You usually spend {m(forecast['pace'])} a day, so the money runs out on {end:%d/%m} and payday is {when}."),
-                       T(f"Przy {m(math.floor(enough))} dziennie wystarczy.", f"At {m(math.floor(enough))} a day it lasts.")], see)
+                       T(f"Przy {m(enough)} dziennie wystarczy.", f"At {m(enough)} a day it lasts.")], see)
     return _reply(T(f"Wystarczy, zostanie ok. {m(forecast['left_at_payday'])}", f"Yes, with about {m(forecast['left_at_payday'])} left"),
                   [T(f"Liczę ze zwykłego tempa {m(forecast['pace'])} dziennie. Wypłata {when}.", f"Based on your usual {m(forecast['pace'])} a day. Payday is {when}.")])
 
@@ -1061,7 +1061,7 @@ def _today(facts, T, m, about_spending, text, lang) -> dict:
         return _reply(T(f"Na rachunki brakuje {m(-plan['free'])}", f"{m(-plan['free'])} short for bills"), lines)
     if plan["status"] == "over":
         return _reply(T("Dzisiejsza kwota jest już wydana", "Today's amount is already spent"), lines)
-    return _reply(T(f"Dziś możesz wydać {m(math.floor(plan['left_today']))}", f"You can spend {m(math.floor(plan['left_today']))} today"), lines)
+    return _reply(T(f"Dziś możesz wydać {m(plan['left_today'])}", f"You can spend {m(plan['left_today'])} today"), lines)
 
 
 def suggested_questions(facts: dict, lang: str = "pl", currency: str = "PLN") -> List[str]:

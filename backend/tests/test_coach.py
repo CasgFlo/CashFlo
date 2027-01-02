@@ -106,7 +106,7 @@ def test_only_cancelled_subscriptions_count_as_saved():
 
 def test_questions_in_english_and_in_the_users_currency():
     found = subscription_questions([rec("a", "Netflix", 15.49)], lang="en", currency="USD")
-    assert found[0]["title"] == "Netflix: $15 a month"
+    assert found[0]["title"] == "Netflix: $15.49 a month"
     assert found[0]["text"].startswith("That is $186 a year.")
     assert [a["label"] for a in found[0]["answers"]] == ["I use it", "Not using it", "Already cancelled"]
     spikes = spike_questions(usual_months("Food & Drinks") + [tx(2026, 12, 5, 500, "Food & Drinks")], TODAY, "en", "EUR")

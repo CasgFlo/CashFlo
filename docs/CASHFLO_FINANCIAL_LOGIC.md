@@ -53,3 +53,7 @@ Każda operacja, która zmienia dwa miejsca, ma stały identyfikator (`op_id`, `
 ## Zwroty
 
 Zwrot wpisuje się jako przychód. Zwiększa kwotę do wykorzystania, ale nie zmienia wyniku dnia, w którym był zakup. Aby zmienić wynik tamtego dnia, trzeba poprawić wydatek.
+
+## Pokazywanie kwot
+
+Kwot nie zaokrąglamy do pełnych złotych. Grosze znikają tylko wtedy, gdy jest ich równo zero (96 zł, ale 97,63 zł).

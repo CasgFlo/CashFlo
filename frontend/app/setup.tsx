@@ -16,7 +16,7 @@ import { Button, Card, Chip, ProgressBar, radius, SegmentedControl, Sheet, space
 import api from '../utils/api';
 import { track } from '../utils/events';
 import { incomeKinds, withoutPayday } from '../utils/money';
-import { exact, isoDay, planEnd, planUrl, rounded, spendable, untilLabel } from '../utils/plan';
+import { exact, isoDay, planEnd, planUrl, untilLabel } from '../utils/plan';
 import { Category, Goal, PlanOverview, RecurringPayment, SpendingPlan } from '../utils/types';
 import { amountToInput, apiErrorMessage, formatShortDate, isProLimitError, parseAmount, parseDay, sanitizeAmountInput } from '../utils/format';
 import { clearDraft, DraftBill, DraftGoal, loadDraft, newDraft, nextDate, safeBillDay, saveDraft, SetupDraft } from '../utils/setup';
@@ -360,7 +360,7 @@ export default function SetupScreen() {
                 <TouchableOpacity activeOpacity={0.8} onPress={() => router.push({ pathname: '/income/edit', params: { id: overview?.settings.payday_id ?? '' } })} accessibilityRole="button">
                   <Card style={styles.known}>
                     <Ionicons name="checkmark-circle" size={22} color={colors.income} />
-                    <Text style={styles.knownText}>{[incomeName, overview?.settings.payday_amount ? rounded(overview.settings.payday_amount) : null, formatShortDate(end)].filter(Boolean).join(', ')}</Text>
+                    <Text style={styles.knownText}>{[incomeName, overview?.settings.payday_amount ? exact(overview.settings.payday_amount) : null, formatShortDate(end)].filter(Boolean).join(', ')}</Text>
                     <Text style={styles.change}>{t('Zmień')}</Text>
                   </Card>
                 </TouchableOpacity>
@@ -445,7 +445,7 @@ export default function SetupScreen() {
             )}
             {draft.billsMode === 'list' && draft.bills.length > 0 ? <Text style={styles.hint}>{t('Nie pamiętasz dnia? Zostaw ten wpisany, a rachunek odejmiemy przed końcem planu.')}</Text> : null}
             {saved.length > 0 ? (
-              <Text style={styles.hint}>{t('Już zapisane: {list}.', { list: saved.map((r) => `${r.name} ${rounded(r.amount)}`).join(', ') })}</Text>
+              <Text style={styles.hint}>{t('Już zapisane: {list}.', { list: saved.map((r) => `${r.name} ${exact(r.amount)}`).join(', ') })}</Text>
             ) : null}
           </>
         ) : null}
@@ -514,7 +514,7 @@ export default function SetupScreen() {
               </Card>
             ))}
             {savedGoals.length > 0 ? (
-              <Text style={styles.hint}>{t('Już zapisane: {list}.', { list: savedGoals.map((g) => `${g.name} ${rounded(g.current_amount)}`).join(', ') })}</Text>
+              <Text style={styles.hint}>{t('Już zapisane: {list}.', { list: savedGoals.map((g) => `${g.name} ${exact(g.current_amount)}`).join(', ') })}</Text>
             ) : null}
           </>
         ) : null}
@@ -552,7 +552,7 @@ function Result({ plan, onDone, onEdit }: { plan: SpendingPlan; onDone: () => vo
         <Text style={styles.title}>{t('Twój plan jest gotowy')}</Text>
         <Rise from={60} style={styles.hero}>
           <Text style={styles.heroText}>{short ? t('Do końca planu brakuje') : t('Możesz wydawać')}</Text>
-          <CountUp value={short ? -plan.free : plan.per_day} format={short ? rounded : spendable} style={[styles.heroAmount, tabular]} adjustsFontSizeToFit numberOfLines={1} />
+          <CountUp value={short ? -plan.free : plan.per_day} format={exact} style={[styles.heroAmount, tabular]} adjustsFontSizeToFit numberOfLines={1} />
           <Text style={styles.heroText}>
             {short
               ? t('Możesz odłożyć mniej albo przesunąć któryś rachunek.')
@@ -567,7 +567,7 @@ function Result({ plan, onDone, onEdit }: { plan: SpendingPlan; onDone: () => vo
           {rows.map((row, i) => (
             <View key={row.label} style={[styles.sumRow, i > 0 && styles.divider]}>
               <Text style={styles.sumLabel}>{row.label}</Text>
-              <Text style={[styles.sumValue, tabular]}>{rounded(row.value)}</Text>
+              <Text style={[styles.sumValue, tabular]}>{exact(row.value)}</Text>
             </View>
           ))}
         </Card>

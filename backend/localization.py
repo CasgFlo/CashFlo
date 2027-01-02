@@ -74,9 +74,11 @@ def category_aliases(polish_name: str) -> set:
     return {fold(polish_name), fold(CATEGORY_EN.get(polish_name, polish_name))}
 
 
-def money(amount: float, currency: str = "PLN", lang: str = "pl", decimals: bool = False) -> str:
-    """1234.5 -> '1 235 zł' (Polish), '€1,235' (English); with decimals '1 234,50 zł' / '€1,234.50'."""
-    value = abs(amount)
+def money(amount: float, currency: str = "PLN", lang: str = "pl", decimals: Optional[bool] = None) -> str:
+    """1234.5 -> '1 234,50 zł' (Polish), '€1,234.50' (English). Never rounded to whole units; 1200 is '1 200 zł'."""
+    value = round(abs(amount), 2)
+    if decimals is None:
+        decimals = value != int(value)
     english = lang == "en"
     whole, frac = f"{value:.2f}".split(".") if decimals else (str(round(value)), "")
     grouped = f"{int(whole):,}".replace(",", "," if english else NBSP)

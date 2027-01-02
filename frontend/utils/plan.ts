@@ -29,9 +29,6 @@ export const today = () => isoDay(new Date());
 export const inDays = (n: number) => isoDay(addDays(new Date(), n));
 export const endOfMonth = (from = new Date()) => isoDay(new Date(from.getFullYear(), from.getMonth() + 1, 1));
 
-/** Rounded down, so the app never promises more than there is. */
-export const spendable = (amount: number) => formatCurrency(amount >= 10 ? Math.floor(amount) : amount, { hideZeroDecimals: true });
-export const rounded = (amount: number) => formatCurrency(Math.round(amount), { hideZeroDecimals: true });
 /** To the cent, but without ",00". */
 export const exact = (amount: number) => formatCurrency(amount, { hideZeroDecimals: true });
 

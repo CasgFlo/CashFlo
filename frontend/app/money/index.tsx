@@ -8,7 +8,7 @@ import api from '../../utils/api';
 import { Account, MoneySegment, PlanOverview, Reserve, SegmentKey, SpendingPlan } from '../../utils/types';
 import { apiErrorMessage } from '../../utils/format';
 import { confirmAction, showMessage } from '../../utils/confirm';
-import { balanceTime, daysLabel, exact, planEnd, planUrl, rounded, shortDay, withClock } from '../../utils/plan';
+import { balanceTime, daysLabel, exact, planEnd, planUrl, shortDay, withClock } from '../../utils/plan';
 import { accountIcon, purposes, reserveIcon, segmentColor, segmentLabel, segmentReason } from '../../utils/money';
 import { plural, t } from '../../utils/i18n';
 import { FormScreen, Note } from '../../components/form';
@@ -67,7 +67,7 @@ export default function MoneyScreen() {
                 <TouchableOpacity key={s.key} style={styles.row} onPress={() => setOpen(s.key)} accessibilityRole="button">
                   <View style={[styles.dot, { backgroundColor: segmentColor(s.key, colors) }]} />
                   <Text style={[styles.label, { color: colors.text }]}>{segmentLabel(s.key)}</Text>
-                  <Text style={[styles.value, tabular, { color: colors.text }]}>{rounded(s.amount)}</Text>
+                  <Text style={[styles.value, tabular, { color: colors.text }]}>{exact(s.amount)}</Text>
                   <Ionicons name="chevron-forward" size={16} color={colors.textLight} />
                 </TouchableOpacity>
               ))}
@@ -203,7 +203,7 @@ function SegmentDetails({ segment, plan, reserves, go, reload }: { segment: Mone
         );
       })}
       {kept && !plan.ended && perDay >= 1 ? (
-        <Note>{t('Bez tej części kwota na dziś byłaby wyższa o ok. {amount}.', { amount: rounded(perDay) })}</Note>
+        <Note>{t('Bez tej części kwota na dziś byłaby wyższa o ok. {amount}.', { amount: exact(perDay) })}</Note>
       ) : null}
       {general && general.amount > 0 ? <Button title={t('Uwolnij odłożone nadwyżki')} variant="ghost" onPress={release} style={{ marginTop: space.sm }} /> : null}
       {main[segment.key] ? <Button title={main[segment.key]!.title} variant="secondary" onPress={() => go(main[segment.key]!.to)} style={{ marginTop: space.md }} /> : null}

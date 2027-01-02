@@ -1,6 +1,6 @@
 # Testy na prawdziwym telefonie (wersja 1.2.0)
 
-Przed testem: serwer testowy działa (`/api/health`). Android: kompilacja `test` (plik APK, serwer testowy z osobną bazą). Najpierw odinstaluj Cashflo ze sklepu Play, bo obie wersje mają ten sam identyfikator. iPhone bez konta Apple: Expo Go, kroki w [SKLEPY.md](SKLEPY.md). Zapisz model telefonu i wersję systemu.
+Przed testem: serwer testowy działa (`/api/health`). Android: kompilacja `test` (plik APK, serwer testowy z osobną bazą). Najpierw odinstaluj Cashflo ze sklepu Play, bo obie wersje mają ten sam identyfikator. iPhone: możliwości w [SKLEPY.md](SKLEPY.md), Expo Go już nie działa z tą wersją. Zapisz model telefonu i wersję systemu.
 
 ## 1. Nowa osoba (zmierz czas)
 

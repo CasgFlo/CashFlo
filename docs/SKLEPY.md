@@ -12,16 +12,15 @@ Stan na 1 stycznia 2027. To lista praktyczna, nie opinia prawna.
 4. **Konto dla recenzenta.** Załóż je w aplikacji, wpisz przykładowe dane i nadaj Pro. Login i hasło podaj tylko w panelach sklepów.
 5. **Serwer przed aplikacją.** Najpierw wdrożenie `api` i `www`, potem sprawdzenie `/api/health`, `/regulamin`, `/terms`, `/privacy` i `/delete-account`.
 
-## iPhone: test za darmo, tylko u siebie (Expo Go)
+## iPhone: Expo Go nie zadziała (sprawdzone 2 stycznia 2027)
 
-Bez konta Apple Developer. Działa, dopóki aplikacja jest na Expo SDK 54: nowszych wersji Expo Go z App Store nie otwiera. Komputer musi być włączony.
+Expo Go z App Store obsługuje już tylko najnowsze Expo (SDK 58), a Cashflo jest na SDK 54. Starszej wersji na iPhonie nie zainstalujesz bez płatnego konta Apple Developer (https://docs.expo.dev/troubleshooting/expo-go-version-mismatch/).
 
-1. Na iPhonie zainstaluj **Expo Go** z App Store i zaloguj się na konto Expo.
-2. Na komputerze, na gałęzi `odswiezenie`, w folderze `frontend`: zainstaluj pakiety i utwórz `.env` z `EXPO_PUBLIC_BACKEND_URL` (README, część o uruchomieniu).
-3. `npx expo login` (to samo konto), potem `npx expo start --go`.
-4. iPhone w tej samej sieci Wi-Fi: zeskanuj kod aparatem. Gdy się nie łączy, użyj `npx expo start --go --tunnel`.
+Zostają:
 
-W Expo Go nie sprawdzisz zakupów, ikony, ekranu startowego ani Face ID (blokada poprosi o kod). Serwer musi być w wersji 1.2.0, inaczej Asystent i okres próbny nie zadziałają.
+1. Wersja przeglądarkowa otwarta w Safari, połączona z serwerem testowym. Bez przypomnień, Face ID i zakupów w sklepie.
+2. TestFlight (niżej): prawdziwa aplikacja, wymaga konta Apple Developer.
+3. Podniesienie aplikacji do SDK 58. Osobna praca i pełne testy od nowa.
 
 ## iPhone: wersja testowa dla innych (TestFlight)
 

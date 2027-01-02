@@ -10,7 +10,7 @@ Stan: **wyłączony**. Strona nic nie wysyła i nie ma żadnych trackerów. Podg
 
        window.cashfloAnalytics = (nazwa, pola) => dostawca.track(nazwa, pola);
 
-4. Ustaw `ANALYTICS_ENABLED: true` i zbuduj stronę.
+4. Ustaw `ANALYTICS_ENABLED: true` i zbuduj stronę. Dopisz adres narzędzia do `Content-Security-Policy` w `site/Caddyfile`, inaczej przeglądarka je zablokuje.
 
 ## Zdarzenia
 

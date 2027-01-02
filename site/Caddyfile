@@ -8,11 +8,17 @@
 	encode gzip
 
 	header {
+		-Server
 		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Strict-Transport-Security "max-age=31536000"
+		Cross-Origin-Opener-Policy same-origin
+		# Nowe zewnętrzne narzędzie (np. analityka) trzeba tu dopisać, inaczej przeglądarka je zablokuje
+		Content-Security-Policy "default-src 'none'; script-src 'self' https://tally.so; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://api-production-affb.up.railway.app; frame-src https://tally.so; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; upgrade-insecure-requests"
 		Referrer-Policy strict-origin-when-cross-origin
-		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
 	}
-	@pages path / /ankieta /ankieta/ /prywatnosc /prywatnosc/ /usun-konto /usun-konto/ /privacy /privacy/ /delete-account /delete-account/ /regulamin /regulamin/ /terms /terms/ /poradnik /poradnik/* /lp/* /pobierz /dziekujemy /site.css /fonts.css /site.js /logika.js /kalkulator.js /demo.js /legal.css
+	@pages path / /ankieta /ankieta/ /prywatnosc /prywatnosc/ /usun-konto /usun-konto/ /privacy /privacy/ /delete-account /delete-account/ /regulamin /regulamin/ /terms /terms/ /poradnik /poradnik/* /lp/* /pobierz /dziekujemy /site.css /fonts.css /site.js /logika.js /kalkulator.js /demo.js /ankieta.js /usun-konto.js /delete-account.js /legal.css
 	header @pages Cache-Control "no-cache"
 
 	# English pages (Google Play's declarations point at /privacy and /delete-account)

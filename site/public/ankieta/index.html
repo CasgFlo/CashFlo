@@ -11,7 +11,10 @@
 <meta property="og:description" content="Zapisz się na wczesny dostęp do CashFlo i pomóż nam dopracować aplikację.">
 <meta property="og:locale" content="pl_PL">
 <meta name="theme-color" content="#0D6A54">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
+<link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="/fonts.css">
 <style>
 /* The survey has its own light theme, so this page stays light */
@@ -53,20 +56,6 @@ noscript p { padding: 80px 16px; text-align: center; }
 </header>
 <iframe data-tally-src="https://tally.so/r/PdMV1d?transparentBackground=1" width="100%" height="100%" title="Ankieta CashFlo"></iframe>
 <noscript><p>Ankieta potrzebuje włączonego JavaScriptu. <a href="https://tally.so/r/PdMV1d">Otwórz ją tutaj</a>.</p></noscript>
-<script>
-  (function () {
-    var d = document, w = "https://tally.so/widgets/embed.js";
-    var v = function () {
-      if (typeof Tally !== "undefined") Tally.loadEmbeds();
-      else d.querySelectorAll("iframe[data-tally-src]:not([src])").forEach(function (e) { e.src = e.dataset.tallySrc; });
-    };
-    if (typeof Tally !== "undefined") v();
-    else if (d.querySelector('script[src="' + w + '"]') == null) {
-      var s = d.createElement("script");
-      s.src = w; s.onload = v; s.onerror = v;
-      d.body.appendChild(s);
-    }
-  })();
-</script>
+<script src="/ankieta.js"></script>
 </body>
 </html>
